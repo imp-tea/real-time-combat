@@ -1,0 +1,13 @@
+{
+  "id": "field_rush",
+  "name": "Field Rush",
+  "version": "0.1.0",
+  "api": 3,
+  "games": ["firered"],
+  "entry": "main.lua",
+  "category": "MECHANIC",
+  "profile": "overhaul",
+  "permissions": ["engine_internals"],
+  "affects_link": true,
+  "description": "Local FireRed field combat experiment using Kanto Rush. Use a separate save. Requires gen1recomp v0.4.18."
+}
