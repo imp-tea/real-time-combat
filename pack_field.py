@@ -13,7 +13,17 @@ OUTPUT = ROOT / 'build/field_rush.zip'
 MODULES = """stamina balance damage conditions loadout native_move misty_stats misty_palettes
 type_passives fire_flying_passives grass_poison_passives ground_rock_passives ice_psychic_passives
 bug_ghost_passives dragon_dark_passives steel_passives surfaces clashes status_timing
-emitters flames flame_sources water_moves channel move_revision early_moves shot_moves setup_moves tactics_moves zone_moves trick_moves finisher_moves moon_moves""".split()
+emitters flames flame_sources water_moves channel move_revision early_moves shot_moves setup_moves tactics_moves zone_moves trick_moves finisher_moves moon_moves
+ground ground_terrain ground_zones battle_region water ledges rock_terrain
+vines electric electric_moves momentum_moves complex_moves erika_moves celadon_moves
+vermilion_moves scope_moves surge_finale battle_flow roster_moves held_items
+items transfer impact battle_clock view cinematic aim_indicator attack_indicator sprite_fitting
+hud_style combat_controls portrait_hud status_hud hud_visibility combat_meters confusion_view
+tutorial_highlight tower_ghost vfx vfx_feedback
+ai_model ai_effects ai_actions ai_fields ai_control ai_zones ai_copying ai_survival ai_conditions
+ai_strikes ai_mobility ai_areas ai_reactive ai_team ai_groups ai_passives ai_trial tactical_ai
+ai_behavior ai_prediction wild_ai leaders ai_items ai_items_runtime
+combat_sound_bank combat_audio_profiles combat_audio combat_sound_pool combat_audio_auto capture""".split()
 
 
 def check_engine(engine):
@@ -53,6 +63,8 @@ def package(assets, engine):
             z.write(assets/(name+'.lua'),name+'.lua')
         for name in parts:
             z.write(assets / name, name)
+        for file in ('single-seed.png', 'single-pin.png', 'shiny-stars.png'):
+            z.write(assets / 'assets' / file, 'assets/' + file)
         for folder in ['body','effects','shiny']:
             images = sorted((assets / 'assets' / folder).glob('*.png'))
             if not images:
