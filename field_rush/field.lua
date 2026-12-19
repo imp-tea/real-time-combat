@@ -63,7 +63,10 @@ local Rules={arena=Arena,items=Items,ground=Ground,fields=module("ground_zones")
   roster=module("roster_moves")(K,Stats)}
 Rules.electric.Moves=module("electric_moves",K,Rules.electric.stroke,lib.moves)
 local Vfx=module("vfx_feedback")(K,lib,module("vfx"),Ground,flames,water,Rules.electric.Moves)
-local AI=module("opponent",module,K,Ground,Loadout,Stamina,Items)
+local AI=module("opponent",module,K,Ground,Loadout,Stamina,Items,lib,Flow)
+local Groups=module("wild_groups")(Sim,Ground,nil,module("encounters"),lib)
+local Rockets=module("rocket_reinforcements")(Sim,Ground,AI.brain,lib,Groups)
+local Cinema=module("cinematic")
 local UI=module("draw",mod,module,K,lib,Loadout,Rules)
 local Ghost=module("tower_ghost")
 local Sound=module("sound",module,K)
@@ -75,7 +78,11 @@ local Special=module("special",module,Sim,Ground,Sound,Pad)
 local ids={}
 for key,r in pairs(lib.moves) do
   local ok,id=pcall(native,r)
-  if ok then ids[tonumber(key:match("^(%d+):"))*1000+id]=key end
+  if ok then
+    local index=tonumber(key:match("^(%d+):"))*1000+id
+    -- Rescue techniques can share a damage/sound ID with a native move.
+    if not ids[index] or not r.rescueTechnique then ids[index]=key end
+  end
 end
 local function moves(m)
   local keys={}
@@ -89,7 +96,7 @@ local book=module("book",mod,module,profile,lib,Loadout,native,K,moves)
 local function bind(s,a,m)
   local p=assert(profile.passive(s.session,m),"no passive")
   Sim.setSpecies(s.world,a,Pokemon.national(m.species))
-  a.moves=a.team==1 and book.slots(s.session,m) or moves(m)
+  a.moves=a.team==1 and book.slots(s.session,m) or s.kits[m]
   a.stamina=100
   if a.team==1 then a.fieldBadges=s.fieldBadges end
   Damage.bind(a,m)
@@ -141,8 +148,14 @@ local function enter(s,actor,slot)
     if Rules.held.item(actor)==Rules.held.ids.AMULET_COIN then s.amulet=true end
     s.fighters[slot]=actor
     s.participants[slot]=true
-    if actor.id==1 then s.index=slot;s.choice=1 end
+    if actor.id==1 then
+      s.index,s.slot,s.choice=slot,slot,1
+      for _,target in ipairs(s.world.actors) do
+        if target.team==2 and target.hp>0 and target.credits then target.credits[slot]=true end
+      end
+    end
   elseif not s.towerGhost then
+    if s.pack or s.rocket then actor.credits={[s.index]=true} end
     require("src.core.game3.battle.state").markOpponentSeen(s,actor.battler)
   end
 end
@@ -157,7 +170,13 @@ local function build(s)
   s.bench={}
   s.world=w
   s.fighters={}
-  if s.double then
+  if s.pack then
+    for j=3,#s.foes+1 do
+      local actor=Sim.new(lib).actors[2]
+      actor.id=j
+      w.actors[j]=actor
+    end
+  elseif s.double then
     local extra=Sim.new(lib)
     local data=s.session.modData and s.session.modData.field_rush
     s.soloPairs=data and data.soloPairs
@@ -168,7 +187,7 @@ local function build(s)
     end
   end
   for j,a in ipairs(w.actors) do
-    a.team=(j==1 or j==3 and not s.soloPairs) and 1 or 2
+    a.team=(j==1 or j==3 and s.double and not s.soloPairs) and 1 or 2
     local slot=j==1 and s.index or j==2 and 1 or available(s,a.team,0,1,a.id)
     if not slot then return false end
     enter(s,a,slot)
@@ -177,7 +196,18 @@ local function build(s)
   for _,a in ipairs(w.actors) do Sim.toggleLock(w,a) end
   s.selectedSlot=available(s,1,s.index,1) or s.index
   s.team,s.partyRoster,s.opponents=s.party,s.party,s.foes
-  s.group=s.double
+  s.group=s.double or s.pack
+  local hook=Ground.fishingCast({method=s.method})
+  if hook then
+    local stage,map=s.ground,s.game.data.maps[s.session.map]
+    hook.x,hook.y=(hook.cellX+.5)*16-stage.ox,(hook.cellY+.5)*16-stage.oy
+    hook.events,hook.mapWidth={},map.width
+    for _,events in ipairs({map.coordEvents or {},map.bgEvents or {}}) do
+      for _,event in ipairs(events) do hook.events[event.y*map.width+event.x]=true end
+    end
+    if not Ground.placeWild(stage,w,w.actors[2],Sim,hook) then return false end
+    Cinema.startWild(s,hook)
+  end
   s.teamSlots={}
   for j=1,#s.party do s.teamSlots[j]=j end
   Items.select(s,0)
@@ -211,6 +241,12 @@ local function build(s)
   Status.attach(s)
   Flow.attach(s,{identity=function(a)return a.battler.mon end,
     healthy=function(m)return m.hp>0 end,reserve=function(a)
+      if a.team==2 and s.aiTeam then
+        local chosen=s.aiTeam.valid(a,a.aiReserveToken)
+        local first=s.aiTeam.list(a)[1]
+        return chosen or first and first.token
+      end
+      if a.id==1 and s.selectedSlot~=s.index then return s.party[s.selectedSlot] end
       local slot=available(s,a.team,a.groupSlot,1,a.id)
       return (a.team==1 and s.party or s.foes)[slot]
     end})
@@ -220,8 +256,16 @@ local function build(s)
   Rules.scope.attach(s)
   Rules.vermilion.attach(s)
   Rules.finale.attach(s,function(state,actor,arrived)
-    local slot=available(state,actor.team,actor.groupSlot,1,actor.id)
-    if slot then state.replace(actor,slot);if arrived then arrived()end;return true end
+    local reserve=state.tFlow.adapters.reserve(actor)
+    if not reserve then return false end
+    if actor.team==2 and state.aiTeam then return state.switchEnemy(reserve,arrived) end
+    for j,m in ipairs(actor.team==1 and state.party or state.foes) do
+      if m==reserve then
+        state.replace(actor,j)
+        if arrived then arrived(state.world.actors[actor.id]) end
+        return true
+      end
+    end
   end)
   Shots.attach(s)
   Rules.fields.attach(s)
@@ -276,9 +320,14 @@ local function victory(s)
   local function nextEvolution()
     local entry=table.remove(pending,1)
     if not entry then return s.finish("win") end
+    local before=book.before(s.session,entry.mon)
     s.evolving=true
     require("src.ui.game3.evolution_scene").start(entry.mon,entry.toSpecies,
-      {session=s.session,canStop=true,isBattle=false,onDone=nextEvolution})
+      {session=s.session,canStop=true,isBattle=false,onDone=function()
+        s.evolving=nil
+        book.offer(s,entry.mon,before)
+        if #s.learn>0 then s.afterLearn=nextEvolution else nextEvolution() end
+      end})
   end
   nextEvolution()
 end
@@ -303,6 +352,13 @@ local function replace(s,old,slot)
   end
   w.actors[old.id]=fresh
   enter(s,fresh,slot)
+  if fresh.team==2 and s.ground.rival and not s.double then
+    Ground.placeSendOut(s.ground,w,fresh,s.ground.rival,w.actors[1],Sim)
+    if s.rocket then
+      s.rocket.deployed[slot]=fresh.id
+      s.rocket.nextCall=w.time+Rockets.interval
+    end
+  end
   if s.aiItems and fresh.team==2 then s.aiItems.bind(fresh) end
   if not s.animating then s.audio:cry(fresh,"entry") end
   w.winner=nil
@@ -344,7 +400,12 @@ local function resume(s)
   for _,a in ipairs(w.actors) do
     if a.hp<=0 and not a.withdrawn then
       local nextSlot=available(s,a.team,0,1,a.id)
-      if nextSlot then replace(s,a,nextSlot) else a.withdrawn=true end
+      if s.rocket and a.team==2 and Groups.living(s)>0 then nextSlot=nil end
+      if nextSlot and (s.boss or s.rocket) and a.team==2 and s.ground.rival then
+        s.animating=true
+        replace(s,a,nextSlot)
+        Transfer.start(s,w.actors[2],s.ground.rival,"send",function()s.animating=nil end)
+      elseif nextSlot then replace(s,a,nextSlot) else a.withdrawn=true end
     end
   end
   local alive={}
@@ -370,7 +431,7 @@ local function resume(s)
     end
   end
 end
-local function teach(s,awards)
+local function teach(s,awards,before)
   for _,award in ipairs(awards) do
     if #award.result.levels>0 then
       s.leveled[award.partyIndex]=true
@@ -379,9 +440,10 @@ local function teach(s,awards)
         actor.hp,actor.maxHP=award.mon.hp,award.mon.maxHp
         Damage.refreshWalkSpeed(s,actor)
       end
+      book.offer(s,award.mon,before[award.mon])
       local learns=require("src.core.game3.battle.learn_move").movesForLevels(award.mon,award.result.levels)
       for _,row in ipairs(learns) do
-        if not Pokemon.teachMove(award.mon,row.moveId) then
+        if not Pokemon.knowsMove(award.mon,row.moveId) and not Pokemon.teachMove(award.mon,row.moveId) then
           s.learn[#s.learn+1]={mon=award.mon,id=row.moveId,name=Pokemon.moveName(row.moveId),slot=5}
         end
       end
@@ -396,11 +458,17 @@ local function advance(s)
     if b.team==2 and b.hp<=0 and not b.rewarded then
       b.rewarded=true
       local st={session=s.session,playerParty=s.party,player=w.actors[1].battler,wild=s.wild}
-      b.battler.participants=s.participants
-      if not s.exhibition then teach(s,Exp.awardFoe(st,b.battler,{trainer=not s.wild})) end
+      if s.rocket then s.rocket.defeated=s.rocket.defeated+1 end
+      b.battler.participants=b.credits or s.participants
+      if not s.exhibition then
+        local before={}
+        for _,m in ipairs(s.party) do before[m]=book.before(s.session,m) end
+        teach(s,Exp.awardFoe(st,b.battler,{trainer=not s.wild}),before)
+      end
       s.enemy=s.enemy+1
     end
   end
+  if s.aiTeam then s.aiTeam.orderReplacement(w.actors[2]) end
   if not s.double then s.participants={[s.index]=true} end
   s.pending=nil
   if #s.learn==0 then resume(s) end
@@ -422,7 +490,8 @@ local function throw(s,id,chance,confirmed)
   if not s.safari and Flow.outOfTrainerRange(s,s.world.actors[1]) then return notice(s,Flow.rangeMessage) end
   if not row then return notice(s,"No balls") end
   local Storage=require("src.core.game3.storage")
-  local session,b=s.session,s.world.actors[2]
+  local session,b=s.session,Groups.selected(s)
+  if not b or b.hp<=0 or b.withdrawn then return end
   if #session.party>=6 and not Storage.findOpenSlot(Storage.ensure(session)) then
     return notice(s,"Storage full")
   end
@@ -446,9 +515,25 @@ local function throw(s,id,chance,confirmed)
   else caught,shakes=Catch.tryCatch(row.id,t,st,session,Rng.Random) end
   if not caught then
     Sound.capture.begin(s,false,shakes,b,row.id,chance)
-    return
+  else
+    Sound.capture.begin(s,true,shakes,t,row.id,chance)
   end
-  Sound.capture.begin(s,true,shakes,t,row.id,chance)
+  s.ball.actor=b
+end
+local function captured(s)
+  if not s.pack then return s.finish("catch") end
+  local actor,music=s.ball.actor,s.ball.battleMusic
+  actor.rewarded,actor.caught,actor.withdrawn=true,true,true
+  actor.attack,actor.dodge,actor.hp=nil,nil,0
+  actor.battler.mon.hp=0
+  s.page,s.pages,s.ball,s.caught=nil,nil,nil,nil
+  if not Groups.cycle(s) then
+    if s.enemy>1 then return victory(s) end
+    return s.finish("catch")
+  end
+  local audio=require("src.core.game3.audio")
+  audio.playSong(music and music.id or audio.role("battleWild"))
+  resume(s)
 end
 local function options(s)
   local rows=reserves(s)
@@ -474,14 +559,30 @@ local function update(s,dt)
     Transfer.update(s,dt)
     return
   end
+  if s.wildIntro then
+    s.age=s.age+dt
+    s.edges={}
+    Cinema.updateWild(s,dt,Vfx)
+    s.introPrompt=nil
+    Vfx.update(s,dt)
+    return
+  end
   if s.learn[1] then
     local q=s.learn[1]
     if i:wasPressed("left") then q.slot=(q.slot-2)%5+1 end
     if i:wasPressed("right") then q.slot=q.slot%5+1 end
     if i:wasPressed("a") or i:wasPressed("b") then
-      if q.slot<=4 and not i:wasPressed("b") and not Pokemon.replaceMove(q.mon,q.slot,q.id) then return end
+      if q.slot<=4 and not i:wasPressed("b") then
+        if q.key then book.assign(s.session,q)
+        elseif not Pokemon.replaceMove(q.mon,q.slot,q.id) then return end
+      end
       table.remove(s.learn,1)
-      if #s.learn==0 then resume(s) end
+      if #s.learn==0 then
+        for j,actor in pairs(s.fighters) do actor.moves=book.slots(s.session,s.party[j]) end
+        local after=s.afterLearn or resume
+        s.afterLearn=nil
+        after(s)
+      end
     end
     return
   end
@@ -491,7 +592,7 @@ local function update(s,dt)
     Sound.capture.step(s)
     if s.page and Sound.capture.canConfirm(s) then
       if s.ball.caught then
-        Sound.capture.post(s,function()s.finish("catch")end)
+        Sound.capture.post(s,captured)
         s.caught=s.captureFlow and s.captureFlow.result
       else
         s.page,s.ball=nil,nil
@@ -594,6 +695,20 @@ local function update(s,dt)
     if s.outcome=="run" then sync(s);return s.finish("run") end
     return
   end
+  local rocket=s.rocket
+  if rocket and w.time>=rocket.nextCall and Groups.living(s)<Rockets.limit and rocket:reserve() and rocket:losing() then
+    local plan=rocket:prepare()
+    if plan then
+      local actor=plan.actor
+      actor.battler.side,actor.battler.partyIndex="enemy",plan.slot
+      actor.credits={[s.index]=true}
+      rocket:deploy(plan,Transfer)
+      actor.brain=s.brains[actor.id]
+      Sim.toggleLock(w,actor)
+      return
+    end
+    rocket.nextCall=w.time+1
+  end
   if s.hitLag>0 then s.hitLag=math.max(0,s.hitLag-dt)
     if s.hitFeedback then s.hitFeedback.age=s.hitFeedback.age+dt end
     return
@@ -605,7 +720,15 @@ local function update(s,dt)
     s.age=s.age+tick
     local inputs={request}
     for j=2,#w.actors do inputs[j]=w.time>s.delay and AI.input(s,w.actors[j]) or {} end
-    if s.aiItems then s.aiItems.step() end
+    if s.aiTeam and s.aiTeam.apply(inputs) then break end
+    if s.aiItems then
+      s.aiItems.step()
+      -- A revive can reorder the bench ahead of the current enemy.
+      if not s.group and s.enemySlot then
+        w.actors[2].groupSlot=s.enemySlot
+        w.actors[2].battler.partyIndex=s.enemySlot
+      end
+    end
     local hp={}
     for j,f in ipairs(w.actors)do hp[j]=f.hp end
     Sim.step(w,tick,Surface.steerAI(s,inputs))
@@ -626,9 +749,9 @@ local function update(s,dt)
     end
   end
 end
-local function prepare(g,o)
+local function prepare(g,o,method)
   require("src.core.game3.battle.moves").loadRomPack(o.cache)
-  local s={game=g,encounter=o,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
+  local s={game=g,learnChoice=book.choice,method=method,kits={},encounter=o,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
     foeHalf=o.foeHalf,trainerIdB=o.trainerIdB,exhibition=o.trainerTower,
     wild=o.wild,trainerId=o.trainerId,clock=Clock.new(),accumulator=0,age=0,hitLag=0,healthNumbers={},intro=0,
     runTime=0,switchReady=0,ax=1,ay=0,keyboard=true,double=o.double,trainerPic=o.trainerPicId,
@@ -654,11 +777,18 @@ local function prepare(g,o)
   local policy=not o.wild and require("src.core.game3.battle.profile").get(o.session).trainerParty
   local rows=o.foe.party or {o.foe}
   if s.towerGhost=="hidden" then rows={{species=92,level=1,personality=0,item=0}} end
-  for _,row in ipairs(rows) do
+  if method=="step" and o.wild and not (s.special or o.safari or o.roamer or o.tutorial or o.double) then
+    rows=Groups.rows(g,o,s.party[s.index])
+    s.pack=#rows>1
+  elseif not o.wild then
+    rows=AI.roster(s,o,rows)
+  end
+  for slot,row in ipairs(rows) do
     local m=foe(row,nil,policy,o.wild)
     if o.wild then m.otId=o.session.trainerId or o.session.id;m.otSecretId=Catch.playerSecretId(o.session) end
     Exp.syncExpToLevel(m)
-    if #moves(m)==0 then return end
+    s.kits[m]=AI.moves(s,m,slot) or moves(m)
+    if #s.kits[m]==0 then return end
     s.foes[#s.foes+1]=m
   end
   if not s.foes[1] or not build(s) then return end
@@ -668,7 +798,32 @@ local function prepare(g,o)
     row.hp,row.status=actor.hp,Conditions.fieldStatus(actor)
     row.sleep=row.status=="SLP" and math.max(1,math.ceil(actor.sleep)) or 0
   end
-  AI.init(s,o)
+  if s.ground.rival and not s.double and not s.exhibition and Rockets.eligible(s) then
+    Rockets.attach(s,bind)
+    s.world.actors[2].credits={[s.index]=true}
+  end
+  s.switchEnemy=function(mon,arrived)
+    local w,trainer=s.world,s.ground.rival
+    if not trainer or s.transfer then return false end
+    local actor=w.actors[2]
+    local slot=actor.groupSlot
+    for j=slot+1,#s.foes do
+      if s.foes[j]==mon and mon.hp>0 then
+        sync(s)
+        s.enemyPassReady=w.time+7
+        s.animating=true
+        Transfer.start(s,actor,trainer,"recall",function()
+          s.foes[slot],s.foes[j]=mon,s.foes[slot]
+          replace(s,actor,slot)
+          if arrived then arrived(w.actors[2]) end
+          Transfer.start(s,w.actors[2],trainer,"send",function()s.animating=nil end)
+        end)
+        return true
+      end
+    end
+    return false
+  end
+  AI.init(s,o,s.switchEnemy)
   s.audio=Sound.new(s)
   s.shinyAppearance=Shiny
   for _,a in ipairs(s.world.actors) do
@@ -701,7 +856,7 @@ local function prepare(g,o)
         end
         if other then other.withdrawn=true end
         Transfer.start(self,w.actors[2],self.ground.rival,"send",second,.82)
-      elseif not self.towerGhost then self.audio:cry(self.world.actors[2],"encounter") end
+      elseif not self.towerGhost and not self.wildIntro then self.audio:cry(self.world.actors[2],"encounter") end
     end
     update(self,dt)
     if mod.exports.active==self and not self.evolving then
@@ -712,4 +867,6 @@ local function prepare(g,o)
   end
   return s
 end
-return {prepare=prepare,book=book}
+return {prepare=prepare,book=book,park=function()
+  return module("park",mod,module,lib,K,Water,UI,Sound,foe)
+end}

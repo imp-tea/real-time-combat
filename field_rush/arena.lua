@@ -31,7 +31,7 @@ function Arena.attach(s)
       return
     end
     s.paintCamera={x=cx,y=cy}
-    if s.double and not s.cut then
+    if s.group and not s.cut then
       for _,a in ipairs(s.world.actors) do
         if a.hp>0 and not a.withdrawn and not (s.transfer and s.transfer.actor==a) then
           local x,y=a.x+s.ground.ox,a.y+s.ground.oy
@@ -160,7 +160,7 @@ function Arena.build(s,sim,region,ground,o)
     local rival={npc=opponent,x=opponent.px+8-stage.ox,y=opponent.py+8-stage.oy,r=6,trainerCrossing=true}
     stage.rival,stage.trainerCrossings[2]=rival,rival
     ground.planTrainers(stage.passable,world,red,rival,cols,rows,sim,{
-      fixedOpponent=partner or Policy.holdsPosition(o.trainerClass)})
+      fixedOpponent=partner or Policy.holdsPosition(s.trainerClass or o.trainerClass)})
     if partner then
       stage.partner={x=partner.px+8-stage.ox,y=partner.py+8-stage.oy,npc=partner}
     end

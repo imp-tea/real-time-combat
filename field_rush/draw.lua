@@ -22,7 +22,7 @@ local view=module("view")(mod,lib,K,fx.ground,fx.items,Cinema,fx.impact,module("
   fx.zones,fx.tricks,fx.finisher,Controls,fx.complex,fx.stats,fx.status,fx.flow,fx.shots,fx.fields,
   fx.water,module("tutorial_highlight"),fx.vermilion,fx.finale,module("confusion_view"),module("tower_ghost"),
   Safari,Pilot,fx.flames)
-local UI={}
+local UI={body=view.fieldBody,controls=Controls,props=Safari.props}
 function UI.update(s,dt)
   local a=s.world.actors[1]
   local b=K.sim.target(s.world,a) or s.world.actors[2]
@@ -112,8 +112,13 @@ function UI.hud(s,v)
     else
       local q=s.learn[1]
       local p=require("src.core.game3.pokemon")
-      banner(p.name(q.mon.species).." learns "..q.name,w/2,y-24,w)
-      banner(q.slot==5 and "<  Skip  >" or "<  Replace "..p.moveName(q.mon.moves[q.slot]).."  >",w/2,y,w)
+      if q.key then
+        banner(p.name(q.mon.species).." learned "..q.name,w/2,y-24,w)
+        banner("<  "..s.learnChoice(s.session,q).."  >",w/2,y,w)
+      else
+        banner("FireRed move  "..q.name,w/2,y-24,w)
+        banner(q.slot==5 and "<  Skip  >" or "<  Replace "..p.moveName(q.mon.moves[q.slot]).."  >",w/2,y,w)
+      end
     end
   elseif s.notice or s.world.winner or s.runTime>0 then
     banner(s.notice or (s.world.winner and (s.world.winner==1 and "Foe fainted" or "Fainted"))

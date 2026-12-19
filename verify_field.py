@@ -14,7 +14,8 @@ CASES = ("control", "win", "trainer", "switch", "forced", "catch", "box", "loss"
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "controls", "terrain", "water", "scroll", "book",
          "paired", "solo", "challenge", "safari", "safari-aim", "safari-last",
-         "tutorial", "ghost", "mother", "roamer")
+         "tutorial", "ghost", "mother", "roamer", "park", "fish", "pack", "duo",
+         "boss", "league", "rocket", "machine", "full-moves")
 LOVE = Path.home() / "Library/Application Support/LOVE"
 
 
@@ -23,12 +24,13 @@ def verify(args):
     check_engine(engine)
     identity = "rtb-test-" + uuid.uuid4().hex
     temp = LOVE / identity
-    keep = args.demo or args.doubles_demo
-    demo = LOVE / ("field-rush-firered-doubles" if args.doubles_demo else "field-rush-firered-demo")
+    keep = args.demo or args.doubles_demo or args.safari_demo
+    suffix = "safari" if args.safari_demo else "doubles" if args.doubles_demo else "demo"
+    demo = LOVE / ("field-rush-firered-" + suffix)
     if temp.exists() or temp.is_symlink() or (keep and (demo.exists() or demo.is_symlink())):
         raise RuntimeError("Refusing to replace an existing profile")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("POKEPORT_", "RTB_"))}
-    out = ROOT / "build" / ("doubles" if args.doubles_demo else "playtest" if args.demo else "field")
+    out = ROOT / "build" / ("playtest" if args.demo else suffix if keep else "field")
     out.mkdir(exist_ok=True, parents=True)
     env.update(POKEPORT_IDENTITY=identity, POKEPORT_VERSION="firered", POKEPORT_SPEED="6",
                RTB_MOD="field_rush", RTB_ZIP=str((ROOT/"build/field_rush.zip").resolve(strict=True)),
@@ -50,6 +52,8 @@ def verify(args):
         cases = ["demo", "continue"] if args.demo else list(args.cases)
         if args.doubles_demo:
             cases = ["doubles-demo", "doubles-continue"]
+        if args.safari_demo:
+            cases = ["park-demo", "park-continue"]
         if "control" in cases:
             cases.remove("control")
             launch("control", POKEPORT_DRIVER=str(ROOT/"tests/field.lua"), RTB_CASE="control")
@@ -75,6 +79,7 @@ if __name__ == "__main__":
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--demo", action="store_true", help="Keep a new, separate Route 1 practice profile")
     selection.add_argument("--doubles-demo", action="store_true", help="Keep a separate Route 8 practice profile")
+    selection.add_argument("--safari-demo", action="store_true", help="Keep a separate Safari gate practice profile")
     selection.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
     if sys.platform != "darwin":
         parser.error("The temporary profile paths are specific to macOS.")

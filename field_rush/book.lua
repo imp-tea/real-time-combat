@@ -39,6 +39,44 @@ end
 function B.save(session,m,slots)
   Loadout.save(remember(session,m),m,slots,true)
 end
+-- Compare move names across forms. A change in the species prefix alone
+-- should never generate a second prompt for the same move.
+local function canonical(key)return key:match(":(MOVE_.+)$")end
+function B.before(session,m)
+  if not m.personality or Pokemon.isEgg(m) then return end
+  local slots,options=B.equipped(session,m)
+  local known={}
+  for _,key in ipairs(options) do known[canonical(key)]=true end
+  return {known=known,slots=slots}
+end
+function B.offer(s,m,before)
+  if not before then return end
+  local saved=false
+  for _,key in ipairs(Loadout.available(remember(s.session,m),m)) do
+    if not before.known[canonical(key)] then
+      if not saved then
+        B.save(s.session,m,before.slots)
+        saved=true
+      end
+      before.known[canonical(key)]=true
+      s.learn[#s.learn+1]={mon=m,key=key,name=lib.moves[key].name,slot=5}
+    end
+  end
+end
+function B.assign(session,q)
+  local slots=B.slots(session,q.mon)
+  for j=1,4 do if slots[j]==q.key then slots[j]=nil end end
+  slots[q.slot]=q.key
+  B.save(session,q.mon,slots)
+end
+function B.choice(session,q)
+  if q.slot==5 then return "Keep in Known Moves" end
+  local key=B.slots(session,q.mon)[q.slot]
+  return "Slot "..q.slot.."  "..(key and lib.moves[key].name or "Empty")
+end
+function B.record(session,m,from)
+  if from then Loadout.evolved(remember(session,m),m,from) else remember(session,m) end
+end
 local menu
 local pageFor=module("summary_moves")(lib,B,function()return menu.keyboard end,
   module("move_summaries"),native,K.behaviors.pushDistance)

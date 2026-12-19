@@ -19,10 +19,11 @@ vines electric electric_moves momentum_moves complex_moves erika_moves celadon_m
 vermilion_moves scope_moves surge_finale battle_flow roster_moves held_items
 items transfer impact battle_clock view cinematic aim_indicator attack_indicator sprite_fitting
 hud_style combat_controls portrait_hud status_hud hud_visibility combat_meters confusion_view
+safari_habitat safari_wildlife safari_overworld safari_overworld_view
 tutorial_highlight safari_field safari_view safari_pilot tower_ghost vfx vfx_feedback
 ai_model ai_effects ai_actions ai_fields ai_control ai_zones ai_copying ai_survival ai_conditions
 ai_strikes ai_mobility ai_areas ai_reactive ai_team ai_groups ai_passives ai_trial tactical_ai
-ai_behavior ai_prediction wild_ai leaders ai_items ai_items_runtime
+ai_behavior ai_prediction wild_ai wild_groups rocket_reinforcements leaders gym_movesets late_boss_parties ai_team_runtime ai_items ai_items_runtime
 combat_sound_bank combat_audio_profiles combat_audio combat_sound_pool combat_audio_auto capture""".split()
 
 
@@ -36,22 +37,57 @@ def check_engine(engine):
 
 def module_source(assets, name):
     source = (assets / (name + '.lua')).read_text()
+
+    def replace(old, new, count=1):
+        nonlocal source
+        if source.count(old) != count:
+            raise ValueError(f"Unrecognized {name} source near {old!r}")
+        source = source.replace(old, new)
+
+    if name == 'ai_items_runtime':
+        # Guard effects, delayed plans and spending must all agree on owner.
+        replace('a.id>1 and', 'api.owns(a) and', 2)
+    if name == 'capture':
+        replace('Audio.bookmarkBgm()', '{id=Audio.currentSong()}')
+    if name == 'safari_overworld':
+        # Register hooks in main.lua, before the loader seals the registry.
+        start = source.index("  mod.hooks:wrap('movement.speed'")
+        end = source.index("  function api.hud", start)
+        text = source[source.index("    local text=Space.ensureBundle(nil).text"):source.index("    game.safariWildlife=api")]
+        source = source[:start] + "  api.free,api.enabled=free,enabled\n" + source[end:]
+        replace("return function(mod,H,W,view,policy,C)", """
+if ...=="text" then
+  local _,mod=...
+  mod.content.tokens:register('KANTO_SAFARI_CLOCK',function(game) return clockText(game.session) end)
+  mod.events:on('game.ready',function()
+""" + text + """
+  end)
+  return
+end
+return function(mod,H,W,view,policy,C)""")
+        replace('safariWildlife', 'fieldRushWildlife', 6)
+
+    if name == 'safari_wildlife':
+        replace("local Battle=require('src.core.game3.battle')", "local Battle=...")
+    if name == 'safari_habitat':
+        replace("Collision.ledgeFacings(x,y)",
+                'require("src.core.CollPermissions").isLedge(Collision.cell(x,y))')
+    if name == 'safari_overworld_view':
+        replace("local GameViewport=require('src.render.GameViewport')", "")
+        replace("GameViewport.pixelDimensions()", "v.width,v.height")
+        replace("local sheet=FieldEffects.loadSheet(", "local sheet=FieldEffects.loadSheet and FieldEffects.loadSheet(")
     if name == 'battle_region':
         # Pass two local compatibility tables, leaving stock collision and NPC
         # modules unchanged outside the region loader.
         for old, new in [('local Collision=require("src.core.game3.collision")',
                           'local Collision,Ghosts=...'),
                          ('local Ghosts=require("src.core.game3.ghosts")', '')]:
-            if source.count(old) != 1:
-                raise ValueError("Unrecognized region imports")
-            source = source.replace(old, new)
+            replace(old, new)
     # The original field controller only drives opponents of actor one.
     # Resolve observers through the kernel when either side has a partner.
     if name == 'wild_ai':
         old = 'local a,target=actor or w.actors[2],w.actors[1]'
-        if source.count(old) != 1:
-            raise ValueError("Unrecognized field AI target selection")
-        source = source.replace(old, 'local a=actor or w.actors[2];local target=sim.target(w,a);if not target then return {} end')
+        replace(old, 'local a=actor or w.actors[2];local target=sim.target(w,a);if not target then return {} end')
     if name == 'ability_capsule':
         # Stock item effects work. Only the icon alias is conversion-specific.
         replacements = {
@@ -59,9 +95,7 @@ def module_source(assets, name):
             'mon.kantoPassiveId=new.id': 'if not mod.exports.setPassive(mon,new.id) then return "failed" end',
         }
         for old, new in replacements.items():
-            if source.count(old) != 1:
-                raise ValueError("Unrecognized Ability Capsule module")
-            source = source.replace(old, new)
+            replace(old, new)
     return source
 
 
