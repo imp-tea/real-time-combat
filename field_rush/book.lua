@@ -77,6 +77,70 @@ end
 function B.record(session,m,from)
   if from then Loadout.evolved(remember(session,m),m,from) else remember(session,m) end
 end
+-- Reuse the conversion's rules with our per-save namespace. Its hook
+-- registrations stay local. No private hooks are added to the host.
+local handlers={}
+local adapter={cost=B.cost}
+function adapter.available(session,m)return Loadout.available(remember(session,m),m)end
+function adapter.taughtMachines(session,m)
+  return Loadout.taughtMachines({modData=data(session)},m)
+end
+function adapter.learnMachine(session,m,key)
+  local slots=B.slots(session,m)
+  if not Loadout.learnMachine(remember(session,m),m,key) then return false end
+  B.save(session,m,slots)
+  return true
+end
+function B.starter(session,m)
+  if not m.personality or not lib.fieldMoves[tostring(Pokemon.national(m.species))] then return end
+  local proxy=remember(session,m)
+  local slots=B.slots(session,m)
+  -- Only a new attack from the starter rule should override native defaults.
+  local prior={}
+  for _,key in ipairs(Loadout.available(proxy,m)) do prior[key]=true end
+  Loadout.trainStarter(proxy,m)
+  for _,key in pairs(Loadout.equipped(proxy,m)) do
+    if not prior[key] then
+      slots[math.min(#slots+1,4)]=key
+      B.save(session,m,slots)
+      return
+    end
+  end
+end
+local function unhandled()end
+local examples
+local summaries=module("move_summaries")
+module("machines")({hooks={wrap=function(_,name,fn)handlers[name]=fn end}},lib,adapter,native,
+  nil,nil,function(_,_,_,map)examples=map end,summaries)
+function B.preview(id)
+  local key=examples[id]
+  if not key then return end
+  local row=lib.moves[key]
+  local t=row.adaptation
+  local cost=tostring(B.cost(key))
+  if t.channel and t.pulse_cost then cost=t.pulse_cost.."/pulse"
+  elseif t.revision=="solar" or t.revision=="hydro" then cost="20/s" end
+  local reach=t.kind~="self" and (t.range or 0)>0 and t.range.."px" or "---"
+  return {cost,t.cooldown.."s",reach,text=summaries[key:match(":MOVE_(.+)$")] or row.field_description}
+end
+function B.hm(session,m,id)
+  if not Pokemon.isHmMove(id) or Pokemon.isEgg(m) then return false end
+  local known=adapter.taughtMachines(session,m)
+  return known and known[require("src.core.game3.constants.firered.moves").byId.MOVE_[id]]
+end
+function B.fieldMoves(session,m)
+  return handlers["party.field_moves"](function()return m.moves end,session,m,m.moves)
+end
+function B.check(session,m,id)return handlers["item.tm_check"](unhandled,session,m,id)end
+function B.use(session,bag,id,slot)return handlers["item.tm_use"](unhandled,session,bag,id,slot)end
+function B.tutorKnown(session,m,id)return handlers["party.tutor_known"](unhandled,session,m,id)end
+function B.tutor(session,m,id)return handlers["party.tutor_unlock"](unhandled,session,m,id)end
+function B.names(session,m)
+  local names={}
+  local slots=B.slots(session,m)
+  for j=1,4 do names[j]=slots[j] and lib.moves[slots[j]].name or "---" end
+  return names
+end
 local menu
 local pageFor=module("summary_moves")(lib,B,function()return menu.keyboard end,
   module("move_summaries"),native,K.behaviors.pushDistance)

@@ -15,7 +15,7 @@ CASES = ("control", "win", "trainer", "switch", "forced", "catch", "box", "loss"
          "scripted", "legend", "controls", "terrain", "water", "scroll", "book",
          "paired", "solo", "challenge", "safari", "safari-aim", "safari-last",
          "tutorial", "ghost", "mother", "roamer", "park", "fish", "pack", "duo",
-         "boss", "league", "rocket", "machine", "full-moves")
+         "boss", "league", "rocket", "machine", "full-moves", "tm", "tm-reload", "tutor", "grant", "candy")
 LOVE = Path.home() / "Library/Application Support/LOVE"
 
 
@@ -58,8 +58,9 @@ def verify(args):
             cases.remove("control")
             launch("control", POKEPORT_DRIVER=str(ROOT/"tests/field.lua"), RTB_CASE="control")
         launch("install", POKEPORT_DRIVER=str(ROOT/"tests/install.lua"))
-        if "reload" in cases and "passive" not in cases[:cases.index("reload")]:
-            cases.insert(cases.index("reload"), "passive")
+        for save, reload in (("passive", "reload"), ("tm", "tm-reload")):
+            if reload in cases and save not in cases[:cases.index(reload)]:
+                cases.insert(cases.index(reload), save)
         for name in cases:
             launch(name, POKEPORT_DRIVER=str(ROOT/"tests/field.lua"), RTB_CASE=name)
         check_engine(engine)

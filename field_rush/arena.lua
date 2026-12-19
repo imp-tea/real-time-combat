@@ -201,7 +201,7 @@ end
 function Arena.pan(s,opts)
   local u=math.min(1,s.age/.55)
   u=u*u*(3-2*u)
-  if s.cut then
+  if s.cut and s.cut.origin then
     local t=math.min(1,s.cut.time/s.cut.returnDuration)
     u=1-t*t*(3-2*t)
     opts=s.cut.origin

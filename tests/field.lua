@@ -25,11 +25,22 @@ return function(game)
   end
   assert(loaded == enabled, "unexpected enabled state")
   local route = "FR_ROUTE_1"
-  game:_handleBootAction({action=(mode=="reload" or mode=="continue" or mode=="doubles-continue" or mode=="park-continue") and "continue" or "new_game", name="RED"})
+  game:_handleBootAction({action=(mode=="reload" or mode=="tm-reload" or mode=="continue" or mode=="doubles-continue" or mode=="park-continue") and "continue" or "new_game", name="RED"})
   U.wait(240)
   local session = assert(game.session)
   local out=game.mods.exports.field_rush
   local Bag=require("src.core.game3.bag")
+  if mode=="tm-reload" then
+    local m=assert(session.party[1])
+    local pk=require("src.core.game3.pokemon")
+    assert(Bag.get(session.bag,323)==1 and Bag.get(session.bag,339)==1)
+    assert(not pk.knowsMove(m,15) and not pk.knowsMove(m,53))
+    assert(require("src.core.game3.field_moves").partyMoveUser(session.party,"CUT")==m)
+    assert(require("src.core.game3.item_use").checkTmPreflight(m,323)=="knows")
+    game:keypressed("m");U.wait(4);game:keyreleased("m")
+    assert(out.book.page.moves[1]=="004:MOVE_FLAMETHROWER")
+    print("PASS tm-reload");return
+  end
   if mode=="park-continue" then
     assert(session.map=="FR_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE" and session.x==4 and session.y==4)
     -- A previous visit must not leave the new one with an expired timer.
@@ -71,7 +82,7 @@ return function(game)
   if mode~="reload" then
   session.party = {}
   Rng.SeedRng(0x2026)
-  Party.giveMon(session, mode=="water" and 7 or 4, ({rocket=50,boss=45,league=75,water=14,trainer=25,mother=66,roamer=64,scripted=60,legend=60,double=39,["doubles-demo"]=39,rival=5,learn=6,["full-moves"]=6,evolve=15})[mode] or 10)
+  Party.giveMon(session, mode=="water" and 7 or 4, ({tm=15,tutor=15,candy=6,rocket=50,boss=45,league=75,water=14,trainer=25,mother=66,roamer=64,scripted=60,legend=60,double=39,["doubles-demo"]=39,rival=5,learn=6,["full-moves"]=6,evolve=15})[mode] or 10)
   if doublesDemo or mode=="double" or mode=="paired" or mode=="solo" then Party.giveMon(session,7,37) end
   if mode=="legend" or mode=="scripted" then assert(Bag.add(session.bag,1,1)) end
   if mode=="pack" or mode=="duo" or mode=="catch" or mode=="box" then
@@ -111,6 +122,28 @@ return function(game)
   end
   local done
   local function screen()return out and out.active end
+  local function ready(s)
+    local pages=0
+    for _=1,360 do
+      assert(screen()==s and not s.failed,tostring(s.failed))
+      if not (s.transfer or s.introPrompt or s.wildIntro or s.tutorial) then break end
+      assert(s.world.time==0,"combat advanced during intro")
+      if not s.transfer and not s.unveiling and (s.introPrompt or s.tutorial and s.tutorial.index>0) then
+        if s.tutorial and s.tutorial.index>0 then
+          pages=pages+1
+          if pages==5 or s.tutorial.group and pages==1 then
+            assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-tutorial.png"))
+          end
+        end
+        game:keypressed("z");U.wait(1);game:keyreleased("z")
+      end
+      U.wait(2)
+    end
+    assert(not (s.transfer or s.introPrompt or s.wildIntro or s.tutorial),"stuck opening")
+    if mode=="rival" then assert(pages>=9) end
+    if s.double or s.pack then assert(pages==2 and session.modData.field_rush.kantoGroupTutorialSeen) end
+    U.wait(3)
+  end
   if mode=="park-demo" then
     route="FR_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE"
     place(4,4)
@@ -199,7 +232,7 @@ return function(game)
     assert(s.wildIntro and s.wildIntro.phase=="fishing" and s.world.time==0)
     assert(s.wildIntro.hook.cellX==found[1]+1)
     assert(U.shot(game,os.getenv("RTB_OUT").."/fish.png"))
-    U.wait(170)
+    ready(s)
     assert(not s.wildIntro and s.world.time>0)
     game:gamepadpressed(nil,"back");U.wait(90);game:gamepadreleased(nil,"back");U.wait(80)
     assert(out.result=="run" and not screen() and Player.cellX==found[1])
@@ -304,6 +337,161 @@ return function(game)
     assert(game:saveGame()~=false)
     print("PASS demo")
     return
+  end
+  if mode=="tm" or mode=="tutor" or mode=="candy" then
+    local pk=require("src.core.game3.pokemon")
+    local Use=require("src.core.game3.item_use")
+    local menu=require("src.ui.game3.party_menu")
+    local function tap(k)
+      game:keypressed(k or "z");U.wait(2);game:keyreleased(k or "z");U.wait(6)
+    end
+    local function dismiss()
+      for _=1,10 do if menu.mode~="message" then return end;tap() end
+      error("Stuck in message")
+    end
+    local function history(m)
+      local data=session.modData.field_rush
+      local uid=table.concat({m.otId or 0,m.otSecretId or 0,m.personality},":")
+      return assert(data.kantoLearnedMoves[uid],"Missing history")
+    end
+    if mode=="candy" then
+      assert(Bag.add(session.bag,68,1))
+      menu.show(session.party,nil,{session=session,bag=session.bag,item=68,mode="use"})
+      U.wait(26);tap();U.wait(36)
+      for _=1,8 do if menu.mode=="yesno" or not menu.open then break end;tap() end
+      assert(menu.mode=="yesno" and lead.level==7 and history(lead).known.MOVE_EMBER,menu.mode)
+      tap("x");assert(Bag.get(session.bag,68)==0)
+    elseif mode=="tm" then
+      assert(pk.moveSlotCount(lead)==4)
+      local original=table.concat(lead.moves,",")
+      assert(Bag.add(session.bag,323,2))
+      local case=require("src.ui.game3.tm_case")
+      case.show(session,session.bag);U.wait(15)
+      assert(U.shot(game,os.getenv("RTB_OUT").."/case.png"))
+      tap();tap();U.wait(28);assert(menu.mode=="use",menu.mode)
+      tap();dismiss();assert(menu.mode=="yesno",menu.mode)
+      tap();assert(menu.mode=="forget");tap();U.wait(16)
+      assert(not menu.open and Bag.get(session.bag,323)==1)
+      assert(history(lead).machines.MOVE_FLAMETHROWER)
+      assert(Use.checkTmPreflight(lead,323)=="knows" and not Use.useTm(session,session.bag,323,1))
+      assert(Bag.get(session.bag,323)==1)
+      local ok,reason=Use.useTm(session,session.bag,294,1)
+      assert(not ok and reason=="missing")
+      -- Hidden Power is legal in FireRed but lacks a Charmander field recipe.
+      assert(pk.canLearnTmItem(lead.species,298) and Bag.add(session.bag,298,1))
+      ok,reason=Use.useTm(session,session.bag,298,1)
+      assert(not ok and reason=="unsupported" and Bag.get(session.bag,298)==1)
+      assert(Bag.add(session.bag,339,1) and Use.useTm(session,session.bag,339,1))
+      assert(history(lead).machines.MOVE_CUT and Bag.get(session.bag,339)==1)
+      local fm=require("src.core.game3.field_moves")
+      assert(fm.partyMoveUser(session.party,"CUT")==lead)
+      local vm={ctx={specialVars={}},store=session,adapters={}}
+      require("src.core.game3.scripting.ops_a").dispatch(vm,{op="checkpartymove",15})
+      assert(vm.ctx.specialVars[0x800D]==0 and vm.ctx.specialVars[0x8004]==4)
+      case.close()
+      menu.show(session.party,nil,{session=session});U.wait(28);tap()
+      assert(menu._fieldMoveNames and menu._fieldMoveNames.CUT)
+      assert(original==table.concat(lead.moves,",") and not pk.knowsMove(lead,15))
+      menu.close()
+      tap("m");assert(out.book.page.moves[1]=="004:MOVE_FLAMETHROWER")
+      tap("x")
+      Party.giveMon(session,7,10)
+      assert(Use.checkTmPreflight(session.party[2],323)=="incompatible")
+      assert(not Use.useTm(session,session.bag,323,2) and Bag.get(session.bag,323)==1)
+      assert(game:saveGame()~=false)
+      -- Test a spare native slot after taking the full-slot snapshot.
+      Party.giveMon(session,4,10)
+      assert(Use.useTm(session,session.bag,339,3) and pk.knowsMove(session.party[3],15))
+      assert(Bag.get(session.bag,339)==1)
+    else
+      local tutor=require("src.core.game3.move_learn")
+      local scripts=require("src.core.game3.scripting.natives_moveteach").BY_NAME
+      local vars={[0x8005]=0}
+      local ctx={specialVars=vars}
+      local function teach(id,auto)
+        local m=session.party[1]
+        local original=table.concat(m.moves,",")
+        assert(scripts.ChooseMonForMoveTutor(ctx,{}))
+        U.wait(28)
+        if not auto then tap() end
+        dismiss()
+        assert(ctx.nativePoll() and vars[0x800D]==1 and not menu.open,menu.mode)
+        assert(original==table.concat(m.moves,",") and tutor.canMonLearnTutorMove(m,id)==tutor.ALREADY_KNOWS_MOVE)
+      end
+      teach(0)
+      assert(history(lead).machines.MOVE_MEGA_PUNCH)
+      -- Run each ordinary teaching special against an eligible individual
+      -- with four slots occupied. The NPC dialogue and quest flags stay native.
+      for id=1,tutor.TUTOR_MOVE_COUNT-1 do
+        local move=tutor.tutorMove(id)
+        local name=require("src.core.game3.constants.firered.moves").byId.MOVE_[move]
+        local mon
+        for species=1,151 do
+          if tutor.canLearnTutorMove(species,id) then
+            session.party={}
+            Party.giveMon(session,species,5)
+            local candidate=session.party[1]
+            if tutor.canMonLearnTutorMove(candidate,id)==tutor.CAN_LEARN_MOVE then
+              mon=candidate;break
+            end
+          end
+        end
+        assert(mon,name)
+        for _,other in ipairs({10,33,45,52,55}) do
+          if pk.moveSlotCount(mon)==4 then break end
+          if other~=move and not pk.knowsMove(mon,other) then assert(pk.teachMove(mon,other)) end
+        end
+        print("Tutor",id,name,mon.species)
+        vars[0x8005]=id
+        teach(id)
+        -- Field recipes use the older single-word names for some moves.
+        local fieldName=({MOVE_SOFT_BOILED="MOVE_SOFTBOILED",MOVE_SELF_DESTRUCT="MOVE_SELFDESTRUCT"})[name] or name
+        assert(history(mon).machines[fieldName],fieldName)
+      end
+      for n=0,2 do
+        local row=tutor.CAPE_BRINK[n]
+        Party.giveMon(session,row.species,40)
+        session.party[1],session.party[#session.party]=session.party[#session.party],session.party[1]
+        local m=session.party[1]
+        m.friendship=254
+        scripts.CapeBrinkGetMoveToTeachLeadPokemon(ctx,{})
+        assert(vars[0x800D]==0)
+        m.friendship=255
+        scripts.CapeBrinkGetMoveToTeachLeadPokemon(ctx,{})
+        assert(vars[0x800D]==1 and vars[0x8005]==row.tutor)
+        teach(row.tutor,true)
+        assert(history(m).machines[require("src.core.game3.constants.firered.moves").byId.MOVE_[row.move]])
+        scripts.HasLearnedAllMovesFromCapeBrinkTutor(ctx)
+        assert(vars[0x800D]==(n==2 and 1 or 0))
+        scripts.CapeBrinkGetMoveToTeachLeadPokemon(ctx,{})
+        assert(vars[0x800D]==0)
+      end
+    end
+    print("PASS "..mode);return
+  end
+  if mode=="grant" then
+    local ops=require("src.core.game3.scripting.ops_a")
+    local vm={ctx={specialVars={}},store=session,adapters={}}
+    local function script(op,...)
+      assert(not ops.dispatch(vm,{op=op,...}))
+    end
+    script("setmonmove",0,0,53)
+    script("setmonmove",0,0,92)
+    game:keypressed("m");U.wait(4);game:keyreleased("m")
+    local page=assert(out.book).page
+    page.selectMove("004:MOVE_FLAMETHROWER")
+    assert(page.rows[page.cursor]=="004:MOVE_FLAMETHROWER" and lead.moves[1]==92)
+    U.tap(game,"b");U.wait(4)
+    -- Emulate another mod selecting a status-only starter at Oak's lab.
+    session.party,session.map={},"FR_OAKS_LAB"
+    script("givemon",63,5)
+    assert(session.party[1].species==63 and session.party[1].moves[1]==100)
+    session.map=route
+    game:keypressed("m");U.wait(4);game:keyreleased("m")
+    local found
+    for _,key in pairs(assert(out.book).page.moves) do if key=="063:MOVE_CONFUSION" then found=true end end
+    assert(found,"starter has no attacking field move")
+    print("PASS grant");return
   end
   if mode=="machine" then
     local pk=require("src.core.game3.pokemon")
@@ -476,11 +664,39 @@ return function(game)
     for _=1,130 do if not s.transfer then break end;U.wait(1) end
     assert(not s.transfer and s.world.time<.1)
   end
+  if mode=="win" then
+    assert(s.introPrompt and s.wildIntro and s.world.time==0)
+    assert(U.shot(game,os.getenv("RTB_OUT").."/intro.png"))
+  end
+  ready(s)
   for _=1,4 do
     if s.world.actors[1].moves[s.choice]:match("EMBER") then break end
     U.tap(game,"select")
   end
   assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode..".png"))
+  local function resolveKO()
+    U.wait(10)
+    local clock=s.world.time
+    for _=1,650 do
+      if not screen() then return end
+      if not (s.cut or s.transfer or s.introPrompt or s.pending or s.world.winner) then return end
+      if s.evolving or s.learn[1] and not s.cut then return end
+      if s.cut and not s.cut.result then
+        assert(clock==s.world.time,"simulation running through KO")
+        if mode=="win" and s.cut.phase=="rewards" then
+          assert(U.shot(game,os.getenv("RTB_OUT").."/rewards.png"))
+        end
+      end
+      if s.cut and s.cut.statWindow and mode=="full-moves" then
+        assert(U.shot(game,os.getenv("RTB_OUT").."/growth.png"))
+      end
+      if s.lossText or s.introPrompt or s.cut and (s.cut.phase=="faintText" or s.cut.phase=="rewards") then
+        game:keypressed("z");U.wait(1);game:keyreleased("z")
+      end
+      U.wait(2)
+    end
+    error("KO sequence did not resume")
+  end
   local function confirmMaster()
     U.wait(3)
     assert(s.captureFlow and s.captureFlow.phase=="confirmBall","no Master Ball confirmation")
@@ -530,7 +746,7 @@ return function(game)
       for j,key in ipairs(s.world.actors[1].moves) do if key:match("FLAMETHROWER") then slot=j end end
       assert(slot,"missing Flamethrower")
       game:keypressed(tostring(slot))
-      for _=1,1500 do if not screen() then break end;U.wait(1) end
+      for _=1,1500 do if not screen() then break end;if s.cut then resolveKO() else U.wait(1) end end
       game:keyreleased(tostring(slot))
       assert(out.result=="win")
     else
@@ -589,24 +805,41 @@ return function(game)
       if mode=="solo" then
         assert(#a==3 and a[3].team==2 and a[3].groupSlot==2)
         key("e");assert(s.targetId==3)
-        a[1].hp=0;U.wait(42)
+        a[1].hp=0;resolveKO()
         assert(s.index==2 and a[1].team==1 and a[3].team==2)
       elseif mode=="paired" then
-        assert(s.foeHalf==2 and a[4].groupSlot==3)
+        assert(s.nativeRoster and s.foeHalf==2 and a[4].groupSlot==3)
         assert(s.aiItems.first.stock[13]==1 and not s.aiItems.second)
+        -- Injure both owners. Only one has a Potion. Let the tactical
+        -- policy select, wait out its reaction delay and spend it unaided.
+        local injured=math.max(1,math.floor(a[2].maxHP*.2))
+        a[2].hp,a[4].hp=injured,1
+        a[3].sleep=2
+        U.wait(20)
+        local stock=s.aiItems.first
+        assert(stock.pending and stock.stock[13]==1)
+        key("p")
+        local frozen=s.world.time
+        U.wait(45)
+        assert(frozen==s.world.time and stock.stock[13]==1)
+        key("p")
+        for _=1,90 do if stock.used==1 then break end;U.wait(1) end
+        print("Policy",stock.used,stock.stock[13],s.world.time,a[2].hp,injured,a[4].hp)
+        assert(stock.used==1 and stock.stock[13]==0 and stock.last.actor==2 and a[2].hp>injured)
+        assert(a[3].brain.target.team==2 and a[4].brain.target.team==1)
         s.aiItems.first.guardUntil=s.world.time+10
         s.aiItems.first.guardSeen={}
         s.aiItems.bind(a[4]);s.aiItems.bind(a[2])
         assert(a[2].statuses.mist and not a[4].statuses.mist)
-        a[2].hp=0;U.wait(40)
+        a[2].hp=0;resolveKO()
         assert(a[2].groupSlot==2 and a[4].groupSlot==3)
-        a[1].hp=0;U.wait(40)
+        a[1].hp=0;resolveKO()
         assert(s.index==2 and a[1].groupSlot==2)
       else assert(s.exhibition) end
       for _=1,7 do
         if not screen() or s.cut then break end
         for _,actor in ipairs(a) do if actor.team==2 then actor.hp=0 end end
-        U.wait(40)
+        resolveKO()
       end
       U.wait(60)
       assert(out.result=="win")
@@ -619,7 +852,7 @@ return function(game)
   if special then
     assert(s.special)
     if mode=="rival" then
-      for _=1,1300 do if not screen() then break end;U.hold(game,"right",1) end
+      for _=1,1300 do if not screen() then break end;if s.lossText then resolveKO() else U.hold(game,"right",1) end end
       U.wait(60)
       assert(out.result=="lose" and session.map==route and session.money==money and lead.hp>1)
     else
@@ -631,7 +864,7 @@ return function(game)
   end
   if mode=="full-moves" then
     s.world.actors[2].hp=0
-    U.wait(50)
+    resolveKO()
     assert(s.learn[1].key=="004:MOVE_EMBER" and s.learn[2].id==52)
     U.tap(game,"b");U.wait(4)
     assert(#s.learn==1 and s.learn[1].id==52)
@@ -653,11 +886,13 @@ return function(game)
     U.wait(50)
     assert(#w.actors==3 and w.actors[3].battler.mon==s.foes[2])
     U.wait(65)
+    assert(s.tutorial and s.tutorial.group)
+    for _=1,2 do game:keypressed("z");U.wait(1);game:keyreleased("z");U.wait(4) end
     assert(U.shot(game,os.getenv("RTB_OUT").."/backup.png"))
     for _=1,#s.foes do
       if not screen() then break end
       for _,a in ipairs(w.actors) do if a.team==2 then a.hp=0 end end
-      U.wait(110)
+      resolveKO()
     end
     for _=1,90 do if done() then break end;U.tap(game,"a");U.wait(5)end
     assert(done() and not screen() and s.enemy==#s.foes+1 and session.money>money)
@@ -667,7 +902,7 @@ return function(game)
     local a=s.world.actors
     assert(s.pack and #a==3 and a[3].team==2)
     a[2].hp=0
-    U.wait(50)
+    resolveKO()
     -- The bridge copies EXP out of the battle party at completion.
     local afterKO=s.party[1].exp
     assert(screen() and s.targetId==3 and afterKO>exp and lead.exp==exp)
@@ -685,7 +920,7 @@ return function(game)
     assert(a[3].caught and s.targetId~=3 and #session.party==2 and session.party[2].hp>0)
     assert(lead.exp==exp and screen())
     a[2].hp,a[4].hp=0,0
-    U.wait(125)
+    resolveKO()
     assert(not screen() and out.result=="win" and s.enemy==3 and lead.exp>exp)
     print("PASS pack");return
   end
@@ -697,18 +932,23 @@ return function(game)
     assert(#s.aiTeam.list(a)==#s.foes-2 and not s.aiTeam.valid(a,ace))
     if mode=="boss" then
       assert(s.foes[2].species==75 and ace.species==95)
-      a.brain={tactics={}}
-      s.brain=a.brain
-      assert(s.aiTeam.apply({{}, {teamSwitch=s.foes[2]}}))
+      -- Let the policy choose a legal switch under a Perish Song countdown.
+      local initial=a.brain
+      for _,move in pairs(a.moves) do a.cooldowns[move]=3 end
+      a.statuses.perish_song={remaining=1.45,duration=3}
+      for _=1,80 do if s.transfer then break end;U.wait(1) end
+      print("Brock switch",initial.reason,initial.tactics.switches,s.world.time)
+      assert(s.transfer and s.transfer.mode=="recall" and initial.tactics.switches==1)
       U.wait(101)
       assert(s.foes[1].species==75 and s.foes[2].species==74)
+      assert(s.brain~=initial and s.brain==s.world.actors[2].brain)
     end
     for n=1,#s.foes do
       local enemy=s.world.actors[2]
       assert(#enemy.moves==8 and enemy.hp>0)
       if n==#s.foes then assert(enemy.battler.mon==ace) end
       enemy.hp=0
-      U.wait(107)
+      resolveKO()
     end
     for _=1,110 do if done() then break end;U.tap(game,"a");U.wait(6)end
     assert(done() and not screen() and out.result=="win" and session.money>money and lead.exp>exp)
@@ -751,6 +991,7 @@ return function(game)
       game:gamepadpressed(nil,"back");U.wait(75);game:gamepadreleased(nil,"back")
     end
     U.wait(120)
+    if screen() and (s.cut or s.pending or w.winner) then resolveKO() end
     assert(not screen() and (out.result=="run" or out.result=="win"))
     print("PASS water");return
   end
@@ -850,7 +1091,7 @@ return function(game)
     print("PASS book");return
   end
   if mode=="forced" then
-    s.world.actors[1].hp=0;U.wait(60)
+    s.world.actors[1].hp=0;resolveKO()
     assert(s.forced and #s.menu==2 and s.party[1].hp==0)
     U.tap(game,"b");U.wait(3);assert(s.forced)
     U.tap(game,"down");U.tap(game,"a");U.wait(65)
@@ -928,7 +1169,7 @@ return function(game)
   elseif mode=="loss" then
     for _=1,1200 do
       if not screen() then break end
-      U.hold(game,"right",1)
+      if s.lossText then resolveKO() else U.hold(game,"right",1) end
     end
     U.wait(180)
     assert(out.result=="lose" and lead.hp>1 and lead.exp==exp)
@@ -941,7 +1182,10 @@ return function(game)
         assert(U.shot(game,os.getenv("RTB_OUT").."/ember.png"))
       end
       if not screen()then break end
-      if s.learn[1] then
+      if s.cut or s.introPrompt or s.lossText then
+        resolveKO()
+        if s.fire then game:keyreleased(s.fire);s.fire=nil end
+      elseif s.learn[1] then
         local q=s.learn[1]
         print("Move offer",q.key or q.name)
         if mode=="learn" and q.key and q.key:match("EMBER") then

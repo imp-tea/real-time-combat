@@ -75,6 +75,7 @@ local Transfer=module("transfer")
 local Shiny=module("shiny_appearance")(mod)
 local Pad=module("controls")(Sim)
 local Special=module("special",module,Sim,Ground,Sound,Pad)
+local Entrance=module("entrance",module,lib,Cinema,Groups,Ghost,Vfx)
 local ids={}
 for key,r in pairs(lib.moves) do
   local ok,id=pcall(native,r)
@@ -299,7 +300,8 @@ local function build(s)
   w.actionCost=function(actor,key,cost)
     return Moon.cost(actor,key,cost,lib)*w.passiveCostScale(actor,key)
   end
-  s.choice,s.delay=1,.5
+  w.target=function(actor)return Sim.target(w,actor)end
+  s.choice=1
   return true
 end
 local function sync(s)
@@ -359,6 +361,7 @@ local function replace(s,old,slot)
       s.rocket.nextCall=w.time+Rockets.interval
     end
   end
+  if fresh.id~=1 then AI.reset(s,fresh) end
   if s.aiItems and fresh.team==2 then s.aiItems.bind(fresh) end
   if not s.animating then s.audio:cry(fresh,"entry") end
   w.winner=nil
@@ -398,13 +401,22 @@ local function resume(s)
     end
   end
   for _,a in ipairs(w.actors) do
-    if a.hp<=0 and not a.withdrawn then
+    if a.hp<=0 and (not a.withdrawn or a.recalled) then
+      a.recalled=nil
       local nextSlot=available(s,a.team,0,1,a.id)
       if s.rocket and a.team==2 and Groups.living(s)>0 then nextSlot=nil end
-      if nextSlot and (s.boss or s.rocket) and a.team==2 and s.ground.rival then
+      if nextSlot and a.team==2 and s.ground.rival then
         s.animating=true
         replace(s,a,nextSlot)
-        Transfer.start(s,w.actors[2],s.ground.rival,"send",function()s.animating=nil end)
+        local trainer=a.id~=2 and s.ground.partner or s.ground.rival
+        local replacement=w.actors[a.id]
+        s.introText=s.trainerName.." sent out "..replacement.label.."!"
+        s.introPrompt=true
+        Transfer.start(s,replacement,trainer,"send",function()
+          s.animating=nil
+          resume(s)
+        end)
+        return
       elseif nextSlot then replace(s,a,nextSlot) else a.withdrawn=true end
     end
   end
@@ -423,7 +435,7 @@ local function resume(s)
       if actor.team==2 then actor.lockTarget,actor.selectedTarget=1,1 end
     end
   end
-  w.winner=nil
+  w.winner,s.lossRead=nil,nil
   for _,a in ipairs(w.actors) do
     if a.hp>0 and a.lockTarget and w.actors[a.lockTarget].hp<=0 then
       a.lockTarget=nil
@@ -451,19 +463,38 @@ local function teach(s,awards,before)
     s.total=s.total+award.result.gained
   end
 end
+-- The bridge pays out once. Reuse the cinematic clock for each fallen
+-- opponent, including simultaneous KOs, before resuming the same world.
 local function advance(s)
   local w=s.world
+  local shots={}
   sync(s)
   for _,b in ipairs(w.actors) do
     if b.team==2 and b.hp<=0 and not b.rewarded then
       b.rewarded=true
+      local shot={actor=b,rewards={}}
+      shots[#shots+1]=shot
       local st={session=s.session,playerParty=s.party,player=w.actors[1].battler,wild=s.wild}
       if s.rocket then s.rocket.defeated=s.rocket.defeated+1 end
       b.battler.participants=b.credits or s.participants
       if not s.exhibition then
         local before={}
         for _,m in ipairs(s.party) do before[m]=book.before(s.session,m) end
-        teach(s,Exp.awardFoe(st,b.battler,{trainer=not s.wild}),before)
+        local awards=Exp.awardFoe(st,b.battler,{trainer=not s.wild})
+        for _,award in ipairs(awards) do
+          local result=award.result
+          if result.gained>0 then
+            local text=Pokemon.displayMonName(award.mon).." gained "..result.gained.." EXP!"
+            shot.rewards[#shot.rewards+1]={text=text}
+            for _,level in ipairs(result.steps or {}) do
+              if level.grewTo then
+                shot.rewards[#shot.rewards+1]={mon=award.mon,levelStep=level,
+                  text=Pokemon.displayMonName(award.mon).." grew to Lv. "..level.grewTo.."!"}
+              end
+            end
+          end
+        end
+        teach(s,awards,before)
       end
       s.enemy=s.enemy+1
     end
@@ -471,7 +502,23 @@ local function advance(s)
   if s.aiTeam then s.aiTeam.orderReplacement(w.actors[2]) end
   if not s.double then s.participants={[s.index]=true} end
   s.pending=nil
-  if #s.learn==0 then resume(s) end
+  local function showNext()
+    local shot=table.remove(shots,1)
+    if not shot then
+      if #s.learn==0 then resume(s) end
+      return
+    end
+    Cinema.start(s,nil,shot.rewards)
+    local c=s.cut
+    c.actor,c.fallen=shot.actor,shot.actor.label
+    if c.actor.id~=2 then c.actor.fieldTrainer=s.ground.partner end
+    c.groupContinue=not s.wild
+    c.resume=function()
+      shot.actor.withdrawn,shot.actor.recalled=true,true
+      showNext()
+    end
+  end
+  showNext()
 end
 local function notice(s,msg)
   s.notice,s.timer=msg,1.25
@@ -553,20 +600,27 @@ local function update(s,dt)
   local a,b=w.actors[1],w.actors[2]
   if s.evolving or s.itemPartyOpen or s.captureFlow then return end
   if not s.menu then Shiny.update(s,dt) end
+  -- Let particles and damage numbers expire during a cinematic. The
+  -- combat clock, cooldowns and opponent decisions remain suspended.
+  if s.transfer or s.cut or s.lossText then
+    Vfx.update(s,dt)
+    Impact.updateNumbers(s,dt)
+  end
   if s.transfer then
     s.age=s.age+dt
     s.edges={}
     Transfer.update(s,dt)
     return
   end
-  if s.wildIntro then
+  if s.cut then
     s.age=s.age+dt
+    local edges=s.edges or {}
     s.edges={}
-    Cinema.updateWild(s,dt,Vfx)
-    s.introPrompt=nil
-    Vfx.update(s,dt)
+    if edges.dodge or edges.upItem or i:wasPressed("a") then Cinema.advance(s) end
+    Cinema.update(s,dt,s.finish,Transfer)
     return
   end
+  if Entrance.step(s,dt) then return end
   if s.learn[1] then
     local q=s.learn[1]
     if i:wasPressed("left") then q.slot=(q.slot-2)%5+1 end
@@ -603,17 +657,6 @@ local function update(s,dt)
     return
   end
   if s.safari then return Special.step(s,dt,throw) end
-  if s.unveiling then
-    s.age=s.age+dt
-    s.ghostOpacity=math.max(0,s.ghostOpacity-dt/.75)
-    if s.ghostOpacity==0 then
-      s.ghostOpacity,s.unveiling=nil,nil
-      require("src.core.game3.battle.state").markOpponentSeen(s,b.battler)
-      s.audio:cry(b,"encounter")
-      notice(s,"The ghost was Marowak!")
-    end
-    return
-  end
   if s.roamer and w.time>=8 and not w.winner and b.hp>0 and not b.attack and not b.dodge
       and b.hurt<=0 and b.sleep<=0 and not (b.statuses.freeze or b.statuses.stun or b.statuses.root)
       and Flow.canVoluntary(s,b,"escape") then
@@ -625,7 +668,19 @@ local function update(s,dt)
     if s.timer<=0 then s.notice,s.timer=nil,nil end
   end
   if w.winner or s.pending then
-    s.pause=(s.pause or .55)-dt
+    if a.hp<=0 and not a.withdrawn then
+      local edges=s.edges or {}
+      s.edges={}
+      s.age=s.age+dt
+      if not s.lossText then
+        s.lossText=a.label.." fainted!"
+      elseif edges.dodge or edges.upItem or i:wasPressed("a") then
+        s.lossText,s.lossRead=nil,true
+        Transfer.start(s,a,s.ground.trainer,"recall",function()a.recalled=true end)
+      end
+      return
+    end
+    s.pause=(s.pause or .10)-dt
     if s.pause<=0 then s.pause=nil;advance(s) end
     return
   end
@@ -718,9 +773,17 @@ local function update(s,dt)
   while s.accumulator>=tick and not w.winner and not s.pending and s.hitLag<=0 do
     s.accumulator=s.accumulator-tick
     s.age=s.age+tick
-    local inputs={request}
-    for j=2,#w.actors do inputs[j]=w.time>s.delay and AI.input(s,w.actors[j]) or {} end
-    if s.aiTeam and s.aiTeam.apply(inputs) then break end
+    local asleep={}
+    for j,f in ipairs(w.actors) do
+      asleep[j]=f.sleep>0
+      local rate=f.team==2 and s.leaderTuning and s.leaderTuning.stamina or 1
+      Stamina.recover(f,tick,14*rate*(f.statuses.numb and .5 or 1))
+    end
+    for _,rest in pairs(s.bench) do
+      Stamina.recover(rest,tick,rest.statuses.numb and 4 or 8)
+      for key,t in pairs(rest.cooldowns) do rest.cooldowns[key]=math.max(0,t-tick) end
+      rest.dodgeCooldown=math.max(0,rest.dodgeCooldown-tick)
+    end
     if s.aiItems then
       s.aiItems.step()
       -- A revive can reorder the bench ahead of the current enemy.
@@ -729,23 +792,22 @@ local function update(s,dt)
         w.actors[2].battler.partyIndex=s.enemySlot
       end
     end
+    local inputs={request}
+    for j=2,#w.actors do inputs[j]=AI.input(s,w.actors[j]) end
+    inputs=Surface.steerAI(s,inputs)
+    if s.aiTeam and s.aiTeam.apply(inputs) then break end
     local hp={}
     for j,f in ipairs(w.actors)do hp[j]=f.hp end
-    Sim.step(w,tick,Surface.steerAI(s,inputs))
+    Sim.step(w,tick,inputs)
     Vfx.update(s,tick)
-    Rock.step(w,Sim)
+    if not w.winner then Rock.step(w,Sim) end
     Impact.updateNumbers(s,tick)
     request.dodge=false
     for j,f in ipairs(w.actors)do
       if hp[j]~=f.hp then Impact.healthChange(s,f,f.hp-hp[j],f.impact) end
       if f.hp<=0 and not f.withdrawn then s.pending=true end
-      local rate=f.team==2 and s.leaderTuning and s.leaderTuning.stamina or 1
-      Stamina.recover(f,tick,14*rate*(f.statuses.numb and .5 or 1))
-    end
-    for _,rest in pairs(s.bench) do
-      Stamina.recover(rest,tick,rest.statuses.numb and 4 or 8)
-      for key,t in pairs(rest.cooldowns) do rest.cooldowns[key]=math.max(0,t-tick) end
-      rest.dodgeCooldown=math.max(0,rest.dodgeCooldown-tick)
+      Conditions.sync(f)
+      if asleep[j] and f.sleep==0 and f.hp>0 then f.wokeAt=s.age end
     end
   end
 end
@@ -771,7 +833,6 @@ local function prepare(g,o,method)
   if o.foe.ghost and not s.towerGhost then return end
   if s.towerGhost then
     s.ghostOpacity=1
-    s.unveiling=s.towerGhost=="mother"
     s.special=true
   end
   local policy=not o.wild and require("src.core.game3.battle.profile").get(o.session).trainerParty
@@ -831,6 +892,7 @@ local function prepare(g,o,method)
   end
   s.drawHud,s.event=UI.hud,Pad.event
   s.close=function(self)
+    Cinema.closeStats(self)
     if self.captureFlow then
       if self.caught and self.caught.pending then Catch.givePending(self.session,self.caught) end
       Sound.capture.cancel(self)
@@ -840,7 +902,7 @@ local function prepare(g,o,method)
   s.replace=function(actor,slot)sync(s);replace(s,actor,slot)end
   s.attach=Arena.attach
   s.update=function(self,dt)
-    if self.cut then
+    if self.cut and self.cut.result then
       self.cut.time=self.cut.time+dt
       if self.cut.time>=self.cut.returnDuration then return self.complete(self.cut.result) end
       UI.update(self,dt)
@@ -848,6 +910,7 @@ local function prepare(g,o,method)
     end
     if not self.started then
       self.started=true
+      Entrance.start(self)
       if self.ground.rival then
         local w=self.world
         local other=w.actors[self.soloPairs and 3 or 4]
@@ -856,7 +919,7 @@ local function prepare(g,o,method)
         end
         if other then other.withdrawn=true end
         Transfer.start(self,w.actors[2],self.ground.rival,"send",second,.82)
-      elseif not self.towerGhost and not self.wildIntro then self.audio:cry(self.world.actors[2],"encounter") end
+      end
     end
     update(self,dt)
     if mod.exports.active==self and not self.evolving then

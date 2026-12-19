@@ -88,6 +88,7 @@ return function(mod)
   local function install()
     if adapter then return end
     profile.install()
+    load("training.lua",mod,runtime)
     local Safari=require("src.core.game3.safari")
     local enter=Safari.enter
     function Safari.enter(session,...)
@@ -153,7 +154,7 @@ return function(mod)
         local pending=bridge._finish
         s.finish=function(result)
           if s.failed or s.evolving or not s.camera then return s.complete(result) end
-          s.cut={phase="toField",time=0,returnDuration=.36,result=result,
+          s.cut={phase="toField",time=0,returnDuration=s.ground.rival and .8 or .36,result=result,
             origin={cameraX=s.camera.x,cameraY=s.camera.y}}
         end
         s.complete=function(result)

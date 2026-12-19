@@ -5,6 +5,7 @@ local mod,module,K,lib,Loadout,fx=...
 local g=love.graphics
 local Arena=fx.arena
 local Style=module("hud_style")
+local Highlight=module("tutorial_highlight")
 local Controls=module("combat_controls")(K,Loadout,fx.items,Style)
 local Portrait=module("portrait_hud")(module("status_hud"),Style)
 local Meters=module("combat_meters",Style)
@@ -50,6 +51,18 @@ local function banner(text,x,y,w)
   Style.panel(left,y,width,20,true)
   Font.draw(text,left+9,y+2,{small=true,colors=Font.COLOR.NORMAL})
 end
+local function dialogue(s,text,w,h)
+  local opts={small=true,colors=Font.COLOR.NORMAL}
+  local width=math.min(w-12,math.max(145,Font.measure(text,opts)+38))
+  local lines=Font.wrap(text,width-34,opts)
+  local _,count=lines:gsub("\n","")
+  local height=26+count*14
+  local x,y=math.floor((w-width)/2),math.floor((h-height)*.48)
+  if not s.tutorial then y=h-height-10 end
+  Style.panel(x,y,width,height,true)
+  Font.draw(lines,x+9,y+5,opts)
+  Font.draw(s.keyboard and "Z" or "A",x+width-16,y+height-20,opts)
+end
 local function menu(s,w,h)
   local count=math.min(6,#s.menu)
   local first=math.max(1,math.min(s.cursor-2,#s.menu-count+1))
@@ -76,12 +89,31 @@ local function menu(s,w,h)
   label((s.keyboard and "Z  Choose" or "A  Choose")..(s.forced and "" or s.keyboard and "      X  Back" or "      B  Back"),x+12,y+height-22)
 end
 function UI.hud(s,v)
-  if s.cut or not s.frame or s.evolving or s.itemPartyOpen or s.captureFlow then return end
+  if s.cut and s.cut.result or not s.frame or s.evolving or s.itemPartyOpen or s.captureFlow then return end
   local scale=math.max(1,math.floor(math.min(v.width/334,v.height/212)))
   local w,h=math.floor(v.width/scale),math.floor(v.height/scale)
   g.push("all")
   g.scale(scale)
   s.hud:begin(w,h,v,v.width,v.height,scale)
+  if s.cut or s.lossText then
+    local message=s.lossText or Cinema.message(s)
+    if s.cut and s.cut.statWindow then
+      g.push("all")
+      g.translate(math.floor((w-240)/2),math.floor((h-160)/2))
+      require("src.ui.game3.stat_growth").draw()
+      g.pop()
+    end
+    if message then dialogue(s,message,w,h) end
+    s.hud:finish()
+    g.pop()
+    return
+  end
+  if s.wildIntro or s.introPrompt or s.transfer then
+    if s.introPrompt and not s.transfer then dialogue(s,s.introText,w,h) end
+    s.hud:finish()
+    g.pop()
+    return
+  end
   if s.safari or s.lesson then
     if s.lesson then
       local prompts={"A wild Weedle appeared!",s.keyboard and "Use Z / C to select a Poke Ball" or "D-pad up/down to select a Poke Ball",
@@ -104,7 +136,14 @@ function UI.hud(s,v)
     Controls.drawSelectors(s,w,h,fx.flow.outOfTrainerRange(s,s.world.actors[1]))
   end
   s.portraits:draw(w,h,s.moveHud and s.moveHud.w or 0)
-  if s.menu or s.learn[1] then
+  if s.tutorial then
+    local kind=s.tutorial.highlights[s.tutorial.index]
+    local rect=kind=="moves" and s.moveHud or kind=="stamina" and s.staminaHud
+      or kind=="selectors" and {x=2,y=h-Controls.footer,w=w-4,h=Controls.footer-2}
+    if rect then Highlight.draw(rect,s.age-s.tutorial.pageStarted) end
+    local text=s.tutorialMessage()
+    if text then dialogue(s,text,w,h) end
+  elseif s.menu or s.learn[1] then
     g.setColor(.04,.09,.12,.34);g.rectangle("fill",0,0,w,h)
     local y=math.floor(h/2)
     if s.menu then

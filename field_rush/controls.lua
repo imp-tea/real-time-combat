@@ -23,7 +23,7 @@ return function(Sim)
     end
     local down=e.phase=="pressed" or (e.phase=="axis" and e.value>.35)
     if not down then s.keys[key]=nil end
-    if (s.menu or s.learn[1]) and key~="pause" then return false end
+    if not s.cut and (s.menu or s.learn[1]) and key~="pause" then return false end
     if down then
       s.keyboard=e.key~=nil
       if not s.keys[key] then s.edges[key]=true end

@@ -1,0 +1,57 @@
+-- Opening shots and dialogue run on presentation time, before AI, damage,
+-- escape timers or player actions. The bridge already chose battle music.
+local module,lib,Cinema,Groups,Ghost,Vfx=...
+local Tutorial=module("rival_tutorial")(lib,function(text)return {text} end)
+local E={}
+function E.start(s)
+  if s.lesson then return end
+  local actors=s.world.actors
+  s.firstBattle=s.encounter.firstBattle
+  s.introPrompt=not s.wildIntro
+  if s.wild then
+    if not s.wildIntro then
+      Cinema.startWild(s)
+      if not s.towerGhost then s.audio:cry(actors[2],"encounter") end
+    end
+    s.introText="A wild "..actors[2].label.." attacks!"
+    if s.pack then s.introText="A group of "..#s.foes.." wild Pokemon attacks!" end
+    if s.safari then s.introText="You spotted a wild "..actors[2].label.."!" end
+    if s.towerGhost then Ghost.intro(s) end
+  else
+    s.trainerName=s.encounter.foe.trainerName or "Trainer"
+    local other=actors[s.soloPairs and 3 or 4]
+    local names=actors[2].label..(other and " and "..other.label or "")
+    s.introText=s.trainerName.." sent out "..names.."!"
+  end
+  Tutorial.prepare(s)
+  s.tutorialMessage=function()return Tutorial.message(s)end
+end
+function E.step(s,dt)
+  if s.lesson or s.cut or s.menu or s.ball or s.learn[1] then return false end
+  if not (s.introPrompt or s.wildIntro or s.tutorial) then
+    if not s.group or s.session.modData.field_rush.kantoGroupTutorialSeen then return false end
+    Tutorial.group(s)
+    if not s.tutorial then return false end
+  end
+  s.age=s.age+dt
+  local edges=s.edges or {}
+  local confirm=edges.dodge or edges.upItem or s.game.input:wasPressed("a")
+  s.edges,s.keys={},{}
+  if s.unveiling then
+    Ghost.reveal(s,dt)
+  elseif confirm and s.introPrompt then
+    if not (s.towerGhost and Ghost.advance(s)) then s.introPrompt=nil end
+  elseif confirm and s.tutorial then
+    Tutorial.advance(s)
+  end
+  if s.wildIntro then
+    if s.wildIntro.phase~="fishing" then
+      s.wildIntro.waitCries=s.pack and Groups.intro(s) or s.shinyEntries~=nil
+    end
+    Cinema.updateWild(s,dt,Vfx)
+    Vfx.update(s,dt)
+  end
+  if not s.wildIntro and (s.group or s.tutorial) then Tutorial.update(s) end
+  return true
+end
+return E

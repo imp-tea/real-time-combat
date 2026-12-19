@@ -11,7 +11,7 @@ REVISION = 'ef5998e416fdba9b3c2dd0e881c074df22596ca7'
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / 'build/field_rush.zip'
 MODULES = """stamina balance damage conditions loadout native_move misty_stats misty_palettes
-ability_capsule move_summaries summary_moves type_passives fire_flying_passives grass_poison_passives ground_rock_passives ice_psychic_passives
+machines ability_capsule move_summaries summary_moves type_passives fire_flying_passives grass_poison_passives ground_rock_passives ice_psychic_passives
 bug_ghost_passives dragon_dark_passives steel_passives surfaces clashes status_timing
 emitters flames flame_sources water_moves channel move_revision early_moves shot_moves setup_moves tactics_moves zone_moves trick_moves finisher_moves moon_moves
 encounters shiny_appearance ground ground_terrain ground_zones battle_region water ledges rock_terrain
@@ -20,7 +20,7 @@ vermilion_moves scope_moves surge_finale battle_flow roster_moves held_items
 items transfer impact battle_clock view cinematic aim_indicator attack_indicator sprite_fitting
 hud_style combat_controls portrait_hud status_hud hud_visibility combat_meters confusion_view
 safari_habitat safari_wildlife safari_overworld safari_overworld_view
-tutorial_highlight safari_field safari_view safari_pilot tower_ghost vfx vfx_feedback
+rival_tutorial tutorial_highlight safari_field safari_view safari_pilot tower_ghost vfx vfx_feedback
 ai_model ai_effects ai_actions ai_fields ai_control ai_zones ai_copying ai_survival ai_conditions
 ai_strikes ai_mobility ai_areas ai_reactive ai_team ai_groups ai_passives ai_trial tactical_ai
 ai_behavior ai_prediction wild_ai wild_groups rocket_reinforcements leaders gym_movesets late_boss_parties ai_team_runtime ai_items ai_items_runtime
@@ -44,6 +44,16 @@ def module_source(assets, name):
             raise ValueError(f"Unrecognized {name} source near {old!r}")
         source = source.replace(old, new)
 
+    if name in ('rival_tutorial', 'tower_ghost'):
+        replace('s.game.session.modData', 's.game.session.modData.field_rush', 2 if name == 'rival_tutorial' else 3)
+    if name == 'cinematic':
+        # The stock growth window advances through input, not advance().
+        replace("StatGrowth.advance()", "StatGrowth.handleInput({wasPressed=function(_,key)return key=='a' end})")
+    if name == 'machines':
+        # The stock engine has none of the conversion's teaching hooks.
+        # Expose the rules locally, without its legacy save migration or UI.
+        source = source[:source.index('  -- Old tutors')] + source[source.index('  mod.hooks:wrap("party.field_moves"'):]
+        source = source[:source.index('      afterMessage=function(done)')] + '      key=key}\n  end)\nend\n'
     if name == 'ai_items_runtime':
         # Guard effects, delayed plans and spending must all agree on owner.
         replace('a.id>1 and', 'api.owns(a) and', 2)

@@ -18,17 +18,20 @@ leaders.validate(lib)
 local Team=module("ai_team_runtime")(K,Flow,trial)
 local M={brain=ai}
 function M.roster(s,o,rows)
-  if s.exhibition or s.double then return rows end
+  if s.exhibition then return rows end
   local id=s.trainerId
   s.trainerClass=o.trainerClass or o.foe.trainerClass or (Trainers.get(id) or {}).class
   local original=Trainers.foeFromId(id)
+  if original and s.foeHalf then
+    original=require("src.core.game3.battle_bridge").twoOpponentFoe(original,s.trainerIdB)
+  end
   if not original or #original.party~=#rows then return rows end
   for j,m in ipairs(original.party) do
     if m.species~=rows[j].species or m.level~=rows[j].level then return rows end
     for i=1,4 do if (m.moves or {})[i]~=(rows[j].moves or {})[i] then return rows end end
   end
   s.nativeRoster=true
-  if not (leaders.movesets[id] or leaders.lateParties[id]) then return rows end
+  if s.double or not (leaders.movesets[id] or leaders.lateParties[id]) then return rows end
   s.boss=true
   return leaders.party(id,rows)
 end
@@ -44,7 +47,8 @@ function M.init(s,o,switch)
   s.leaderTuning=leaders.tuning(o.trainerId,s.trainerClass or o.trainerClass)
   trial.attach(s,o)
   tactical.attach(s.world)
-  s.brains={}
+  s.brains=s.brains or {}
+  for j=2,#s.world.actors do M.reset(s,s.world.actors[j]) end
   if not s.group and s.trainerId and #s.foes>1 then
     Team.attach(s,{
       switch=switch,
@@ -89,11 +93,17 @@ function M.init(s,o,switch)
     }
   end
 end
-function M.input(s,a)
-  if a.hp<=0 then return {} end
-  if not a.brain then a.brain=ai.new(a,s.world.time,nil,s.leaderTuning) end
+-- A replacement never inherits its predecessor's stale observations,
+-- decision timer or target. Delay the second enemy in a pair as in Rush.
+function M.reset(s,a)
+  a.brain=ai.new(a,s.world.time,nil,a.team==2 and s.leaderTuning or nil)
+  if s.double and a.team==2 and a.id~=2 then a.brain.nextDecision=s.world.time+.65 end
   s.brains[a.id]=a.brain
   if a.id==2 then s.brain=a.brain end
+end
+function M.input(s,a)
+  if a.hp<=0 or a.withdrawn then return {} end
+  if not a.brain then M.reset(s,a) end
   return ai.input(s,a,a.brain)
 end
 return M
