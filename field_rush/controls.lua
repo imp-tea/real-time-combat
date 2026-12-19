@@ -9,7 +9,7 @@ return function(Sim)
     dpleft="prev",dpright="next",dpup="upItem",dpdown="downItem"}
   for j,k in ipairs(slots)do pad[k]=j end
   local function event(s,e)
-    if s.evolving or s.itemPartyOpen then return false end
+    if s.evolving or s.itemPartyOpen or s.captureFlow then return false end
     local key=e.key and keys[e.key] or pad[e.button or e.axis]
     s.keys,s.edges=s.keys or {},s.edges or {}
     if e.axis and not key then
@@ -61,10 +61,15 @@ return function(Sim)
       s.held[name]=k[j] or false
       if (k[j] or e[j]) and a.moves[j] then attack=a.moves[j];s.choice=j end
     end
-    if i:wasPressed("select") then s.choice=s.choice%#a.moves+1 end
+    if i:wasPressed("select") or not a.moves[s.choice] then
+      for _=1,4 do
+        s.choice=s.choice%4+1
+        if a.moves[s.choice] then break end
+      end
+    end
     if i:isDown("a") or i:wasPressed("a") then attack=a.moves[s.choice];s.held[slots[s.choice]]=true end
     s.runTime=s.wild and k.run and s.runTime+dt or 0
-    return {mx=mx,my=my,aimx=a.x+a.emitterX+s.ax*100,aimy=a.y+a.emitterY+s.ay*100,
+    return {cursorX=ax,cursorY=ay,mx=mx,my=my,aimx=a.x+a.emitterX+s.ax*100,aimy=a.y+a.emitterY+s.ay*100,
       attack=attack,dodge=e.dodge or i:wasPressed("b"),run=s.runTime>=1,
       party=e.prev and -1 or e.next and 1,switch=e.switch,
       item=e.upItem and -1 or e.downItem and 1,use=e.use}

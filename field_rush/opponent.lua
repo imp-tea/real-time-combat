@@ -16,19 +16,20 @@ function M.init(s,o)
   s.leaderTuning=leaders.tuning(o.trainerId,o.trainerClass)
   trial.attach(s,o)
   tactical.attach(s.world)
-  if not s.double then
+  s.brains={}
+  -- Native paired-trainer rows carry separate inventories. Never let one
+  -- trainer spend the other's stock, or let an AI spend items on our ally.
+  if not s.foeHalf and not s.exhibition then
     stock.attach(s,trial.items(s,o),{
-      supported=function(actor)return tactical.supported(s.world,actor)end,
+      supported=function(actor)return actor.team==2 and tactical.supported(s.world,actor)end,
       notice=function(message)s.notice,s.timer=message,1.5 end,
     })
   end
 end
 function M.input(s,a)
-  -- The story AI observes actor one. The partner instead targets an enemy
-  -- through the kernel's hostility rules, avoiding self-targeting.
-  if a.team==1 then return K.sim.ai(s.world,a.id) end
   if a.hp<=0 then return {} end
   if not a.brain then a.brain=ai.new(a,s.world.time,nil,s.leaderTuning) end
+  s.brains[a.id]=a.brain
   if a.id==2 then s.brain=a.brain end
   return ai.input(s,a,a.brain)
 end

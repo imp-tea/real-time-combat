@@ -11,15 +11,15 @@ REVISION = 'ef5998e416fdba9b3c2dd0e881c074df22596ca7'
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / 'build/field_rush.zip'
 MODULES = """stamina balance damage conditions loadout native_move misty_stats misty_palettes
-type_passives fire_flying_passives grass_poison_passives ground_rock_passives ice_psychic_passives
+ability_capsule move_summaries summary_moves type_passives fire_flying_passives grass_poison_passives ground_rock_passives ice_psychic_passives
 bug_ghost_passives dragon_dark_passives steel_passives surfaces clashes status_timing
 emitters flames flame_sources water_moves channel move_revision early_moves shot_moves setup_moves tactics_moves zone_moves trick_moves finisher_moves moon_moves
-ground ground_terrain ground_zones battle_region water ledges rock_terrain
+encounters shiny_appearance ground ground_terrain ground_zones battle_region water ledges rock_terrain
 vines electric electric_moves momentum_moves complex_moves erika_moves celadon_moves
 vermilion_moves scope_moves surge_finale battle_flow roster_moves held_items
 items transfer impact battle_clock view cinematic aim_indicator attack_indicator sprite_fitting
 hud_style combat_controls portrait_hud status_hud hud_visibility combat_meters confusion_view
-tutorial_highlight tower_ghost vfx vfx_feedback
+tutorial_highlight safari_field safari_view safari_pilot tower_ghost vfx vfx_feedback
 ai_model ai_effects ai_actions ai_fields ai_control ai_zones ai_copying ai_survival ai_conditions
 ai_strikes ai_mobility ai_areas ai_reactive ai_team ai_groups ai_passives ai_trial tactical_ai
 ai_behavior ai_prediction wild_ai leaders ai_items ai_items_runtime
@@ -32,6 +32,37 @@ def check_engine(engine):
 
     if git("rev-parse", "HEAD") != REVISION or git("status", "--porcelain"):
         raise RuntimeError("Expected the clean v0.4.18 engine")
+
+
+def module_source(assets, name):
+    source = (assets / (name + '.lua')).read_text()
+    if name == 'battle_region':
+        # Pass two local compatibility tables, leaving stock collision and NPC
+        # modules unchanged outside the region loader.
+        for old, new in [('local Collision=require("src.core.game3.collision")',
+                          'local Collision,Ghosts=...'),
+                         ('local Ghosts=require("src.core.game3.ghosts")', '')]:
+            if source.count(old) != 1:
+                raise ValueError("Unrecognized region imports")
+            source = source.replace(old, new)
+    # The original field controller only drives opponents of actor one.
+    # Resolve observers through the kernel when either side has a partner.
+    if name == 'wild_ai':
+        old = 'local a,target=actor or w.actors[2],w.actors[1]'
+        if source.count(old) != 1:
+            raise ValueError("Unrecognized field AI target selection")
+        source = source.replace(old, 'local a=actor or w.actors[2];local target=sim.target(w,a);if not target then return {} end')
+    if name == 'ability_capsule':
+        # Stock item effects work. Only the icon alias is conversion-specific.
+        replacements = {
+            'iconItem=ids.ITEM_X_SPECIAL, ': '',
+            'mon.kantoPassiveId=new.id': 'if not mod.exports.setPassive(mon,new.id) then return "failed" end',
+        }
+        for old, new in replacements.items():
+            if source.count(old) != 1:
+                raise ValueError("Unrecognized Ability Capsule module")
+            source = source.replace(old, new)
+    return source
 
 
 def package(assets, engine):
@@ -60,7 +91,7 @@ def package(assets, engine):
                 z.write(f,f.name)
         z.writestr('stock_foe.lua',factory)
         for name in ['kernel','library',*MODULES]:
-            z.write(assets/(name+'.lua'),name+'.lua')
+            z.writestr(name+'.lua',module_source(assets, name))
         for name in parts:
             z.write(assets / name, name)
         for file in ('single-seed.png', 'single-pin.png', 'shiny-stars.png'):

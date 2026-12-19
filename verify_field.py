@@ -10,9 +10,11 @@ import uuid
 from pack_field import check_engine
 
 ROOT = Path(__file__).resolve().parent
-CASES = ("control", "win", "trainer", "switch", "catch", "box", "loss",
+CASES = ("control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
-         "scripted", "legend", "controls", "terrain", "water", "scroll", "ghost", "mother", "roamer")
+         "scripted", "legend", "controls", "terrain", "water", "scroll", "book",
+         "paired", "solo", "challenge", "safari", "safari-aim", "safari-last",
+         "tutorial", "ghost", "mother", "roamer")
 LOVE = Path.home() / "Library/Application Support/LOVE"
 
 
@@ -39,7 +41,7 @@ def verify(args):
                                  stdout=log, stderr=subprocess.STDOUT, timeout=180)
         text = path.read_text(errors="replace")
         if (run.returncode or (name != "import" and "PASS " not in text)
-                or any(e in text for e in ("Field preparation:", "Field recovery:", "hot-path pcall failed", "driver error:"))):
+                or any(e in text for e in ("Field preparation:", "Field recovery:", "Moves page:", "hot-path pcall failed", "driver error:"))):
             raise RuntimeError(f"{name} failed, see {path}\n{text[-600:]}")
         print("PASS", name, flush=True)
 

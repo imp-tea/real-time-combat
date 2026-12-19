@@ -10,15 +10,18 @@ local Portrait=module("portrait_hud")(module("status_hud"),Style)
 local Meters=module("combat_meters",Style)
 local Visibility=module("hud_visibility")
 -- Mod sandbox graphics can use loaded frames directly without filesystem access.
-function Visibility:frameBounds(_,frame)
+function Visibility.frameBounds(_,_,frame)
   return {x=0,y=0,w=frame.rect[3],h=frame.rect[4]}
 end
 local Attack=module("attack_indicator")(K,fx.vines,fx.rock,fx.zones,fx.finisher,fx.fields)
-local view=module("view")(mod,lib,K,fx.ground,fx.items,module("cinematic"),fx.impact,module("transfer"),
+local Safari=module("safari_view")
+local Pilot=module("safari_pilot")
+local Cinema=module("cinematic")
+local view=module("view")(mod,lib,K,fx.ground,fx.items,Cinema,fx.impact,module("transfer"),
   module("aim_indicator"),fx.vines,fx.electric,fx.emitters,Attack,module("sprite_fitting")(K),fx.setup,
   fx.zones,fx.tricks,fx.finisher,Controls,fx.complex,fx.stats,fx.status,fx.flow,fx.shots,fx.fields,
   fx.water,module("tutorial_highlight"),fx.vermilion,fx.finale,module("confusion_view"),module("tower_ghost"),
-  nil,nil,fx.flames)
+  Safari,Pilot,fx.flames)
 local UI={}
 function UI.update(s,dt)
   local a=s.world.actors[1]
@@ -33,32 +36,12 @@ function UI.update(s,dt)
   end
   s.meters:update(dt)
   s.portraits:update(dt)
+  if not s.cut and not s.lesson then
+    s.walkSpeed=s.safari and 53 or a.walkSpeed or a.speed
+    Cinema.follow(s,dt)
+  end
   s.frame=view.field(s,240,160)
   Arena.pan(s,s.frame)
-end
-function UI.draw(s)
-  if s.evolving or not s.frame then return end
-  local list={}
-  s.frame.collectActors(list)
-  table.sort(list,function(a,b)
-    local x,y=a.sortY or a.y,b.sortY or b.y
-    if x==y then return a.i<b.i end
-    return x<y
-  end)
-  local cx,cy=s.camera.x,s.camera.y
-  g.push("all")
-  for _,actor in ipairs(list) do actor:draw(cx,cy) end
-  if s.double then
-    for _,a in ipairs(s.world.actors) do
-      if a.hp>0 then
-        local x,y=math.floor(a.x+s.ground.ox-cx),math.floor(a.y+s.ground.oy-cy)
-        g.setColor(.05,.12,.14,.95);g.rectangle("fill",x-10,y+3,20,4)
-        if a.team==1 then g.setColor(.32,1,.77) else g.setColor(1,.49,.31) end
-        g.rectangle("fill",x-9,y+4,math.ceil(18*a.hp/a.maxHP),2)
-      end
-    end
-  end
-  g.pop()
 end
 local Font=require("src.ui.game3.frlg_font")
 local function banner(text,x,y,w)
@@ -67,13 +50,53 @@ local function banner(text,x,y,w)
   Style.panel(left,y,width,20,true)
   Font.draw(text,left+9,y+2,{small=true,colors=Font.COLOR.NORMAL})
 end
+local function menu(s,w,h)
+  local count=math.min(6,#s.menu)
+  local first=math.max(1,math.min(s.cursor-2,#s.menu-count+1))
+  local width=math.min(210,w-12)
+  local height=count*20+48
+  local x,y=math.floor((w-width)/2),math.floor((h-height)/2)
+  Style.panel(x,y,width,height)
+  local function label(value,left,top,light)
+    Font.draw(value,left,top,{small=true,colors=light and Font.COLOR.WHITE or Font.COLOR.NORMAL})
+  end
+  label(s.forced and "Choose a replacement" or "Paused",x+12,y+4)
+  label(s.cursor.." / "..#s.menu,x+width-39,y+4)
+  for j=first,first+count-1 do
+    local row,top=s.menu[j],y+22+(j-first)*20
+    if j==s.cursor then
+      g.setColor(Style.ink);g.rectangle("fill",x+5,top,width-10,20,3)
+    end
+    if row.slot then
+      local icon=require("src.core.game3.pokemon").monIcon(s.party[row.slot])
+      if icon then g.setColor(1,1,1);g.draw(icon.image,icon.quads[0],x+9,top-2,0,.65,.65) end
+    end
+    label(row.label,x+(row.slot and 35 or 13),top+2,j==s.cursor)
+  end
+  label((s.keyboard and "Z  Choose" or "A  Choose")..(s.forced and "" or s.keyboard and "      X  Back" or "      B  Back"),x+12,y+height-22)
+end
 function UI.hud(s,v)
-  if not s.frame or s.evolving or s.itemPartyOpen then return end
+  if s.cut or not s.frame or s.evolving or s.itemPartyOpen or s.captureFlow then return end
   local scale=math.max(1,math.floor(math.min(v.width/334,v.height/212)))
   local w,h=math.floor(v.width/scale),math.floor(v.height/scale)
   g.push("all")
   g.scale(scale)
   s.hud:begin(w,h,v,v.width,v.height,scale)
+  if s.safari or s.lesson then
+    if s.lesson then
+      local prompts={"A wild Weedle appeared!",s.keyboard and "Use Z / C to select a Poke Ball" or "D-pad up/down to select a Poke Ball",
+        "Press X to throw the Poke Ball!",s.page and "Gotcha! Weedle was caught!" or "Poke Ball, go!"}
+      banner(prompts[s.lesson],w/2,h-30,w)
+    elseif s.safari.pilot then
+      Safari.hud(s,w,h,Controls,Pilot)
+    else
+      banner(s.enemyName.."   "..(s.safari.reaction or "watching").."   x"..s.safari.balls,w/2,5,w)
+      banner(s.notice or (s.keyboard and "1 Bait    2 Rock    4 Ball    Hold R to run" or "LB Bait    RB Rock    RT Ball    Hold Back to run"),w/2,h-28,w)
+    end
+    s.hud:finish()
+    g.pop()
+    return
+  end
   if s.towerGhost=="hidden" then
     banner(s.keyboard and "A ghost! Hold R to escape" or "A ghost! Hold Back to escape",w/2,6,w)
   else
@@ -85,9 +108,7 @@ function UI.hud(s,v)
     g.setColor(.04,.09,.12,.34);g.rectangle("fill",0,0,w,h)
     local y=math.floor(h/2)
     if s.menu then
-      banner("Paused",w/2,y-36,w)
-      banner("<  "..s.menu[s.cursor].label.."  >",w/2,y-12,w)
-      banner(s.keyboard and "Z  Choose     X  Back" or "A  Choose     B  Back",w/2,y+12,w)
+      menu(s,w,h)
     else
       local q=s.learn[1]
       local p=require("src.core.game3.pokemon")

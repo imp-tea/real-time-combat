@@ -1,4 +1,4 @@
-local mod,load=...
+local mod,load,profile=...
 local function module(name,...)return load(name..".lua",...)end
 local K=module("kernel")
 local Sim=K.sim
@@ -8,8 +8,8 @@ for _,name in ipairs(lib.parts) do
 end
 for id,t in pairs(lib.rescueScales or {}) do K["data.species_scales"][tonumber(id)]=t end
 local Pokemon=require("src.core.game3.pokemon")
-local Arena=module("arena")
-local Region=module("battle_region")
+local Arena=module("arena",module("encounters"))
+local Region=module("battle_region",Arena.terrain,Arena.ghosts)
 local Collision=require("src.core.game3.collision")
 local Exp=require("src.core.game3.battle.experience")
 local Catch=require("src.core.game3.battle.catching")
@@ -39,7 +39,7 @@ local Ground=module("ground")
 local Terrain=module("ground_terrain")(Collision,require("src.core.game3.mb"))
 local Surface=module("surfaces")(K,Ground,Terrain)
 local Clash=module("clashes")(K,native,Surface)
-local Passive=module("type_passives")
+local Passive=profile.rules
 local families={}
 for _,name in ipairs({"fire_flying","grass_poison","ground_rock","ice_psychic","bug_ghost","dragon_dark","steel"}) do
   families[#families+1]=module(name.."_passives")
@@ -68,7 +68,10 @@ local UI=module("draw",mod,module,K,lib,Loadout,Rules)
 local Ghost=module("tower_ghost")
 local Sound=module("sound",module,K)
 local Clock=module("battle_clock")
+local Transfer=module("transfer")
+local Shiny=module("shiny_appearance")(mod)
 local Pad=module("controls")(Sim)
+local Special=module("special",module,Sim,Ground,Sound,Pad)
 local ids={}
 for key,r in pairs(lib.moves) do
   local ok,id=pcall(native,r)
@@ -82,39 +85,11 @@ local function moves(m)
   end
   return keys
 end
-local function identity(m)
-  local ot=m.otId or 0
-  local secret=ot>=65536 and math.floor(ot/65536) or m.otSecretId or 0
-  return table.concat({ot%65536,secret%65536,m.personality or 0,m.species},"/")
-end
-local function passive(session,m)
-  local key=identity(m)
-  local data=session.modData and session.modData.field_rush
-  local copy={species=m.species,personality=m.personality,otId=m.otId,otSecretId=m.otSecretId,
-    kantoPassiveSpecies=m.species,kantoPassiveId=data and data.passives and data.passives[key]}
-  return Passive.resolve(copy),key
-end
--- The engine saves this extension table. No extra fields on party or PC records.
-mod.exports.passiveFor=function(m)
-  local ability=passive(mod.game.session,m)
-  return ability and ability.id
-end
-mod.exports.setPassive=function(m,id)
-  local session=mod.game.session
-  if not session or not m.personality or mod.exports.active then return false end
-  local allowed=false
-  for _,v in ipairs(Passive.pool(m.species) or {}) do if v.id==id then allowed=true end end
-  if not allowed then return false end
-  session.modData=session.modData or {}
-  local data=session.modData.field_rush or {passives={}}
-  session.modData.field_rush=data
-  data.passives[identity(m)]=id
-  return true
-end
+local book=module("book",mod,module,profile,lib,Loadout,native,K,moves)
 local function bind(s,a,m)
-  local p=assert(passive(s.session,m),"no passive")
+  local p=assert(profile.passive(s.session,m),"no passive")
   Sim.setSpecies(s.world,a,Pokemon.national(m.species))
-  a.moves=moves(m)
+  a.moves=a.team==1 and book.slots(s.session,m) or moves(m)
   a.stamina=100
   if a.team==1 then a.fieldBadges=s.fieldBadges end
   Damage.bind(a,m)
@@ -134,12 +109,15 @@ local function bind(s,a,m)
   a.hasWallShelter=function(actor)return s.world.wallShelter and s.world.wallShelter(actor) end
   a.onFieldStatChange=function(actor)if s.world.checkHeldItems then s.world.checkHeldItems(actor) end end
 end
-local function available(s,team,from,delta)
+local function available(s,team,from,delta,owner)
   local list=team==1 and s.party or s.foes
   for offset=1,#list do
     local slot=(from-1+offset*delta)%#list+1
     local m=list[slot]
     local free=m.hp>0 and not Pokemon.isEgg(m)
+    if team==2 and s.foeHalf then
+      free=free and ((slot<=s.foeHalf)==(owner==2))
+    end
     for _,a in ipairs(s.world.actors) do
       if a.team==team and a.groupSlot==slot then free=false end
     end
@@ -181,18 +159,21 @@ local function build(s)
   s.fighters={}
   if s.double then
     local extra=Sim.new(lib)
-    for j=1,2 do
-      extra.actors[j].id=j+2
-      w.actors[j+2]=extra.actors[j]
+    local data=s.session.modData and s.session.modData.field_rush
+    s.soloPairs=data and data.soloPairs
+    for j=s.soloPairs and 2 or 1,2 do
+      local index=#w.actors+1
+      extra.actors[j].id=index
+      w.actors[index]=extra.actors[j]
     end
   end
   for j,a in ipairs(w.actors) do
-    a.team=j%2==1 and 1 or 2
-    local slot=j==1 and s.index or j==2 and 1 or available(s,a.team,0,1)
+    a.team=(j==1 or j==3 and not s.soloPairs) and 1 or 2
+    local slot=j==1 and s.index or j==2 and 1 or available(s,a.team,0,1,a.id)
     if not slot then return false end
     enter(s,a,slot)
   end
-  if not Arena.build(s,Sim,Region) then return false end
+  if not Arena.build(s,Sim,Region,Ground,s.encounter) then return false end
   for _,a in ipairs(w.actors) do Sim.toggleLock(w,a) end
   s.selectedSlot=available(s,1,s.index,1) or s.index
   s.team,s.partyRoster,s.opponents=s.party,s.party,s.foes
@@ -230,7 +211,7 @@ local function build(s)
   Status.attach(s)
   Flow.attach(s,{identity=function(a)return a.battler.mon end,
     healthy=function(m)return m.hp>0 end,reserve=function(a)
-      local slot=available(s,a.team,a.groupSlot,1)
+      local slot=available(s,a.team,a.groupSlot,1,a.id)
       return (a.team==1 and s.party or s.foes)[slot]
     end})
   Rules.momentum.attach(s)
@@ -239,7 +220,7 @@ local function build(s)
   Rules.scope.attach(s)
   Rules.vermilion.attach(s)
   Rules.finale.attach(s,function(state,actor,arrived)
-    local slot=available(state,actor.team,actor.groupSlot,1)
+    local slot=available(state,actor.team,actor.groupSlot,1,actor.id)
     if slot then state.replace(actor,slot);if arrived then arrived()end;return true end
   end)
   Shots.attach(s)
@@ -286,7 +267,11 @@ end
 -- A knockout has already awarded XP when we show these choices. Do not
 -- advance the kernel or repeat the award while a prompt is on screen.
 local function victory(s)
-  if not s.wild then Prize.awardTrainerWin(s.session,s.trainerId,{double=s.double,moneyMultiplier=s.amulet and 2 or 1}) end
+  if not s.wild and not s.exhibition then
+    local prize={double=s.double and not s.foeHalf,moneyMultiplier=s.amulet and 2 or 1}
+    Prize.awardTrainerWin(s.session,s.trainerId,prize)
+    if s.foeHalf then Prize.awardTrainerWin(s.session,s.trainerIdB,prize) end
+  end
   local pending=require("src.core.game3.evolution").pending(s.party,s.leveled,s.session)
   local function nextEvolution()
     local entry=table.remove(pending,1)
@@ -318,17 +303,47 @@ local function replace(s,old,slot)
   end
   w.actors[old.id]=fresh
   enter(s,fresh,slot)
-  if s.aiItems then s.aiItems.bind(fresh) end
-  s.audio:cry(fresh,"entry")
+  if s.aiItems and fresh.team==2 then s.aiItems.bind(fresh) end
+  if not s.animating then s.audio:cry(fresh,"entry") end
   w.winner=nil
   Sim.toggleLock(w,fresh)
   s.selectedSlot=available(s,1,s.index,1) or s.index
 end
+-- Only the presentation clock advances between recall and send-out.
+local function switch(s,slot)
+  local actor=s.world.actors[1]
+  local trainer=s.ground.trainer
+  s.animating=true
+  Transfer.start(s,actor,trainer,"recall",function()
+    replace(s,actor,slot)
+    Transfer.start(s,s.world.actors[1],trainer,"send",function()s.animating=nil end)
+  end)
+end
+local function reserves(s)
+  local rows={}
+  for n,m in ipairs(s.party) do
+    if s.towerGhost~="hidden" and not s.fighters[n] and m.hp>0 and not Pokemon.isEgg(m) then
+      rows[#rows+1]={slot=n,label=Pokemon.displayMonName(m).."   Lv."..m.level.."   "..m.hp.."/"..m.maxHp.." HP"}
+    end
+  end
+  return rows
+end
 local function resume(s)
   local w=s.world
+  -- A simultaneous final KO must finish without requesting an unused lead.
+  local enemies=false
+  for _,m in ipairs(s.foes) do if m.hp>0 then enemies=true;break end end
+  if enemies and w.actors[1].hp<=0 then
+    local choices=reserves(s)
+    if #choices>1 then
+      s.menu,s.cursor,s.forced=choices,1,true
+      w.winner=nil
+      return
+    end
+  end
   for _,a in ipairs(w.actors) do
     if a.hp<=0 and not a.withdrawn then
-      local nextSlot=available(s,a.team,0,1)
+      local nextSlot=available(s,a.team,0,1,a.id)
       if nextSlot then replace(s,a,nextSlot) else a.withdrawn=true end
     end
   end
@@ -337,10 +352,15 @@ local function resume(s)
   if not alive[1] then return s.finish("lose") end
   if not alive[2] then return victory(s) end
   -- Retain player control when only the ally is left.
-  if w.actors[1].hp<=0 and w.actors[3] and w.actors[3].hp>0 then
+  if w.actors[1].hp<=0 and w.actors[3] and w.actors[3].team==1 and w.actors[3].hp>0 then
     local dead,ally=w.actors[1],w.actors[3]
     w.actors[1],w.actors[3]=ally,dead
     ally.id,dead.id,s.index,s.choice=1,3,ally.groupSlot,1
+    ally.brain,ally.aiAim,ally.tacticalControlled=nil,nil,false
+    s.brains[3]=nil
+    for _,actor in ipairs(w.actors) do
+      if actor.team==2 then actor.lockTarget,actor.selectedTarget=1,1 end
+    end
   end
   w.winner=nil
   for _,a in ipairs(w.actors) do
@@ -377,7 +397,7 @@ local function advance(s)
       b.rewarded=true
       local st={session=s.session,playerParty=s.party,player=w.actors[1].battler,wild=s.wild}
       b.battler.participants=s.participants
-      teach(s,Exp.awardFoe(st,b.battler,{trainer=not s.wild}))
+      if not s.exhibition then teach(s,Exp.awardFoe(st,b.battler,{trainer=not s.wild})) end
       s.enemy=s.enemy+1
     end
   end
@@ -395,40 +415,43 @@ local function balls(s)
   end
   return list
 end
-local function throw(s,id)
+local function throw(s,id,chance,confirmed)
   local row=balls(s)[s.ballIndex]
   if id then row={id=id} end
   if s.towerGhost then return notice(s,"Cannot catch a ghost") end
-  if Flow.outOfTrainerRange(s,s.world.actors[1]) then return notice(s,Flow.rangeMessage) end
+  if not s.safari and Flow.outOfTrainerRange(s,s.world.actors[1]) then return notice(s,Flow.rangeMessage) end
   if not row then return notice(s,"No balls") end
   local Storage=require("src.core.game3.storage")
   local session,b=s.session,s.world.actors[2]
   if #session.party>=6 and not Storage.findOpenSlot(Storage.ensure(session)) then
     return notice(s,"Storage full")
   end
-  sync(s)
+  if row.id==1 and not confirmed then
+    return Sound.capture.confirmMasterBall(s,function()throw(s,1,nil,true)end)
+  end
+  if not s.safari then sync(s) end
   local t={mon=b.battler.mon,species=b.battler.species,type1=b.battler.type1,type2=b.battler.type2,status=Conditions.fieldStatus(b)}
   local st={wild=true,session=session,turn=1+math.floor(s.world.time/5),terrain=s.terrain or "land"}
-  if not Bag.remove(session.bag,row.id,1) then return notice(s,"No balls") end
+  if s.safari then
+    st.safari,st.safariState=true,s.safari
+    if not chance then
+      if not Special.spend(s) then Special.react(s);return end
+      if s.safari.pilot then return true end
+      s.safari.ready=s.age+1
+    end
+  elseif not Bag.remove(session.bag,row.id,1) then return notice(s,"No balls") end
   s.ballIndex=1
-  local caught,shakes=Catch.tryCatch(row.id,t,st,session,Rng.Random)
+  local caught,shakes
+  if chance then caught,shakes=Special.pilot.roll(chance,Rng.Random)
+  else caught,shakes=Catch.tryCatch(row.id,t,st,session,Rng.Random) end
   if not caught then
-    Sound.capture.begin(s,false,shakes,b,row.id)
+    Sound.capture.begin(s,false,shakes,b,row.id,chance)
     return
   end
-  t.mon.status=t.status
-  local result=Catch.storeCaught(session,t,row.id)
-  if not result.success then Bag.add(session.bag,row.id,1);return notice(s,"Storage full") end
-  s.caught=result
-  Sound.capture.begin(s,true,shakes,b,row.id)
+  Sound.capture.begin(s,true,shakes,t,row.id,chance)
 end
 local function options(s)
-  local rows={}
-  for n,m in ipairs(s.party) do
-    if s.towerGhost~="hidden" and not s.fighters[n] and m.hp>0 and not Pokemon.isEgg(m) then
-      rows[#rows+1]={slot=n,label="Switch: "..Pokemon.name(m.species).."  "..m.hp.." HP"}
-    end
-  end
+  local rows=reserves(s)
   if s.wild then
     for j,b in ipairs(balls(s)) do
       if not s.towerGhost then rows[#rows+1]={ball=j,label=(b.name or tostring(b.id)).."  x"..b.qty} end
@@ -439,10 +462,18 @@ local function options(s)
   return rows
 end
 local function update(s,dt)
+  if s.ground.region then s.ground.region:approach(s.ground,s.world) end
   local i=s.game.input
   local w=s.world
   local a,b=w.actors[1],w.actors[2]
-  if s.evolving or s.itemPartyOpen then return end
+  if s.evolving or s.itemPartyOpen or s.captureFlow then return end
+  if not s.menu then Shiny.update(s,dt) end
+  if s.transfer then
+    s.age=s.age+dt
+    s.edges={}
+    Transfer.update(s,dt)
+    return
+  end
   if s.learn[1] then
     local q=s.learn[1]
     if i:wasPressed("left") then q.slot=(q.slot-2)%5+1 end
@@ -454,25 +485,23 @@ local function update(s,dt)
     end
     return
   end
+  if s.lesson then return Special.step(s,dt,throw) end
   if s.ball then
     s.age=s.age+dt
     Sound.capture.step(s)
-    if s.page then
-      s.page,s.ball=nil,nil
-      if s.caught then
-        s.pause=.8
-        notice(s,"Caught! "..s.caught.location)
+    if s.page and Sound.capture.canConfirm(s) then
+      if s.ball.caught then
+        Sound.capture.post(s,function()s.finish("catch")end)
+        s.caught=s.captureFlow and s.captureFlow.result
       else
+        s.page,s.ball=nil,nil
         notice(s,"It broke free!")
+        if s.safari then Special.react(s) end
       end
     end
     return
   end
-  if s.caught then
-    s.pause=s.pause-dt
-    if s.pause<=0 then s.finish("catch") end
-    return
-  end
+  if s.safari then return Special.step(s,dt,throw) end
   if s.unveiling then
     s.age=s.age+dt
     s.ghostOpacity=math.max(0,s.ghostOpacity-dt/.75)
@@ -499,18 +528,28 @@ local function update(s,dt)
     if s.pause<=0 then s.pause=nil;advance(s) end
     return
   end
-  if s.edges and s.edges.pause then
+  if not s.forced and s.edges and s.edges.pause then
     s.edges={}
     if s.menu then s.menu=nil else s.menu=options(s);s.cursor=1 end
     return
   end
   if s.menu then
-    if i:wasPressed("b") or i:wasPressed("start") then s.menu=nil;return end
+    if not s.forced and (i:wasPressed("b") or i:wasPressed("start")) then s.menu=nil;return end
     if i:wasPressed("right") or i:wasPressed("down") then s.cursor=s.cursor%#s.menu+1 end
     if i:wasPressed("left") or i:wasPressed("up") then s.cursor=(s.cursor-2)%#s.menu+1 end
     if i:wasPressed("a") then
       local row=s.menu[s.cursor]
       s.menu=nil
+      if s.forced then
+        s.forced=nil
+        s.animating=true
+        replace(s,a,row.slot)
+        Transfer.start(s,w.actors[1],s.ground.trainer,"send",function()
+          s.animating=nil
+          resume(s)
+        end)
+        return
+      end
       if row.run then
         local ok,why=Flow.canVoluntary(s,a,"escape")
         if not ok then return notice(s,why) end
@@ -522,7 +561,7 @@ local function update(s,dt)
         local ok,why=Flow.canVoluntary(s,a,"switch")
         if not ok then return notice(s,why) end
         if w.time<s.switchReady then return notice(s,"Switch cooling down") end
-        replace(s,a,row.slot)
+        switch(s,row.slot)
         s.switchReady=w.time+3
       end
     end
@@ -545,7 +584,7 @@ local function update(s,dt)
     local ok,why=Flow.canVoluntary(s,a,"switch")
     if not ok then return notice(s,why) end
     if w.time<s.switchReady then return notice(s,"Switch cooling down") end
-    sync(s);replace(s,a,s.selectedSlot);s.switchReady=w.time+3
+    sync(s);switch(s,s.selectedSlot);s.switchReady=w.time+3
     return
   end
   if request.item then Items.select(s,request.item) end
@@ -589,13 +628,14 @@ local function update(s,dt)
 end
 local function prepare(g,o)
   require("src.core.game3.battle.moves").loadRomPack(o.cache)
-  local s={game=g,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
+  local s={game=g,encounter=o,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
+    foeHalf=o.foeHalf,trainerIdB=o.trainerIdB,exhibition=o.trainerTower,
     wild=o.wild,trainerId=o.trainerId,clock=Clock.new(),accumulator=0,age=0,hitLag=0,healthNumbers={},intro=0,
     runTime=0,switchReady=0,ax=1,ay=0,keyboard=true,double=o.double,trainerPic=o.trainerPicId,
     special=o.wildScripted or o.legendary or o.earlyRival or o.firstBattle,leveled={},learn={},total=0,ballIndex=1,participants={}}
   for i,m in ipairs(s.party) do
     if not Pokemon.isEgg(m) and m.hp>0 then
-      if #moves(m)==0 then return end
+      if not next(book.slots(o.session,m)) then return end
       s.index=s.index or i
     end
   end
@@ -622,6 +662,7 @@ local function prepare(g,o)
     s.foes[#s.foes+1]=m
   end
   if not s.foes[1] or not build(s) then return end
+  if not Special.prepare(s,o) then return end
   s.writeRoamer=function(row)
     local actor=s.world.actors[2]
     row.hp,row.status=actor.hp,Conditions.fieldStatus(actor)
@@ -629,12 +670,38 @@ local function prepare(g,o)
   end
   AI.init(s,o)
   s.audio=Sound.new(s)
-  s.draw,s.drawHud,s.close,s.event=UI.draw,UI.hud,Arena.close,Pad.event
+  s.shinyAppearance=Shiny
+  for _,a in ipairs(s.world.actors) do
+    if not s.lesson and not (s.safari and a.team==1) and not (s.ground.rival and a.team==2) then Shiny.start(s,a,.55) end
+  end
+  s.drawHud,s.event=UI.hud,Pad.event
+  s.close=function(self)
+    if self.captureFlow then
+      if self.caught and self.caught.pending then Catch.givePending(self.session,self.caught) end
+      Sound.capture.cancel(self)
+    end
+    Arena.close(self)
+  end
   s.replace=function(actor,slot)sync(s);replace(s,actor,slot)end
+  s.attach=Arena.attach
   s.update=function(self,dt)
+    if self.cut then
+      self.cut.time=self.cut.time+dt
+      if self.cut.time>=self.cut.returnDuration then return self.complete(self.cut.result) end
+      UI.update(self,dt)
+      return
+    end
     if not self.started then
       self.started=true
-      if not self.towerGhost then self.audio:cry(self.world.actors[2],"encounter") end
+      if self.ground.rival then
+        local w=self.world
+        local other=w.actors[self.soloPairs and 3 or 4]
+        local function second()
+          if other then Transfer.start(self,other,self.ground.partner or self.ground.rival,"send") end
+        end
+        if other then other.withdrawn=true end
+        Transfer.start(self,w.actors[2],self.ground.rival,"send",second,.82)
+      elseif not self.towerGhost then self.audio:cry(self.world.actors[2],"encounter") end
     end
     update(self,dt)
     if mod.exports.active==self and not self.evolving then
@@ -645,4 +712,4 @@ local function prepare(g,o)
   end
   return s
 end
-return {prepare=prepare}
+return {prepare=prepare,book=book}
