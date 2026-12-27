@@ -1,8 +1,34 @@
 -- Opening shots and dialogue run on presentation time, before AI, damage,
 -- escape timers or player actions. The bridge already chose battle music.
-local module,lib,Cinema,Groups,Ghost,Vfx=...
-local Tutorial=module("rival_tutorial")(lib,function(text)return {text} end)
+local module,lib,Cinema,Groups,Ghost,Vfx,bindings=...
+local Text=require("src.core.game3.scripting.text_ir")
+local function paginate(text)
+  local ir=type(text)=="table" and text or Text.fromAscii(text or "")
+  return Text.splitPages(Text.toTextBox(ir,{maxWidth=208}))
+end
+local Tutorial=module("rival_tutorial")(lib,paginate,bindings)
 local E={}
+local escapes={[0]="STRINGID_PKMNBROKEFREE","STRINGID_ITAPPEAREDCAUGHT",
+  "STRINGID_AARGHALMOSTHADIT","STRINGID_SHOOTSOCLOSE"}
+function E.capture(s,b,caught,shakes)
+  local id=caught and require("src.core.game3.battle.profile").get(s.session).strings.caught
+    or escapes[math.min(3,shakes or 0)]
+  return paginate(require("src.core.game3.battle.battle_text").get(id,{opponentMon1=b.label}))
+end
+function E.closing(s,gain)
+  local pages={}
+  local function add(id,line)
+    if not id or s.exhibition then return end
+    for _,text in ipairs(paginate(line or require("src.core.game3.scripting.trainers").dialogs(id).defeat)) do
+      if text:match("%S") then pages[#pages+1]=text end
+    end
+  end
+  add(s.trainerId,s.encounter.defeatText)
+  add(s.trainerIdB,s.encounter.defeatTextB)
+  if #pages==0 then pages[1]=s.trainerName.." was defeated!" end
+  if not s.exhibition then pages[#pages+1]="You won $"..gain.."!" end
+  return pages
+end
 function E.start(s)
   if s.lesson then return end
   local actors=s.world.actors

@@ -24,6 +24,8 @@ return function(game)
     if loadedMod.manifest.id == "field_rush" then loaded = true end
   end
   assert(loaded == enabled, "unexpected enabled state")
+  local renderer=require("src.render.Renderer")
+  local originalSize,originalPass=renderer.worldViewSize,renderer.endWorldPass
   local route = "FR_ROUTE_1"
   game:_handleBootAction({action=(mode=="reload" or mode=="tm-reload" or mode=="continue" or mode=="doubles-continue" or mode=="park-continue") and "continue" or "new_game", name="RED"})
   U.wait(240)
@@ -535,7 +537,7 @@ return function(game)
     assert(session.party[1]==lead and lead.ability==originalAbility)
     key("m")
     assert(out.book,"no summary shortcut")
-    key("right");assert(out.book.index==2)
+    key("e");assert(out.book.index==2)
     key("x");assert(not out.book and summary.isOpen())
     summary.close();U.wait(10)
     key("m")
@@ -549,6 +551,31 @@ return function(game)
     key("down");key("down");key("2")
     assert(page.moves[2]:match("EMBER"))
     key("x");assert(not out.book)
+  end
+  if mode=="settings" then
+    local function key(k)
+      game:keypressed(k);U.wait(2);game:keyreleased(k);U.wait(2)
+    end
+    local text=require("src.core.game3.scripting.space").ensureBundle(nil).text
+    local ir=require("src.core.game3.scripting.text_ir")
+    assert(ir.toPlain(text["g3:0817e24d"]):match("stamina"),"missing stamina tip")
+    assert(ir.toPlain(text["g3:08190ff8"]):match("ROCK TOMB"),"missing Brock TM tip")
+    assert(not ir.toPlain(text["g3:0817e6f6"]):match("PARTY EXP SHARE"))
+    assert(Bag.add(session.bag,13,2))
+    key("m");key("right")
+    assert(out.book.page.mode=="details")
+    key("x");key("o")
+    assert(out.book.option==1)
+    key("z");key("down");key("z")
+    local prefs=session.modData.field_rush
+    assert(prefs.staticCamera and prefs.holdToUse)
+    assert(U.shot(game,os.getenv("RTB_OUT").."/options.png"))
+    key("down");key("down");key("z")
+    assert(U.shot(game,os.getenv("RTB_OUT").."/bind.png"))
+    key("z");key("v")
+    assert(prefs.kantoControls.leftshoulder.key=="v","binding capture")
+    key("x");key("x");key("x")
+    assert(not out.book)
   end
   print("START Route 1 grass", x,y, "HP",hp)
   Rng.SeedRng(0x1234)
@@ -668,6 +695,12 @@ return function(game)
     assert(s.introPrompt and s.wildIntro and s.world.time==0)
     assert(U.shot(game,os.getenv("RTB_OUT").."/intro.png"))
   end
+  if mode=="boss" then
+    -- Start on cooldown before any live frame, including the input taps
+    -- for choosing the player's move. A charged cast cannot be interrupted.
+    local enemy=s.world.actors[2]
+    for _,move in pairs(enemy.moves) do enemy.cooldowns[move]=4 end
+  end
   ready(s)
   for _=1,4 do
     if s.world.actors[1].moves[s.choice]:match("EMBER") then break end
@@ -683,6 +716,10 @@ return function(game)
       if s.evolving or s.learn[1] and not s.cut then return end
       if s.cut and not s.cut.result then
         assert(clock==s.world.time,"simulation running through KO")
+        if s.cut.phase=="dialogue" and s.page==#s.pages and trainer then
+          assert(s.pages[s.page]=="You won $"..(session.money-money).."!")
+          s.prizeRead=true
+        end
         if mode=="win" and s.cut.phase=="rewards" then
           assert(U.shot(game,os.getenv("RTB_OUT").."/rewards.png"))
         end
@@ -690,7 +727,7 @@ return function(game)
       if s.cut and s.cut.statWindow and mode=="full-moves" then
         assert(U.shot(game,os.getenv("RTB_OUT").."/growth.png"))
       end
-      if s.lossText or s.introPrompt or s.cut and (s.cut.phase=="faintText" or s.cut.phase=="rewards") then
+      if s.lossText or s.introPrompt or s.cut and (s.cut.phase=="faintText" or s.cut.phase=="rewards" or s.cut.phase=="dialogue" or s.cut.phase=="announce") then
         game:keypressed("z");U.wait(1);game:keyreleased("z")
       end
       U.wait(2)
@@ -706,7 +743,7 @@ return function(game)
   local function finishCatch()
     local previous
     for _=1,180 do
-      if not screen() or mode=="pack" and not s.ball then return end
+      if not screen() or (mode=="pack" or safari) and not s.ball then return end
       local phase=s.captureFlow and s.captureFlow.phase
       if phase and phase~=previous then
         print("POST",phase);previous=phase
@@ -714,7 +751,8 @@ return function(game)
           assert(U.shot(game,os.getenv("RTB_OUT").."/nickname.png"))
         end
       end
-      if phase=="nickname" then U.tap(game,"b")
+      if s.ball and s.page then game:keypressed("z");U.wait(1);game:keyreleased("z")
+      elseif phase=="nickname" then U.tap(game,"b")
       elseif phase then U.tap(game,"a") end
       U.wait(6)
     end
@@ -734,7 +772,7 @@ return function(game)
       assert(s.towerGhost=="hidden" and s.ghostOpacity==1)
       game:keypressed("1");U.wait(12);game:keyreleased("1")
       assert(not s.world.actors[1].attack)
-      game:keypressed("r");U.wait(75);game:keyreleased("r");U.wait(20)
+      game:keypressed("r");U.wait(75);game:keyreleased("r");U.wait(55)
       assert(out.result=="run")
     elseif mode=="mother" then
       U.wait(42)
@@ -754,7 +792,7 @@ return function(game)
       local b=s.world.actors[2]
       b.hp=b.hp-7
       local species,pid=b.species,b.battler.mon.personality
-      game:keypressed("r");U.wait(75);game:keyreleased("r");U.wait(20)
+      game:keypressed("r");U.wait(75);game:keyreleased("r");U.wait(55)
       local r=session.roamer
       assert(out.result=="run" and r.active and r.hp==b.hp and r.species==species and r.personality==pid)
     end
@@ -772,7 +810,7 @@ return function(game)
         local park=require("src.core.game3.safari")
         assert(sf.balls==1)
         key("4",6)
-        U.wait(150)
+        finishCatch();U.wait(90)
         assert(out.result=="no_safari_balls" and done() and not screen())
         assert(not park.isActive(session) and session.map==park.EXIT_MAP)
         assert(lead.hp==hp and lead.exp==exp and lead.pp[1]==pp)
@@ -798,7 +836,9 @@ return function(game)
       assert(lead.hp==hp and lead.exp==exp and lead.pp[1]==pp)
     elseif mode=="tutorial" then
       U.wait(20);key("z");key("c");assert(s.lesson==3)
-      key("x");U.wait(475);key("z");U.wait(40)
+      key("x");U.wait(475);key("z")
+      assert(s.returnPan and s.returnPan.duration==.8 and not out.result)
+      for _=1,55 do if not screen() then break end;U.wait(1) end
       assert(out.result=="catch" and #session.party==1 and lead.exp==exp and Bag.get(session.bag,4)==0)
     else
       local a=s.world.actors
@@ -934,7 +974,7 @@ return function(game)
       assert(s.foes[2].species==75 and ace.species==95)
       -- Let the policy choose a legal switch under a Perish Song countdown.
       local initial=a.brain
-      for _,move in pairs(a.moves) do a.cooldowns[move]=3 end
+      assert(not a.attack and a.brain.tactics.skill=="gym")
       a.statuses.perish_song={remaining=1.45,duration=3}
       for _=1,80 do if s.transfer then break end;U.wait(1) end
       print("Brock switch",initial.reason,initial.tactics.switches,s.world.time)
@@ -995,6 +1035,82 @@ return function(game)
     assert(not screen() and (out.result=="run" or out.result=="win"))
     print("PASS water");return
   end
+  if mode=="settings" or mode=="camera" or mode=="moves" then
+    local w=s.world
+    local a,b=w.actors[1],w.actors[2]
+    local function key(k,n)
+      game:keypressed(k);U.wait(n or 2);game:keyreleased(k);U.wait(2)
+    end
+    assert(b.tacticalControlled and b.brain.tactics.skill=="wild" and not b.brain.tacticalFallback)
+    b.sleep=20
+    if mode=="settings" then
+      assert(s.staticCamera and s.holdToUse and not s.frame.projection)
+      assert(s.item==13)
+      a.hp=a.maxHP-12
+      key("x")
+      assert(not s.itemHold and Bag.get(session.bag,13)==2)
+      game:keypressed("x");U.wait(1)
+      assert(s.itemHold)
+      -- Advance the physical-input timestamp without stalling the test runner.
+      s.itemHold.started=s.itemHold.started-.51
+      U.wait(3);game:keyreleased("x");U.wait(3)
+      assert(Bag.get(session.bag,13)==1 and a.hp==a.maxHP)
+      key("v")
+      assert(a.attack and a.attack.key=="004:MOVE_SCRATCH")
+    elseif mode=="moves" then
+      local names={"METAL_CLAW","DRAGON_CLAW","MEGA_PUNCH","ROCK_SLIDE"}
+      -- Stage four authored Charizard-line recipes on their actual species.
+      -- Input, cast acceptance, costs, feedback and painting run normally.
+      b.maxHP,b.hp=4000,4000
+      for n,name in ipairs(names) do
+        local id="004:MOVE_"..name
+        a.moves[n]=id
+        a.stamina=a.maxStamina
+        local prior=w.nextAttack
+        game:keypressed(tostring(n))
+        U.wait(7)
+        assert(w.nextAttack>prior and a.stamina<a.maxStamina,name)
+        assert(s.moveMessages[1].text:find(w.library.moves[id].name,1,true))
+        assert(U.shot(game,os.getenv("RTB_OUT").."/"..name..".png"))
+        game:keyreleased(tostring(n))
+        for _=1,180 do
+          if not a.attack and a.hurt<=0 and s.hitLag<=0 then break end
+          U.wait(1)
+        end
+        assert(screen()==s and not a.attack and not s.failed,name)
+      end
+    else
+      local met=math.max(1,lead.metLevel or 1)
+      assert(a.maxStamina==92+math.floor((met-1)*.75+.5)+lead.level-met and a.staminaRegen==13.9)
+      a.stamina,a.staminaDelay=20,.3
+      local start=w.time
+      U.wait(12);assert(a.stamina==20)
+      U.wait(25)
+      assert(math.abs(a.stamina-20-(w.time-start-.3)*13.9)<.001)
+      local near=assert(s.projected).zoom
+      assert(near>1)
+      local origin=b.x
+      b.x=a.x+165
+      U.wait(42)
+      print("Zoom",near,s.projected.zoom,"Stamina",a.maxStamina,a.staminaRegen)
+      assert(s.projected.zoom<near and s.projected.zoom<=1)
+      assert(U.shot(game,os.getenv("RTB_OUT").."/wide.png"))
+      b.x=origin
+      U.wait(20)
+      b.hp=0
+      U.wait(10)
+      assert(s.cut.phase=="faint" and s.clock.rate==.4 and s.frame.projection.zoom>near)
+      local time=w.time
+      assert(U.shot(game,os.getenv("RTB_OUT").."/close-up.png"))
+      U.wait(15)
+      assert(s.cut.phase=="faint" and w.time==time)
+      resolveKO()
+      assert(out.result=="win" and not screen())
+    end
+    if screen() then key("r",70);U.wait(48) end
+    assert(not screen() and not s.canvas and renderer.worldViewSize==originalSize and renderer.endWorldPass==originalPass)
+    print("PASS "..mode);return
+  end
   if mode=="controls" or mode=="terrain" or mode=="scroll" then
     local w=s.world
     local a=w.actors[1]
@@ -1006,7 +1122,10 @@ return function(game)
     assert(w.w>240 and w.h>160 and #s.ground.tiles>=2)
     local ox,oy=Player.cellX,Player.cellY
     if mode=="controls" then
-      key("p");assert(s.menu);key("p");assert(not s.menu)
+      key("p");assert(s.clock.rates.pause==0)
+      local stopped=w.time
+      U.wait(6);assert(w.time==stopped)
+      key("p");assert(not s.clock.rates.pause)
       key("q");assert(not a.lockTarget)
       game:keypressed("j");U.wait(2)
       assert(a.manualAim and s.ax<-.9)
@@ -1019,7 +1138,10 @@ return function(game)
         U.wait(1)
       end
       key("space");assert(a.dodge or a.dodgeCooldown>0)
-      key("]");assert(s.selectedSlot==3)
+      key("]");assert(s.selectedSlot==3 and s.clock.rates.selector==0)
+      stopped=w.time;U.wait(10);assert(w.time==stopped)
+      key("tab");assert(not s.transfer and s.notice=="Finish this action first.")
+      for _=1,90 do if not a.dodge and a.dodgeRecovery<=0 and a.hurt<=0 then break end;U.wait(1) end
       key("tab");assert(s.transfer);U.wait(98);assert(s.index==3 and s.world==w)
       assert(s.moveHud.slots[1].name and s.selectorHud.partyIcon)
     elseif mode=="scroll" then
@@ -1076,7 +1198,7 @@ return function(game)
       grid:heat(x,y,10,a,902,1);assert(grid:wetAt(x,y) and not grid:iceAt(x,y))
       print("Wet, steam, ignition, switch, douse, freeze, melt",grid.steamCount)
     end
-    key("r",70);U.wait(30)
+    key("r",70);U.wait(55)
     assert(out.result=="run" and not screen() and not Field.locked)
     assert(pan.cameraPanX==s.basePanX and pan.cameraPanY==s.basePanY)
     assert(Player.cellX==ox and Player.cellY==oy)
@@ -1086,7 +1208,7 @@ return function(game)
     assert(s.world.actors[1].moves[2]:match("EMBER"))
     game:keypressed("2");U.wait(12);game:keyreleased("2")
     assert(s.choice==2 and s.world.actors[1].stamina<100)
-    choose("run");U.tap(game,"a");U.wait(45)
+    choose("run");U.tap(game,"a");U.wait(55)
     assert(out.result=="run" and lead.pp[1]==pp and lead.ability==originalAbility)
     print("PASS book");return
   end
@@ -1096,7 +1218,7 @@ return function(game)
     U.tap(game,"b");U.wait(3);assert(s.forced)
     U.tap(game,"down");U.tap(game,"a");U.wait(65)
     assert(not s.forced and s.index==3 and not s.transfer and s.world.actors[1].species==1)
-    choose("run");U.tap(game,"a");U.wait(45)
+    choose("run");U.tap(game,"a");U.wait(55)
     assert(out.result=="run" and session.party[1].hp==0)
     print("PASS forced");return
   end
@@ -1113,7 +1235,7 @@ return function(game)
     assert(s.index==2 and s.world.actors[1].species==7)
     U.hold(game,"right",15)
     assert(U.shot(game,os.getenv("RTB_OUT").."/switched.png"))
-    choose("run");U.tap(game,"a");U.wait(45)
+    choose("run");U.tap(game,"a");U.wait(55)
     assert(out.result=="run" and session.party[1]==lead)
     print("PASS switch");return
   elseif mode=="passive" or mode=="reload" then
@@ -1182,6 +1304,10 @@ return function(game)
         assert(U.shot(game,os.getenv("RTB_OUT").."/ember.png"))
       end
       if not screen()then break end
+      if mode=="win" and s.cut and s.cut.contact then
+        assert(s.hitLag==0 and s.clock.rate==.4)
+        assert(U.shot(game,os.getenv("RTB_OUT").."/contact.png"))
+      end
       if s.cut or s.introPrompt or s.lossText then
         resolveKO()
         if s.fire then game:keyreleased(s.fire);s.fire=nil end
@@ -1230,7 +1356,7 @@ return function(game)
       U.wait(6)
     end
     print("Progress",done(),session.money,money,s.enemy)
-    assert(done() and session.money>money and s.enemy>=3 and lead.exp>exp)
+    assert(done() and session.money>money and s.enemy>=3 and lead.exp>exp and s.prizeRead)
   end
   if mode=="learn" then
     assert(s.world.actors[1].moves[4]=="004:MOVE_EMBER")
@@ -1239,7 +1365,7 @@ return function(game)
   assert(out.result==(mode=="run" and "run" or "win") and not Field.locked and not Stack.busy())
   if mode=="win" then
     assert(lead.exp>exp and lead.pp[1]==pp and lead.ability==originalAbility)
-    assert(s.world.actors[1].stamina<100 and s.shot)
+    assert(s.world.actors[1].stamina<s.world.actors[1].maxStamina and s.shot)
     print("Audio cues",s.audio.pool.stats.played)
     assert(s.audio.closed and s.audio.pool.stats.played>=2)
   end

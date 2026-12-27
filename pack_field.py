@@ -10,7 +10,13 @@ import zipfile
 REVISION = 'ef5998e416fdba9b3c2dd0e881c074df22596ca7'
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / 'build/field_rush.zip'
-MODULES = """stamina balance damage conditions loadout native_move misty_stats misty_palettes
+MODULES = """field_formula unown_key bindings controls_menu input_icons item_hold combat_feed summary_ui move_details field_dialogue
+steel_moves dragon_moves needle_art strike_art water_strikes psychic_moves
+fighting_moves heavy_fighting grapple_moves normal_moves sound_moves combo_moves
+power_moves strike_moves wild_moves charged_strikes grip_moves blast_moves
+reserve_moves grass_moves dark_moves flying_moves ice_moves ground_moves
+rock_moves cover_art bug_moves ghost_moves poison_moves
+stamina balance damage conditions loadout native_move misty_stats misty_palettes
 machines ability_capsule move_summaries summary_moves type_passives fire_flying_passives grass_poison_passives ground_rock_passives ice_psychic_passives
 bug_ghost_passives dragon_dark_passives steel_passives surfaces clashes status_timing
 emitters flames flame_sources water_moves channel move_revision early_moves shot_moves setup_moves tactics_moves zone_moves trick_moves finisher_moves moon_moves
@@ -36,7 +42,13 @@ def check_engine(engine):
 
 
 def module_source(assets, name):
-    source = (assets / (name + '.lua')).read_text()
+    if name == "field_formula":
+        # Local pure calculator from the same build as the move data. Reuse
+        # the stock ROM tables, while keeping move categories private.
+        path = assets.parents[1] / "kanto-engine/src/core/game3/battle/damage.lua"
+        source = path.read_text()
+    else:
+        source = (assets / (name + '.lua')).read_text()
 
     def replace(old, new, count=1):
         nonlocal source
@@ -44,15 +56,70 @@ def module_source(assets, name):
             raise ValueError(f"Unrecognized {name} source near {old!r}")
         source = source.replace(old, new)
 
+    if name == 'field_formula':
+        replace('package.loaded["src.core.game3.battle.engine"]', 'require("src.core.game3.battle.engine")')
+        replace('local Moves = require("src.core.game3.battle.moves")', """local categories=...
+local Moves=setmetatable({}, {__index=require("src.core.game3.battle.moves")})
+function Moves.isPhysical(move,kind)
+  local category=categories[move.numId or tonumber(move.id)]
+  if category then return category=="physical" end
+  return Types.isPhysical(kind or move.type)
+end""")
+    if name == 'damage':
+        replace('local Damage=require("src.core.game3.battle.damage")', '')
+        replace('local nativeMove,MistyStats,B,Held=...', 'local nativeMove,MistyStats,B,Held,Damage=...')
     if name in ('rival_tutorial', 'tower_ghost'):
         replace('s.game.session.modData', 's.game.session.modData.field_rush', 2 if name == 'rival_tutorial' else 3)
     if name == 'cinematic':
+        # Our resume callback can start a second KO or exit the modal.
+        # Run it after the incoming pan, once the current cut has closed.
+        replace('if c.resume then c.resume();c.resume=nil end', '')
+        replace('if foe.hp>0 and not foe.withdrawn then return true end',
+                'if foe.team==2 and foe.hp>0 and not foe.withdrawn then return true end')
         # The stock growth window advances through input, not advance().
         replace("StatGrowth.advance()", "StatGrowth.handleInput({wasPressed=function(_,key)return key=='a' end})")
+    if name == 'bindings':
+        # Use the battle and menu mappings, without installing the conversion's
+        # global input handlers, menu overrides or joystick callbacks.
+        source = source[:source.index('-- Recognized pads')] + 'B.pages={B.pages[1],B.pages[2],B.pages[3]}\nreturn B\n'
+        replace('local game\n', 'local game,settingsFor=...\n')
+        replace('game.options[settings(r)]', 'settingsFor(game.session)[settings(r)]')
+        replace('game.options[name]', 'settingsFor(game.session)[name]', 2)
+        start = source.index('local function save()')
+        end = source.index('-- Return a proposed change')
+        source = source[:start] + """local save=B.resetInput
+function B.reset()
+  settingsFor(game.session).kantoControls=nil
+  save()
+end
+""" + source[end:]
+    if name == 'controls_menu':
+        # Embed the three combat tabs in Known Moves. Field and stock
+        # menu mappings remain under the host's control.
+        start = source.index('local id="kanto_controls"')
+        end = source.index('local function page()')
+        source = source[:start] + 'local function opened()return M.active end\n' + source[end:]
+        replace('Stack.push(id,M,{fullscreen=true})', 'M.active=true')
+        replace('Stack.pop(id)', 'M.active=nil')
+        replace('B.install(mod,M)', '')
+        replace('Hold B, Esc or click to cancel', 'Hold B or Esc to cancel')
+        replace('icons.get("return",true)', 'icons.action("a",true,true,"menu")', 2)
+    if name == 'hud_visibility':
+        replace('local sx,sy=Renderer.wipeSx,Renderer.wipeSy', """local world=self.s.projected
+ local sx,sy=Renderer.wipeSx,Renderer.wipeSy
+ if world then
+  for _,b in ipairs(self.bodyBoxes)do self.screenBodies[#self.screenBodies+1]={
+   x=(world.x+b.x*world.scale)/scale,y=(world.y+b.y*world.scale)/scale,w=b.w*world.scale/scale,h=b.h*world.scale/scale}end
+  sx,sy=nil,nil
+ end""")
+    if name == 'field_dialogue':
+        # Keep the original story scripts. The conversion also changes EXP
+        # sharing, flight, trade evolution and randomizer hints.
+        source = source[:source.index('-- Addresses from the gym guides')] + 'return lines,Text,Space\n'
     if name == 'machines':
         # The stock engine has none of the conversion's teaching hooks.
         # Expose the rules locally, without its legacy save migration or UI.
-        source = source[:source.index('  -- Old tutors')] + source[source.index('  mod.hooks:wrap("party.field_moves"'):]
+        source = source[:source.index('  -- Start legacy Cut users')] + source[source.index('  mod.hooks:wrap("party.field_moves"'):]
         source = source[:source.index('      afterMessage=function(done)')] + '      key=key}\n  end)\nend\n'
     if name == 'ai_items_runtime':
         # Guard effects, delayed plans and spending must all agree on owner.
@@ -65,7 +132,7 @@ def module_source(assets, name):
         end = source.index("  function api.hud", start)
         text = source[source.index("    local text=Space.ensureBundle(nil).text"):source.index("    game.safariWildlife=api")]
         source = source[:start] + "  api.free,api.enabled=free,enabled\n" + source[end:]
-        replace("return function(mod,H,W,view,policy,C)", """
+        replace("return function(mod,H,W,view,policy,C,bindings)", """
 if ...=="text" then
   local _,mod=...
   mod.content.tokens:register('KANTO_SAFARI_CLOCK',function(game) return clockText(game.session) end)
@@ -74,7 +141,7 @@ if ...=="text" then
   end)
   return
 end
-return function(mod,H,W,view,policy,C)""")
+return function(mod,H,W,view,policy,C,bindings)""")
         replace('safariWildlife', 'fieldRushWildlife', 6)
 
     if name == 'safari_wildlife':
@@ -93,11 +160,6 @@ return function(mod,H,W,view,policy,C)""")
                           'local Collision,Ghosts=...'),
                          ('local Ghosts=require("src.core.game3.ghosts")', '')]:
             replace(old, new)
-    # The original field controller only drives opponents of actor one.
-    # Resolve observers through the kernel when either side has a partner.
-    if name == 'wild_ai':
-        old = 'local a,target=actor or w.actors[2],w.actors[1]'
-        replace(old, 'local a=actor or w.actors[2];local target=sim.target(w,a);if not target then return {} end')
     if name == 'ability_capsule':
         # Stock item effects work. Only the icon alias is conversion-specific.
         replacements = {

@@ -1,6 +1,6 @@
 -- Known Moves uses the conversion's page, with all assignments namespaced
 -- under this mod. A stock save starts with its own four native moves.
-local mod,module,profile,lib,Loadout,native,K,moves=...
+local mod,module,profile,lib,Loadout,native,K,moves,bindings=...
 local Pokemon=require("src.core.game3.pokemon")
 local Font=require("src.ui.game3.frlg_font")
 local Summary=require("src.ui.game3.summary_menu")
@@ -69,10 +69,10 @@ function B.assign(session,q)
   slots[q.slot]=q.key
   B.save(session,q.mon,slots)
 end
-function B.choice(session,q)
-  if q.slot==5 then return "Keep in Known Moves" end
-  local key=B.slots(session,q.mon)[q.slot]
-  return "Slot "..q.slot.."  "..(key and lib.moves[key].name or "Empty")
+function B.choice(session,q,slot)
+  if slot==5 then return "Keep in Known Moves" end
+  local key=B.slots(session,q.mon)[slot]
+  return "Slot "..slot.."  "..(key and lib.moves[key].name or "Empty")
 end
 function B.record(session,m,from)
   if from then Loadout.evolved(remember(session,m),m,from) else remember(session,m) end
@@ -142,8 +142,42 @@ function B.names(session,m)
   return names
 end
 local menu
+local ui=module("summary_ui")
+local hooks={}
+local controls=module("controls_menu",{hooks={wrap=function(_,name,fn)hooks[name]=fn end}},bindings,ui)
+local choices={"Battle camera","Use item","Trainer pairs","Controls"}
+local function options(s)
+  local input=s.game.input
+  local d=data(s.session)
+  if input:wasPressed("b") or input:wasPressed("start") then s.option=nil
+  elseif input:wasPressed("up") then s.option=(s.option-2)%#choices+1
+  elseif input:wasPressed("down") then s.option=s.option%#choices+1
+  elseif input:wasPressed("a") or input:wasPressed("left") or input:wasPressed("right") then
+    if s.option==1 then d.staticCamera=not d.staticCamera
+    elseif s.option==2 then d.holdToUse=not d.holdToUse
+    elseif s.option==3 then d.soloPairs=not d.soloPairs
+    else controls.keyboard=s.keyboard;controls.show() end
+  end
+end
+local function drawOptions(s)
+  local d=data(s.session)
+  local values={d.staticCamera and "Static" or "Dynamic",d.holdToUse and "Hold 0.5 s" or "Press",
+    d.soloPairs and "1 vs 2" or "2 vs 2","Change"}
+  ui.fill(0,0,240,160,244,250,249)
+  ui.fill(0,0,240,19,8,104,163)
+  ui.text("BATTLE OPTIONS",8,2,ui.white,true)
+  for index,label in ipairs(choices) do
+    local y=23+index*19
+    if index==s.option then ui.fill(3,y-1,234,17,255,234,145) end
+    ui.text(label,11,y,ui.blue)
+    ui.right(values[index],229,y)
+  end
+  ui.center(s.keyboard and "Z  Change      X  Back" or "A  Change      B  Back",0,135,240,ui.blue)
+end
+local details=module("move_details",ui,Loadout,native,K.behaviors,module("balance"))
+B.costLabel=Loadout.costLabel
 local pageFor=module("summary_moves")(lib,B,function()return menu.keyboard end,
-  module("move_summaries"),native,K.behaviors.pushDistance)
+  module("move_summaries"),ui,module("stamina"),details,bindings)
 local function select(s,from,step)
   local party=s.session.party
   for j=1,#party do
@@ -163,9 +197,11 @@ end
 local function update(s)
   if s.session~=s.game.session or s.failed then return close(s) end
   local input=s.game.input
+  if controls.active then controls.update();controls.handleInput(input);return end
+  if s.option then return options(s) end
   if s.page.mode=="list" then
-    if input:wasPressed("left") then select(s,s.index,-1);return end
-    if input:wasPressed("right") then select(s,s.index,1);return end
+    if input:wasPressed("l") then select(s,s.index,-1);return end
+    if input:wasPressed("r") then select(s,s.index,1);return end
   end
   if not s.page.handleInput(input) then close(s) end
 end
@@ -178,13 +214,15 @@ local function draw(s,v)
   local scale=math.min(v.width/240,v.height/160)
   g.translate(math.floor((v.width-240*scale)/2),math.floor((v.height-160*scale)/2))
   g.scale(scale)
+  if controls.active then return controls.draw() end
+  if s.option then return drawOptions(s) end
   g.setColor(.19,.28,.39);g.rectangle("fill",0,0,240,160)
   g.setColor(.77,.84,.91);g.rectangle("fill",0,16,240,144)
   g.setColor(.96,.96,.98);g.rectangle("fill",120,17,120,114)
   g.rectangle("fill",4,19,112,80,3)
   label("KNOWN MOVES",6,0,true)
-  label("< Party >",79,0,true)
-  label((s.keyboard and "P" or "Y").."   Pairs   "..(data(s.session).soloPairs and "1 vs 2" or "2 vs 2"),141,0,true)
+  label(s.keyboard and "Q/E Party" or "LB/RB Party",88,0,true)
+  label(s.keyboard and "O Options" or "Y Options",177,0,true)
   local icon=Pokemon.monIcon(s.mon)
   if icon then
     g.setColor(1,1,1)
@@ -222,16 +260,24 @@ function B.open(game,keyboard)
   local s={session=game.session,game=game,keyboard=keyboard,axes={}}
   if not select(s,index-1,1) then return false end
   s.update=function(self)safe(self,update)end
-  s.exit=function()menu,mod.exports.book=nil,nil end
+  s.exit=function()controls.active=nil;menu,mod.exports.book=nil,nil end
   if not mod.ui.push(game,"FieldRushMoves",s) then return false end
   menu,mod.exports.book=s,s
   return true
 end
-local buttons={leftshoulder=1,rightshoulder=2,triggerleft=3,triggerright=4}
 function B.event(game,e)
   if not menu or menu.game~=game then return false end
-  local slot=tonumber(e.key) or buttons[e.button or e.axis]
-  if e.key=="p" or e.button=="y" then
+  if controls.active then
+    local hook=hooks[e.key and "input.key" or "input.gamepad"]
+    return hook(function()return false end,game,e)
+  end
+  if e.phase=="pressed" then menu.keyboard=e.key~=nil end
+  if e.key=="o" or e.button=="y" then
+    if e.phase=="pressed" and not e.isrepeat then menu.option=not menu.option and 1 or nil end
+    return true
+  end
+  if menu.option then return false end
+  if e.key=="p" then
     if e.phase=="pressed" and not e.isrepeat then
       local d=data(menu.session)
       d.soloPairs=not d.soloPairs
@@ -242,6 +288,11 @@ function B.event(game,e)
     if e.phase=="pressed" then close(menu) end
     return true
   end
+  if (e.key=="q" or e.key=="e" or e.button=="leftshoulder" or e.button=="rightshoulder") and menu.page.mode=="list" then
+    if e.phase=="pressed" then select(menu,menu.index,(e.key=="q" or e.button=="leftshoulder") and -1 or 1) end
+    return true
+  end
+  local slot=bindings.moveSlot[bindings.shortcut(e.key or e.button or e.axis,not e.key)]
   if not slot or slot<1 or slot>4 then return false end
   local down=e.phase=="pressed" or e.phase=="axis" and e.value>.35
   if down and not menu.axes[slot] then

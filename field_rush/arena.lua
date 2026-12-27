@@ -6,7 +6,7 @@ local C=require("src.core.game3.collision")
 local P=require("src.core.game3.player")
 local Objects=require("src.core.game3.objects")
 local Permissions=require("src.core.CollPermissions")
-local Policy=...
+local Policy,Camera=...
 local Effects=require("src.core.game3.field_effects")
 local Ghosts=require("src.core.game3.ghosts")
 local Sight=require("src.core.game3.trainer_sight")
@@ -14,6 +14,7 @@ local Arena={}
 -- The native renderer already merges field effects into its elevation passes.
 -- Chain this for the lifetime of the modal, leaving the NPC pool untouched.
 function Arena.attach(s)
+  local release=Camera.attach(s)
   local prior=Effects.collectActors
   local function collect(list,cx,cy)
     prior(list,cx,cy)
@@ -76,6 +77,7 @@ function Arena.attach(s)
   end
   if s.ground.region then Map.refreshWorld=extend end
   s.detach=function()
+    release()
     if Effects.collectActors==collect then Effects.collectActors=prior end
     if Map.refreshWorld==extend then
       Map.refreshWorld=refresh
@@ -197,22 +199,6 @@ function Arena.build(s,sim,region,ground,o)
   end
   s.basePanX,s.basePanY=View.cameraPanX,View.cameraPanY
   return true
-end
-function Arena.pan(s,opts)
-  local u=math.min(1,s.age/.55)
-  u=u*u*(3-2*u)
-  if s.cut and s.cut.origin then
-    local t=math.min(1,s.cut.time/s.cut.returnDuration)
-    u=1-t*t*(3-2*t)
-    opts=s.cut.origin
-  end
-  local x,y=math.floor(P.px-112),math.floor(P.py-72)
-  local cx=x+s.basePanX
-  local cy=y+s.basePanY
-  cx=math.floor(cx+(opts.cameraX-cx)*u+.5)
-  cy=math.floor(cy+(opts.cameraY-cy)*u+.5)
-  s.camera={x=cx,y=cy}
-  View.setCameraPanning(cx-x,cy-y)
 end
 function Arena.close(s)
   s.closed=true

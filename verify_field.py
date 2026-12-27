@@ -12,7 +12,7 @@ from pack_field import check_engine
 ROOT = Path(__file__).resolve().parent
 CASES = ("control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
-         "scripted", "legend", "controls", "terrain", "water", "scroll", "book",
+         "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
          "paired", "solo", "challenge", "safari", "safari-aim", "safari-last",
          "tutorial", "ghost", "mother", "roamer", "park", "fish", "pack", "duo",
          "boss", "league", "rocket", "machine", "full-moves", "tm", "tm-reload", "tutor", "grant", "candy")

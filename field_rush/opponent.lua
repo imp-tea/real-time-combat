@@ -7,7 +7,7 @@ local model=module("ai_model")(K,Ground,Loadout.cost,module("ai_effects"),module
   module("ai_fields"),module("ai_control"),module("ai_zones"),module("ai_copying"),
   module("ai_survival"),module("ai_conditions"),module("ai_strikes"),module("ai_mobility"),
   module("ai_areas"),module("ai_reactive"),module("ai_team"),module("ai_groups"),module("ai_passives"))
-local trial=module("ai_trial")(false,false,true)
+local trial=module("ai_trial")(false,false,lib.tacticalAI==true)
 local tactical=module("tactical_ai")(K,model,Stamina.dodgeCost,module("ai_behavior"),trial,module("ai_prediction"))
 local ai=module("wild_ai")(K.sim,Ground,Loadout.cost,K.behaviors,Stamina.dodgeCost,tactical)
 local stock=module("ai_items_runtime")(K,Items,module("ai_items")(K,model),trial)
@@ -44,6 +44,11 @@ function M.moves(s,m,slot)
 end
 function M.init(s,o,switch)
   s.aiSkill=leaders.aiSkill(o.trainerId,s.trainerClass or o.trainerClass,s.exhibition)
+  if s.foeHalf then
+    local other=Trainers.get(s.trainerIdB) or {}
+    s.partnerSkill=leaders.aiSkill(s.trainerIdB,other.class)
+    s.partnerTuning=leaders.tuning(s.trainerIdB,other.class)
+  end
   s.leaderTuning=leaders.tuning(o.trainerId,s.trainerClass or o.trainerClass)
   trial.attach(s,o)
   tactical.attach(s.world)
@@ -73,7 +78,7 @@ function M.init(s,o,switch)
     stock.attach(s,trial.items(s,{foe=foe}),{
       owns=function(a)return a.team==2 and (not s.foeHalf or (a.groupSlot<=s.foeHalf)==first)end,
       supported=function(a)return tactical.supported(s.world,a)end,
-      notice=function(message)s.notice,s.timer=message,1.5 end,
+      notice=function(message)s.notice,s.timer,s.noticeUntil=message,1.5,s.age+1.5 end,
     })
     return s.aiItems
   end
@@ -96,7 +101,10 @@ end
 -- A replacement never inherits its predecessor's stale observations,
 -- decision timer or target. Delay the second enemy in a pair as in Rush.
 function M.reset(s,a)
-  a.brain=ai.new(a,s.world.time,nil,a.team==2 and s.leaderTuning or nil)
+  local partner=s.foeHalf and a.groupSlot>s.foeHalf
+  a.labSkill=a.team==1 and "trainer" or partner and s.partnerSkill or nil
+  a.tuning=a.team==2 and (partner and s.partnerTuning or s.leaderTuning) or nil
+  a.brain=ai.new(a,s.world.time,nil,a.tuning)
   if s.double and a.team==2 and a.id~=2 then a.brain.nextDecision=s.world.time+.65 end
   s.brains[a.id]=a.brain
   if a.id==2 then s.brain=a.brain end

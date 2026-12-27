@@ -1,4 +1,4 @@
-# Field Rush 0.5 for FireRed
+# Field Rush 0.6 for FireRed
 
 This local prototype runs Kanto Rush combat in a stock gen1recomp v0.4.18 checkout. The three practice saves skip story setup. Use those saves for testing and keep the [mod ZIP](../build/field_rush.zip) private. It contains graphics and data derived from local game files.
 
@@ -16,17 +16,28 @@ The shortcuts use separate LÖVE profiles named `field-rush-firered-demo`, `fiel
 
 Use **Z**, **Space** or gamepad **A** to advance field battle messages. The simulation waits during the opening camera shot, cries, send-outs and tutorials. The first rival battle teaches movement, lock-on, button assignments and stamina. The first group encounter explains how to change targets. Its completion flag belongs to this save.
 
-A knockout pauses combat. Watch the camera move to the fallen opponent, then advance the faint, EXP and level messages. On leveling up, the first stats page shows gains and the second shows totals. You may need to choose a new move or a replacement fighter before combat resumes. Multiple knockouts are presented one at a time. The native script handles story dialogue after the fight.
+The dynamic camera moves closer when your target is near and widens for more distant fighters. A knockout freezes the simulation and shows the impact at 40% speed. Advance the faint, EXP and level messages. On leveling up, the first stats page shows gains and the second shows totals. You may need to choose a new move or a replacement fighter before combat resumes. Multiple knockouts are presented one at a time. The mod shows the opposing trainer's defeat speech and actual payout before returning to FireRed's story script. Native story flags and follow-up conversations stay with FireRed.
+
+## Camera, stamina and controls
+
+Press **M → O** on the keyboard or **LB → Y** on a controller to open Battle Options. The choices live in the current save. Save the game on the field to keep them.
+
+* **Battle camera** switches between dynamic and static framing. Static keeps map magnification fixed and skips the slow-motion knockout.
+* **Use item** switches between a press and a half-second hold. The hold runs in real time. Releasing early or changing selection cancels it.
+* **Trainer pairs** chooses the doubles format below.
+* **Controls** has Battle, Team and Aim pages. Use Left and Right to change pages. Confirm an action, then press the new key or button. Confirm a swap if another action uses that input. Esc cancels capture. Reset all clears combat overrides for this save. The engine still owns overworld and menu bindings.
+
+Known Moves shows **Max STA** and active regeneration per second. Base HP sets starting capacity between 90 and 115. Base Speed sets recovery between 13 and 15. Wild levels above level one earn 0.75 stamina each, rounded once. Each trained level earns one point. Trainer opponents receive full training credit. A level gained between rounds preserves the amount already spent. The bench recovers eight per combat second. Spending stamina normally delays recovery for a second, and numbness halves it.
 
 ## Known Moves and doubles
 
-Press **M** or **LB** while standing still on the field or viewing a party member's Summary. Use Left and Right to change party members. The first four rows are the equipped inputs. Scroll to a move and press **1–4** or **LB/RB/LT/RT** to assign it. Moving a technique leaves its old slot empty. Use confirm and choose **View Details** to see stamina, cooldown, range and other properties. Back closes one level at a time.
+Press **M** or **LB** while standing still on the field or viewing a party member's Summary. Use **Q/E** or **LB/RB** to change party members. Press **Right** to open details, then Left or Right to compare techniques. The first four rows are the equipped inputs. Scroll to a move and press **1–4** to assign it, or confirm and choose **Assign to Slot** on either device. Moving a technique leaves its old slot empty. Use confirm and choose **View Details** to see stamina, cooldown, range and other properties. Back closes one level at a time.
 
 The [move editor](../field_rush/book.lua) keeps the native party's moves and PP separate from field assignments. Until you assign a slot it uses supported native moves, falling back to the field learnset when necessary. The list includes Kanto Rush level-up techniques and supported native moves observed by the mod. Saved assignments and learned move history live under `session.modData.field_rush` and follow the individual across party slots. Use the normal save command to persist changes.
 
-When a battle unlocks a field technique, use Left or Right to choose a slot. Confirm with **Z** or leave it in Known Moves with **X**. Assignments take effect before the next opponent. The separate **FireRed move** prompt changes a native slot when all four are occupied. The mod listens for native teaching events, including machine and tutor moves, and remembers supported ones even if another move replaces them. Evolution carries known moves into the new form when the combat library supports them.
+When a battle unlocks a field technique, use the arrows to choose a slot. Confirm with **Z** or leave it in Known Moves with **X**. Assignments take effect before the next opponent. The separate **Replace a FireRed move with PP?** prompt changes a native slot when all four are occupied. The mod listens for native teaching events, including machine and tutor moves, and remembers supported ones even if another move replaces them. Evolution carries known moves into the new form when the combat library supports them.
 
-Press **P** or **Y** in Known Moves to choose the format for your next double battle. The default **2 vs 2** keeps an AI partner. **1 vs 2** puts one player-controlled fighter against both enemies, as in Kanto Rush's field pairs. FireRed's script still checks for two usable party members before a double battle. Both formats use the normal trainer payout. If there are separate opposing trainers, each can send out only their own reserves and awards their own prize.
+Use **Trainer pairs** in Battle Options or press **P** in Known Moves to change the format for your next double battle. The default **2 vs 2** keeps an AI partner. **1 vs 2** puts one player-controlled fighter against both enemies, as in Kanto Rush's field pairs. FireRed's script still checks for two usable party members before a double battle. Both formats use the normal trainer payout. If there are separate opposing trainers, each can send out only their own reserves and awards their own prize.
 
 ## TMs, HMs and tutors
 
@@ -71,18 +82,22 @@ Both libraries lack a field recipe for these FireRed TM combinations.
 | Pause | P or Esc | Start |
 | Flee a wild encounter | Hold R for one second | Hold Back for one second |
 
-**Z and X have changed since 0.1.** During active combat they operate the Bag. Inside the pause menu use the arrows to browse, Z to choose and X to go back. Native dialogue still uses Z to advance. The verifier sends simulated gamepad actions through the engine. A physical controller has yet to be tested.
+Selecting an item or teammate pauses combat. Press the use or switch button to confirm, or move to resume. **P**, **Esc** or gamepad **Start** pauses separately. You can still change the selection and use an item or switch while paused. Wait for an attack, stagger or dodge recovery to finish before switching.
+
+The native Start key also opens the legacy action list. Inside that menu use the arrows to browse, Z to choose and X to go back. Native dialogue still uses Z to advance. The verifier sends simulated gamepad actions through the engine. A physical controller has yet to be tested.
 
 ## What the mod owns
 
 [The battle adapter](../field_rush/field.lua) uses the generated Kanto Rush simulation and move data, including stamina, cooldowns, collisions, timed conditions, type passives, held items and projectile interactions. It advances combat at 120 steps per simulated second. Attacking leaves native PP intact. FireRed supplies the encounter tables, map layouts, travel rules and shiny odds.
 
+* [The camera](../field_rush/camera.lua) asks the stock renderer for a larger backing surface and crops the complete scene through its world override. The HUD stays at display resolution. The mod restores the previous renderer callbacks and releases the extra canvas when the battle closes.
+* [Move art](../field_rush/move_art.lua) wires the same procedural effects into the field renderer and contact feedback. The build includes 9,716 species and move combinations covering 324 distinct display names. The private damage calculator reads the authored physical and special categories, live badges and held equipment without changing FireRed's turn-based formula.
 * [The arena](../field_rush/arena.lua) uses Kanto Rush's connected outdoor region. It loads collision, ledges, water and blocking NPCs as fighters approach each map. The native renderer draws combatants in its normal elevation and foreground passes. The camera follows the lead and locked target. Trainers can step apart without moving the story's underlying event objects. The camera and trainers return when the battle ends.
 * Water, grass, ledges and collision geometry come from the live maps. The simulation owns temporary surfaces, projectiles and breakable cover. A switch retains the battlefield and allows stamina recovery on the bench. The encounter's terrain changes expire at battle end.
 * [Encounter openings](../field_rush/entrance.lua) use the conversion's camera, fishing arc, group cries, Tower reveal and tutorial pages. Trainer send-outs and recalls use a separate animation clock. A two-trainer encounter retains both owners.
 * [Presentation](../field_rush/draw.lua) uses the original field actor and effects renderer, portrait panels, status cards, animated meters, move wheel and selectors. [Sound](../field_rush/sound.lua) uses the combat voice pool and imported sound recipes. The stock engine keeps control of music volume.
 * [Opponent logic](../field_rush/opponent.lua) uses Kanto Rush's tactical decisions and classic fallback. The ally and foes target hostile fighters. Each AI starts observing on its first simulation tick. The original reaction delay still applies. New fighters start with fresh observations. Stamina recovery and item checks run before decisions, then terrain steering runs before switches. A single trainer's two fighters share item stock. Paired trainers have separate inventories. Tactical bosses can recall a fighter for a better matchup and hold the ace for last. The highlighted enemy owns the opponent portrait. Additional bars show each fighter's HP. If the lead faints with multiple reserves available, choose a replacement. If only the ally remains, control passes to it.
-* FireRed's helpers calculate EXP, teach moves, evolve party members, roll catches, store captures and award prizes. The mod confirms Master Ball use and runs Kanto Rush's ball throw, shakes, Pokédex registration and nickname flow. Choosing No keeps the species name. A full party sends the catch to the PC. The original completion callback applies trainer progress, resumes scripts and handles whiteouts or special losses.
+* FireRed's helpers calculate EXP with Kanto Rush's 1.15× field multiplier, teach moves, evolve party members, roll catches, store captures and award prizes. Advance a throw's result with **Z** or **A**. The mod confirms Master Ball use and runs Kanto Rush's ball throw, shakes, Pokédex registration and nickname flow. Choosing No keeps the species name. A full party sends the catch to the PC. The original completion callback applies trainer progress, resumes scripts and handles whiteouts or special losses.
 
 ## Special encounters
 
@@ -131,6 +146,9 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 
 | Check | What it exercises |
 | --- | --- |
+| Dynamic camera and stamina | Check close and wide magnification, the slow-motion clock, frozen simulation and renderer restoration. Stage the opponent's position and KO. Verify capacity, delay and active regeneration. |
+| Controls and dialogue | Check a trainer tip and Brock's TM text. Change camera mode, enable item holds, capture a new move key and use it in a real encounter. Advance trainer send-outs, defeat speech and payout. |
+| Move feedback | Stage Metal Claw, Dragon Claw, Mega Punch and Rock Slide on Charmander. Trigger each through the input hook and check cast acceptance, stamina cost and the HUD feed. |
 | Native control and wild encounters | Walk through Route 1 grass with and without the ZIP, fight, flee, switch, lose, learn Ember, evolve, catch to the party or PC. The storage tests use Master Balls. |
 | New field cases | Seed two- and three-member groups on Route 1. Catch before and after a knockout and check EXP and party writeback. Trigger a rod encounter at a Pallet shoreline and check the frozen clock, landing and return. |
 | Safari visit | Enter with the stock Safari helper. Check the roaming population, step suppression, bait, sneak and catch flow. The test positions an animal, forces a favorable roll and shortens the clock to check the native exit. The Safari demo test reloads at the gate, walks into the admission script and verifies payment and the visit reset. |
@@ -150,21 +168,25 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 ### Remaining gaps
 
 * This is a FireRed-only experiment. Link battles, external partner battles, Poké Dude demonstrations and unsupported battle types stay native. Unsupported parties or maps without room can fall back too.
-* FireRed still owns quest progression and post-battle dialogue. The mod uses the native prize calculation. Kanto Rush’s altered encounter tables, randomized rosters, custom NPC dialogue and exact cutscene timing remain outside this version. Fishing uses the native bite sequence. The new test starts at a successful bite.
+* FireRed owns quest progression, native prizes and the fishing bite sequence. Selected NPC lines, tips, badge explanations, PP prompts and Safari guidance match the field rules. The mod excludes conversion-specific dialogue about flight, party-wide EXP sharing, altered trade evolutions and randomized teams. The Move Reminder and Move Deleter keep their FireRed roles.
+* The game still uses FireRed's outer encounter transitions and story timing. Multi-owner staging, evolution, capture and replacement menus can differ from Kanto Rush. The camera targets the default flat renderer. Tilt, alternative render pipelines and physical controllers need separate testing.
 * The map graph comes from stock connections. The tests cover a small sample of routes, interiors, elevations and scripted trainer positions. The original trainer remains on the encounter map even if combat scrolls far away.
-* The assignment prompt uses the native party menu. The Move Reminder and Move Deleter keep their FireRed roles. The mod cannot reconstruct old moves already deleted before installation. Turn-based ball bonuses use elapsed combat time. The AI tests cover specific decisions and do not establish equivalent difficulty across matchups.
+* The mod cannot reconstruct old moves already deleted before installation. Turn-based ball bonuses use elapsed combat time. The AI tests cover specific decisions and do not establish equivalent difficulty across matchups.
 * The tests cover selected interactions. Full quest playthroughs, physical gamepads, a real shop purchase, all move combinations and coexistence with other mods still need playtesting. Item ID 500 and the wrapped functions can conflict with other mods.
 
 ## Build and verify locally
 
-The packer reads the generated Kanto Field Battles 0.34.0 installation in the `kanto-rush-dev` profile and the stock foe constructor at gen1recomp revision `ef5998e416fdba9b3c2dd0e881c074df22596ca7`. The packaged mod needs no Kanto Rush installation at runtime. The build uses LÖVE 11.5 on macOS.
+The packer reads the generated Kanto Field Battles 0.34.0 installation and its matching `kanto-engine` damage module in the `kanto-rush-dev` profile, plus the stock foe constructor at gen1recomp revision `ef5998e416fdba9b3c2dd0e881c074df22596ca7`. The packaged mod needs no Kanto Rush installation at runtime. The build uses LÖVE 11.5 on macOS.
 
 ```sh
 python3 pack_field.py
+python3 tests/field_package.py
 python3 verify_field.py --rom /path/to/FireRed.gba
 ```
 
-Use `--cases tm tm-reload tutor grant candy double scroll terrain` for a shorter run. The verifier imports the ROM, installs the ZIP and launches each test separately. A requested reload test automatically creates its preceding save. Logs and screenshots go to `build/field/`. To create a practice profile on a Mac without one, use `--demo`, `--doubles-demo` or `--safari-demo` separately. All three refuse to replace an existing profile. Rebuilding the ZIP alone leaves installed copies unchanged.
+The version string alone does not identify this library. The package check compares the kernel, generated data, image sheets and adapted modules to the local build byte for byte. Run `luajit tests/field_rules.lua "/path/to/profile/mods/field_rush"` to check the catalog, stamina bounds, training history, recovery, hit stop and clock composition.
+
+Use `--cases camera settings moves tm tm-reload tutor grant candy double scroll terrain` for a shorter run. The verifier imports the ROM, installs the ZIP and launches each test separately. A requested reload test automatically creates its preceding save. Logs and screenshots go to `build/field/`. To create a practice profile on a Mac without one, use `--demo`, `--doubles-demo` or `--safari-demo` separately. All three refuse to replace an existing profile. Rebuilding the ZIP alone leaves installed copies unchanged.
 
 With a local profile installed, `luajit tests/field_rosters.lua "/path/to/profile"` checks every authored boss slot against its extracted FireRed trainer record. It verifies move mappings, original party order and ace placement. This check runs without playing the encounters.
 

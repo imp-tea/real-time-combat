@@ -3,10 +3,9 @@
 -- render.hud on the full window. Never move the trainer to pan the map.
 local mod,module,K,lib,Loadout,fx=...
 local g=love.graphics
-local Arena=fx.arena
+local Camera=fx.camera
 local Style=module("hud_style")
-local Highlight=module("tutorial_highlight")
-local Controls=module("combat_controls")(K,Loadout,fx.items,Style)
+local Controls=module("combat_controls")(K,Loadout,fx.items,Style,fx.bindings,fx.hold)
 local Portrait=module("portrait_hud")(module("status_hud"),Style)
 local Meters=module("combat_meters",Style)
 local Visibility=module("hud_visibility")
@@ -22,8 +21,8 @@ local view=module("view")(mod,lib,K,fx.ground,fx.items,Cinema,fx.impact,module("
   module("aim_indicator"),fx.vines,fx.electric,fx.emitters,Attack,module("sprite_fitting")(K),fx.setup,
   fx.zones,fx.tricks,fx.finisher,Controls,fx.complex,fx.stats,fx.status,fx.flow,fx.shots,fx.fields,
   fx.water,module("tutorial_highlight"),fx.vermilion,fx.finale,module("confusion_view"),module("tower_ghost"),
-  Safari,Pilot,fx.flames)
-local UI={body=view.fieldBody,controls=Controls,props=Safari.props}
+  Safari,Pilot,fx.flames,fx.art.SteelMoves,fx.art.DragonMoves,fx.art.MoveArt)
+local UI={attack=Attack,bindings=fx.bindings,body=view.fieldBody,controls=Controls,props=Safari.props}
 function UI.update(s,dt)
   local a=s.world.actors[1]
   local b=K.sim.target(s.world,a) or s.world.actors[2]
@@ -39,10 +38,9 @@ function UI.update(s,dt)
   s.portraits:update(dt)
   if not s.cut and not s.lesson then
     s.walkSpeed=s.safari and 53 or a.walkSpeed or a.speed
-    Cinema.follow(s,dt)
+    if s.transfer or s.safari or s.towerGhost=="hidden" then Cinema.follow(s,dt,s.intro>0 and s.transfer and s.transfer.time>=0) end
   end
-  s.frame=view.field(s,240,160)
-  Arena.pan(s,s.frame)
+  Camera.frame(s,view)
 end
 local Font=require("src.ui.game3.frlg_font")
 local function banner(text,x,y,w)
@@ -50,18 +48,6 @@ local function banner(text,x,y,w)
   local left=math.floor(x-width/2)
   Style.panel(left,y,width,20,true)
   Font.draw(text,left+9,y+2,{small=true,colors=Font.COLOR.NORMAL})
-end
-local function dialogue(s,text,w,h)
-  local opts={small=true,colors=Font.COLOR.NORMAL}
-  local width=math.min(w-12,math.max(145,Font.measure(text,opts)+38))
-  local lines=Font.wrap(text,width-34,opts)
-  local _,count=lines:gsub("\n","")
-  local height=26+count*14
-  local x,y=math.floor((w-width)/2),math.floor((h-height)*.48)
-  if not s.tutorial then y=h-height-10 end
-  Style.panel(x,y,width,height,true)
-  Font.draw(lines,x+9,y+5,opts)
-  Font.draw(s.keyboard and "Z" or "A",x+width-16,y+height-20,opts)
 end
 local function menu(s,w,h)
   local count=math.min(6,#s.menu)
@@ -90,78 +76,46 @@ local function menu(s,w,h)
 end
 function UI.hud(s,v)
   if s.cut and s.cut.result or not s.frame or s.evolving or s.itemPartyOpen or s.captureFlow then return end
+  if not (s.menu or s.learn[1] and not s.cut or s.lesson) then
+    s.running,s.runElapsed=s.runTime>0,s.runTime
+    view.hud(s,v)
+    return
+  end
   local scale=math.max(1,math.floor(math.min(v.width/334,v.height/212)))
   local w,h=math.floor(v.width/scale),math.floor(v.height/scale)
   g.push("all")
   g.scale(scale)
   s.hud:begin(w,h,v,v.width,v.height,scale)
-  if s.cut or s.lossText then
-    local message=s.lossText or Cinema.message(s)
-    if s.cut and s.cut.statWindow then
-      g.push("all")
-      g.translate(math.floor((w-240)/2),math.floor((h-160)/2))
-      require("src.ui.game3.stat_growth").draw()
-      g.pop()
-    end
-    if message then dialogue(s,message,w,h) end
-    s.hud:finish()
-    g.pop()
-    return
-  end
-  if s.wildIntro or s.introPrompt or s.transfer then
-    if s.introPrompt and not s.transfer then dialogue(s,s.introText,w,h) end
-    s.hud:finish()
-    g.pop()
-    return
-  end
-  if s.safari or s.lesson then
-    if s.lesson then
-      local prompts={"A wild Weedle appeared!",s.keyboard and "Use Z / C to select a Poke Ball" or "D-pad up/down to select a Poke Ball",
-        "Press X to throw the Poke Ball!",s.page and "Gotcha! Weedle was caught!" or "Poke Ball, go!"}
-      banner(prompts[s.lesson],w/2,h-30,w)
-    elseif s.safari.pilot then
-      Safari.hud(s,w,h,Controls,Pilot)
-    else
-      banner(s.enemyName.."   "..(s.safari.reaction or "watching").."   x"..s.safari.balls,w/2,5,w)
-      banner(s.notice or (s.keyboard and "1 Bait    2 Rock    4 Ball    Hold R to run" or "LB Bait    RB Rock    RT Ball    Hold Back to run"),w/2,h-28,w)
-    end
-    s.hud:finish()
-    g.pop()
-    return
-  end
-  if s.towerGhost=="hidden" then
-    banner(s.keyboard and "A ghost! Hold R to escape" or "A ghost! Hold Back to escape",w/2,6,w)
+  if s.lesson then
+    local prompts={"A wild Weedle appeared!",s.keyboard and "Use Z / C to select a Poke Ball" or "D-pad up/down to select a Poke Ball",
+      "Press X to throw the Poke Ball!",s.page and "Gotcha! Weedle was caught!" or "Poke Ball, go!"}
+    banner(prompts[s.lesson],w/2,h-30,w)
   else
-    Controls.drawMoves(s,s.world.actors[1],w)
-    Controls.drawSelectors(s,w,h,fx.flow.outOfTrainerRange(s,s.world.actors[1]))
-  end
-  s.portraits:draw(w,h,s.moveHud and s.moveHud.w or 0)
-  if s.tutorial then
-    local kind=s.tutorial.highlights[s.tutorial.index]
-    local rect=kind=="moves" and s.moveHud or kind=="stamina" and s.staminaHud
-      or kind=="selectors" and {x=2,y=h-Controls.footer,w=w-4,h=Controls.footer-2}
-    if rect then Highlight.draw(rect,s.age-s.tutorial.pageStarted) end
-    local text=s.tutorialMessage()
-    if text then dialogue(s,text,w,h) end
-  elseif s.menu or s.learn[1] then
     g.setColor(.04,.09,.12,.34);g.rectangle("fill",0,0,w,h)
-    local y=math.floor(h/2)
     if s.menu then
       menu(s,w,h)
     else
       local q=s.learn[1]
-      local p=require("src.core.game3.pokemon")
-      if q.key then
-        banner(p.name(q.mon.species).." learned "..q.name,w/2,y-24,w)
-        banner("<  "..s.learnChoice(s.session,q).."  >",w/2,y,w)
-      else
-        banner("FireRed move  "..q.name,w/2,y-24,w)
-        banner(q.slot==5 and "<  Skip  >" or "<  Replace "..p.moveName(q.mon.moves[q.slot]).."  >",w/2,y,w)
+      local pokemon=require("src.core.game3.pokemon")
+      local x,y=math.floor((w-232)/2),math.floor((h-148)/2)
+      Style.panel(x,y,232,148,true)
+      local function label(value,left,top,bright)
+        Font.draw(value,x+left,y+top,{small=true,colors=bright and Font.COLOR.WHITE or Font.COLOR.NORMAL})
       end
+      label(pokemon.displayMonName(q.mon).." learned "..q.name,11,4)
+      label(q.key and "Choose a field move slot" or "Replace a FireRed move with PP?",11,20)
+      for slot=1,5 do
+        local top=40+(slot-1)*17
+        local active=slot==q.slot
+        if active then g.setColor(Style.ink);g.rectangle("fill",x+6,y+top,220,17,2) end
+        local text
+        if q.key then text=s.learnChoice(s.session,q,slot)
+        elseif slot==5 then text="Skip"
+        else text=slot.."   "..pokemon.moveName(q.mon.moves[slot]) end
+        label(text,13,top,active)
+      end
+      label(s.keyboard and "Z  Choose        X  Skip" or "A  Choose        B  Skip",11,126)
     end
-  elseif s.notice or s.world.winner or s.runTime>0 then
-    banner(s.notice or (s.world.winner and (s.world.winner==1 and "Foe fainted" or "Fainted"))
-      or ("Fleeing "..math.floor(s.runTime*100).."%"),w/2,h-61,w)
   end
   s.hud:finish()
   g.pop()

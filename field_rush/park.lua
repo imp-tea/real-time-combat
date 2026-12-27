@@ -18,7 +18,7 @@ end
 local wildlife=module("safari_wildlife",{makeFieldFoe=spawn})(H,lib,K.combat_shapes,Water)
 local view=module("safari_overworld_view")(lib,UI.body,UI.props,UI.controls,Water)
 -- The native encounter table already contains any installed pool edits.
-local api=module("safari_overworld")(mod,H,wildlife,view,{resolvePool=function()end},Sound.capture)
+local api=module("safari_overworld")(mod,H,wildlife,view,{resolvePool=function()end,activeWeights=function(p)return p.weights end},Sound.capture,UI.bindings)
 local M={}
 local prior,collect,owner
 local function detach()

@@ -5,9 +5,31 @@ return function(mod)
     return assert(loadstring(assert(mod:read(name)), "@"..name))(...)
   end
   load("safari_overworld.lua","text",mod)
+  -- Only change text for mechanics present in Field Rush. Leave native
+  -- scripts, gifts, quest flags and PP reminder/deleter services intact.
+  local lines,Text,Space=load("field_dialogue.lua")
+  local stock={["0817e6f6"]=true,["0819214c"]=true,["0819f71f"]=true, -- party share
+    ["0819f8e0"]=true,["081a3e87"]=true,["0819f217"]=true} -- flight, trades, fishing
+  lines["0818d53b"]="It's a posted notice… Open KNOWN MOVES with M or LB to set your battle moves. Choose Options there to change your controls."
+  mod.events:on("game.ready",function()
+    local text=Space.ensureBundle(nil).text
+    for address,line in pairs(lines) do
+      local key="g3:"..address
+      if not stock[address] and text[key] then text[key]=Text.fromAscii(line) end
+    end
+    text.gText_RestoreWhichMove=Text.fromAscii("Restore PP to which move?")
+    local replace=Text.fromAscii("{STR_VAR_1} wants to learn\\n{STR_VAR_2}.\\pAll four PP move slots are full.\\nField moves use KNOWN MOVES.\\pReplace a PP move with\\n{STR_VAR_2}?")
+    text.gText_PkmnNeedsToReplaceMove,text.gText_MonIsTryingToLearnMove=replace,replace
+  end)
   local screen = "FieldRushBattle"
   local profile=load("profile.lua",mod,load)
   local engine, active, adapter, park
+  local balance=load("balance.lua")
+  mod.hooks:wrap("exp.gain",function(next,ctx)
+    local amount=next(ctx)
+    if active and ctx.battle and ctx.battle.fieldRush then return balance.experience(amount) end
+    return amount
+  end)
   local function visiting(game)
     local session=game.session
     return session and (session.map or ""):match("^FR_SAFARI_ZONE_") and
@@ -154,8 +176,8 @@ return function(mod)
         local pending=bridge._finish
         s.finish=function(result)
           if s.failed or s.evolving or not s.camera then return s.complete(result) end
-          s.cut={phase="toField",time=0,returnDuration=s.ground.rival and .8 or .36,result=result,
-            origin={cameraX=s.camera.x,cameraY=s.camera.y}}
+          s.returnPan={from=s.lastCamera,age=0,duration=s.safari and .32 or .8}
+          s.cut={phase="toField",time=0,returnDuration=s.returnPan.duration,result=result}
         end
         s.complete=function(result)
           if active~=s then return end

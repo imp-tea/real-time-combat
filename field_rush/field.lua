@@ -8,7 +8,8 @@ for _,name in ipairs(lib.parts) do
 end
 for id,t in pairs(lib.rescueScales or {}) do K["data.species_scales"][tonumber(id)]=t end
 local Pokemon=require("src.core.game3.pokemon")
-local Arena=module("arena",module("encounters"))
+local Camera=module("camera")
+local Arena=module("arena",module("encounters"),Camera)
 local Region=module("battle_region",Arena.terrain,Arena.ghosts)
 local Collision=require("src.core.game3.collision")
 local Exp=require("src.core.game3.battle.experience")
@@ -20,7 +21,9 @@ local foe=module("stock_foe")
 local native=module("native_move")
 local Loadout=module("loadout")(lib,native)
 local Stats=module("misty_stats")(K,module("misty_palettes"))
-local Damage=module("damage",native,Stats,K.behaviors)
+local Held=module("held_items")
+local Damage=module("damage",native,Stats,K.behaviors,Held,module("field_formula",lib.moveCategories))
+local unownKey=module("unown_key")
 local Conditions=module("conditions")
 local Balance=module("balance")
 local Stamina=module("stamina")
@@ -53,18 +56,30 @@ local Water=module("water")
 Water.Moves,Water.Ledges=water,module("ledges")
 local Impact=module("impact")
 local Flow=module("battle_flow")(K)
-local Rules={arena=Arena,items=Items,ground=Ground,fields=module("ground_zones")(K,Channel,Terrain),
+local Rules={camera=Camera,items=Items,ground=Ground,fields=module("ground_zones")(K,Channel,Terrain),
   water=Water,rock=Rock,impact=Impact,vines=module("vines")(K),electric=module("electric")(K),
   zones=Zones,setup=Setup,tricks=Tricks,finisher=Finisher,emitters=emitters,flames=flames,stats=Stats,
   status=Status,shots=Shots,flow=Flow,complex=module("complex_moves")(K,Finisher,Loadout,native),
   vermilion=module("vermilion_moves")(K),finale=module("surge_finale")(K,Flow,Impact),
   momentum=module("momentum_moves")(K),celadon=module("celadon_moves")(K,Loadout,Status.damaging),
-  erika=module("erika_moves")(K),scope=module("scope_moves")(K),held=module("held_items"),
+  erika=module("erika_moves")(K),scope=module("scope_moves")(K),held=Held,
   roster=module("roster_moves")(K,Stats)}
 Rules.electric.Moves=module("electric_moves",K,Rules.electric.stroke,lib.moves)
-local Vfx=module("vfx_feedback")(K,lib,module("vfx"),Ground,flames,water,Rules.electric.Moves)
+local art=module("move_art",module,K,lib,emitters,Rules.vines,Terrain,Rules.fields)
+Rules.art=art
+local function settings(session)
+  session.modData=session.modData or {}
+  session.modData.field_rush=session.modData.field_rush or {}
+  return session.modData.field_rush
+end
+Rules.bindings=module("bindings",mod.game,settings)
+Rules.bindings.icons=module("input_icons",Rules.bindings)
+Rules.hold=module("item_hold")
+local Vfx=module("vfx_feedback")(K,lib,module("vfx"),Ground,flames,water,Rules.electric.Moves,art.SteelMoves,art.DragonMoves,art.MoveArt)
 local AI=module("opponent",module,K,Ground,Loadout,Stamina,Items,lib,Flow)
-local Groups=module("wild_groups")(Sim,Ground,nil,module("encounters"),lib)
+local pools=module("encounters")
+pools.activeWeights=function(pool)return pool.weights end
+local Groups=module("wild_groups")(Sim,Ground,AI.brain,pools,lib)
 local Rockets=module("rocket_reinforcements")(Sim,Ground,AI.brain,lib,Groups)
 local Cinema=module("cinematic")
 local UI=module("draw",mod,module,K,lib,Loadout,Rules)
@@ -73,9 +88,9 @@ local Sound=module("sound",module,K)
 local Clock=module("battle_clock")
 local Transfer=module("transfer")
 local Shiny=module("shiny_appearance")(mod)
-local Pad=module("controls")(Sim)
+local Pad=module("controls")(Sim,Rules.bindings,Rules.hold,UI.controls)
 local Special=module("special",module,Sim,Ground,Sound,Pad)
-local Entrance=module("entrance",module,lib,Cinema,Groups,Ghost,Vfx)
+local Entrance=module("entrance",module,lib,Cinema,Groups,Ghost,Vfx,Rules.bindings)
 local ids={}
 for key,r in pairs(lib.moves) do
   local ok,id=pcall(native,r)
@@ -93,12 +108,20 @@ local function moves(m)
   end
   return keys
 end
-local book=module("book",mod,module,profile,lib,Loadout,native,K,moves)
+local book=module("book",mod,module,profile,lib,Loadout,native,K,moves,Rules.bindings)
 local function bind(s,a,m)
-  local p=assert(profile.passive(s.session,m),"no passive")
+  local p=assert(s.identities[m] or profile.passive(s.session,m),"no passive")
   Sim.setSpecies(s.world,a,Pokemon.national(m.species))
+  a.unownForm=a.species==201 and unownKey(m.personality) or nil
   a.moves=a.team==1 and book.slots(s.session,m) or s.kits[m]
-  a.stamina=100
+  if s.started then
+    for _,key in pairs(a.moves) do a.cooldowns[key]=Sim.config(lib.moves[key]).cooldown or 0 end
+  end
+  Stamina.bind(s,a,m)
+  if a.team==1 and a.id~=1 then
+    a.maxStamina,a.staminaRegen=Stamina.stats(m)
+    a.stamina=a.maxStamina
+  end
   if a.team==1 then a.fieldBadges=s.fieldBadges end
   Damage.bind(a,m)
   -- Zero means no native ability. nil would make Damage.calc fall back to
@@ -111,6 +134,10 @@ local function bind(s,a,m)
   Conditions.bind(a,m)
   a.label=Pokemon.name(m.species)
   Rules.vermilion.enter(s.world,a)
+  a.onHealthChange=function(actor,amount,attack)
+    Impact.healthChange(s,actor,amount,attack)
+    if amount<0 and actor.hp<=0 and s.world.onLethalDamage then s.world.onLethalDamage(actor) end
+  end
   a.onMoveStaminaSpent=function(actor,amount)
     if s.world.moveStaminaSpent then s.world.moveStaminaSpent(actor,amount) end
   end
@@ -142,11 +169,14 @@ local function enter(s,actor,slot)
   if player then
     local last=s.bench[slot]
     if last then
-      actor.stamina,actor.staminaDelay=last.stamina,last.staminaDelay
-      actor.dodgeCooldown,actor.cooldowns=last.dodgeCooldown,last.cooldowns
+      actor.stamina=math.max(0,actor.maxStamina-(last.maxStamina-last.stamina))
+      actor.staminaDelay,actor.dodgeCooldown=last.staminaDelay,last.dodgeCooldown
       s.bench[slot]=nil
     end
     if Rules.held.item(actor)==Rules.held.ids.AMULET_COIN then s.amulet=true end
+    if (s.guardSpecUntil or 0)>s.world.time then
+      actor.statuses.mist={fromBag=true,remaining=s.guardSpecUntil-s.world.time,duration=10}
+    end
     s.fighters[slot]=actor
     s.participants[slot]=true
     if actor.id==1 then
@@ -214,6 +244,7 @@ local function build(s)
   Items.select(s,0)
   Rock.bind(w,Sim)
   w.contactDamage,w.residualDamage,w.scaleDamage=Damage.contact,Damage.residual,Balance.damage
+  if s.trainerId==416 then w.moveMatchup=Damage.surgeMatchup end
   w.emission=emitters.capture
   s.flameFields=nil
 
@@ -272,11 +303,14 @@ local function build(s)
   Rules.fields.attach(s)
   Water.attach(s,Ground)
   Water.Ledges.attach(s)
+  UI.attack.attach(s)
   w.onNoEffect=function(_,a)Impact.noEffect(s,a)end
   w.onAccuracyMiss=function(_,a)Impact.missed(s,a)end
-  w.onDamageHit=function(target,attack,damage,r,armored)
+  w.onDamageHit=function(target,attack,damage,r,armored,hitIndex)
     local t=Sim.config(r)
-    Impact.hit(s,target,attack,damage,t.damage or 0,t.channel,armored)
+    Impact.hit(s,target,attack,damage,t,armored,hitIndex)
+    -- This controller advances age one tick at a time.
+    target.impact.start=s.age
     if r.move_type=="ELECTRIC" and not armored then target.hurt=target.hurt+.15 end
   end
   Surface.attach(s)
@@ -294,6 +328,10 @@ local function build(s)
   end
   w.payAction=function(actor,key)
     local cost,t=base(key)
+    if actor.stamina<w.actionCost(actor,key,cost) then
+      if actor.id==1 then Impact.tooTired(s,actor) end
+      return false
+    end
     return Moon.pay(actor,key,cost,t and t.channel,lib,w.passiveCostScale(actor,key))
   end
   w.cost=function(a,key)return Moon.cost(a,key,base(key),lib)*w.passiveCostScale(a,key) end
@@ -313,10 +351,11 @@ end
 -- A knockout has already awarded XP when we show these choices. Do not
 -- advance the kernel or repeat the award while a prompt is on screen.
 local function victory(s)
+  local gain=0
   if not s.wild and not s.exhibition then
     local prize={double=s.double and not s.foeHalf,moneyMultiplier=s.amulet and 2 or 1}
-    Prize.awardTrainerWin(s.session,s.trainerId,prize)
-    if s.foeHalf then Prize.awardTrainerWin(s.session,s.trainerIdB,prize) end
+    gain=Prize.awardTrainerWin(s.session,s.trainerId,prize)
+    if s.foeHalf then gain=gain+Prize.awardTrainerWin(s.session,s.trainerIdB,prize) end
   end
   local pending=require("src.core.game3.evolution").pending(s.party,s.leveled,s.session)
   local function nextEvolution()
@@ -330,6 +369,12 @@ local function victory(s)
         book.offer(s,entry.mon,before)
         if #s.learn>0 then s.afterLearn=nextEvolution else nextEvolution() end
       end})
+  end
+  if s.trainerId then
+    s.pages=Entrance.closing(s,gain)
+    s.page,s.afterSpeech=1,nextEvolution
+    s.cut={phase="dialogue",time=0}
+    return
   end
   nextEvolution()
 end
@@ -350,11 +395,19 @@ local function replace(s,old,slot)
   old.withdrawn=true
   if old.team==1 then
     s.fighters[old.groupSlot]=nil
-    if old.hp>0 then s.bench[old.groupSlot]=old end
+    if old.hp>0 then
+      if not old.nativeCondition or old.nativeCondition.kind~="numb" then old.statuses.numb=nil end
+      s.bench[old.groupSlot]=old
+    end
   end
   w.actors[old.id]=fresh
   enter(s,fresh,slot)
-  if fresh.team==2 and s.ground.rival and not s.double then
+  if fresh.id==1 then
+    local target=Sim.target(w,fresh) or w.actors[2]
+    Ground.placeSendOut(s.ground,w,fresh,s.ground.trainer,target,Sim)
+    fresh.facing=Sim.facing(target.x-fresh.x,target.y-fresh.y)
+    s.switchReady=w.time+3
+  elseif fresh.team==2 and s.ground.rival and not s.double then
     Ground.placeSendOut(s.ground,w,fresh,s.ground.rival,w.actors[1],Sim)
     if s.rocket then
       s.rocket.deployed[slot]=fresh.id
@@ -429,13 +482,14 @@ local function resume(s)
     local dead,ally=w.actors[1],w.actors[3]
     w.actors[1],w.actors[3]=ally,dead
     ally.id,dead.id,s.index,s.choice=1,3,ally.groupSlot,1
+    s.slot=ally.groupSlot
     ally.brain,ally.aiAim,ally.tacticalControlled=nil,nil,false
     s.brains[3]=nil
     for _,actor in ipairs(w.actors) do
       if actor.team==2 then actor.lockTarget,actor.selectedTarget=1,1 end
     end
   end
-  w.winner,s.lossRead=nil,nil
+  w.winner,s.lossRead,s.finishPlayed=nil,nil,nil
   for _,a in ipairs(w.actors) do
     if a.hp>0 and a.lockTarget and w.actors[a.lockTarget].hp<=0 then
       a.lockTarget=nil
@@ -447,10 +501,11 @@ local function teach(s,awards,before)
   for _,award in ipairs(awards) do
     if #award.result.levels>0 then
       s.leveled[award.partyIndex]=true
-      local actor=s.fighters[award.partyIndex]
+      local actor=s.fighters[award.partyIndex] or s.bench[award.partyIndex]
       if actor then
         actor.hp,actor.maxHP=award.mon.hp,award.mon.maxHp
         Damage.refreshWalkSpeed(s,actor)
+        Stamina.refresh(actor,actor.battler.mon)
       end
       book.offer(s,award.mon,before[award.mon])
       local learns=require("src.core.game3.battle.learn_move").movesForLevels(award.mon,award.result.levels)
@@ -474,7 +529,7 @@ local function advance(s)
       b.rewarded=true
       local shot={actor=b,rewards={}}
       shots[#shots+1]=shot
-      local st={session=s.session,playerParty=s.party,player=w.actors[1].battler,wild=s.wild}
+      local st={fieldRush=true,session=s.session,playerParty=s.party,player=w.actors[1].battler,wild=s.wild}
       if s.rocket then s.rocket.defeated=s.rocket.defeated+1 end
       b.battler.participants=b.credits or s.participants
       if not s.exhibition then
@@ -513,6 +568,17 @@ local function advance(s)
     c.actor,c.fallen=shot.actor,shot.actor.label
     if c.actor.id~=2 then c.actor.fieldTrainer=s.ground.partner end
     c.groupContinue=not s.wild
+    -- Announce the next opponent before the throw. The cut holds focus
+    -- through the send-out and reveal, then pans back to the player.
+    local slot=not s.group and s.ground.rival and available(s,2,0,1,2)
+    if slot then
+      c.nextName=Pokemon.name(s.foes[slot].species)
+      c.deploy=function()
+        s.animating=true
+        replace(s,shot.actor,slot)
+        Transfer.start(s,w.actors[2],s.ground.rival,"send",function()s.animating=nil end)
+      end
+    end
     c.resume=function()
       shot.actor.withdrawn,shot.actor.recalled=true,true
       showNext()
@@ -521,7 +587,7 @@ local function advance(s)
   showNext()
 end
 local function notice(s,msg)
-  s.notice,s.timer=msg,1.25
+  s.notice,s.timer,s.noticeUntil=msg,1.5,s.age+1.5
 end
 local function balls(s)
   local list={}
@@ -560,6 +626,7 @@ local function throw(s,id,chance,confirmed)
   local caught,shakes
   if chance then caught,shakes=Special.pilot.roll(chance,Rng.Random)
   else caught,shakes=Catch.tryCatch(row.id,t,st,session,Rng.Random) end
+  s.pages=Entrance.capture(s,b,caught,shakes)
   if not caught then
     Sound.capture.begin(s,false,shakes,b,row.id,chance)
   else
@@ -593,13 +660,33 @@ local function options(s)
   rows[#rows+1]={label="Resume fight"}
   return rows
 end
+local function consumeLag(s,budget)
+  -- Impact.consume assumes the frame was prepaid. Here the simulation
+  -- owns the age counter and charges only the substeps that actually run.
+  local age=s.age
+  local left=Impact.consume(s,budget)
+  s.age=age
+  return left
+end
 local function update(s,dt)
   if s.ground.region then s.ground.region:approach(s.ground,s.world) end
   local i=s.game.input
   local w=s.world
   local a,b=w.actors[1],w.actors[2]
-  if s.evolving or s.itemPartyOpen or s.captureFlow then return end
-  if not s.menu then Shiny.update(s,dt) end
+  if s.evolving or s.itemPartyOpen or s.captureFlow then s.itemHold=nil;return end
+  if s.transfer or s.cut or s.ball or w.winner or s.pending or s.tutorial or a.hp<=0 then
+    s.itemHold=nil
+    s.clock:set("selector",nil)
+    s.clock:set("pause",nil)
+  end
+  if s.staticCamera and s.hitLag>0 and (s.pending or w.winner) then
+    dt=consumeLag(s,dt)
+    if dt<=0 then return end
+  end
+  if not s.menu then
+    Shiny.update(s,dt)
+    Flow.advanceBlastVisuals(s,dt)
+  end
   -- Let particles and damage numbers expire during a cinematic. The
   -- combat clock, cooldowns and opponent decisions remain suspended.
   if s.transfer or s.cut or s.lossText then
@@ -616,15 +703,25 @@ local function update(s,dt)
     s.age=s.age+dt
     local edges=s.edges or {}
     s.edges={}
-    if edges.dodge or edges.upItem or i:wasPressed("a") then Cinema.advance(s) end
-    Cinema.update(s,dt,s.finish,Transfer)
+    if edges.dodge or edges.upItem or i:wasPressed("a") then
+      if s.page then
+        if s.page<#s.pages then s.page=s.page+1
+        else
+          s.cut,s.pages,s.page=nil,nil,nil
+          s.afterSpeech()
+        end
+        return
+      end
+      Cinema.advance(s)
+    end
+    if s.cut and not s.transfer then Cinema.update(s,dt,s.finish,Transfer) end
     return
   end
   if Entrance.step(s,dt) then return end
   if s.learn[1] then
     local q=s.learn[1]
-    if i:wasPressed("left") then q.slot=(q.slot-2)%5+1 end
-    if i:wasPressed("right") then q.slot=q.slot%5+1 end
+    if i:wasPressed("left") or i:wasPressed("up") then q.slot=(q.slot-2)%5+1 end
+    if i:wasPressed("right") or i:wasPressed("down") then q.slot=q.slot%5+1 end
     if i:wasPressed("a") or i:wasPressed("b") then
       if q.slot<=4 and not i:wasPressed("b") then
         if q.key then book.assign(s.session,q)
@@ -644,19 +741,29 @@ local function update(s,dt)
   if s.ball then
     s.age=s.age+dt
     Sound.capture.step(s)
-    if s.page and Sound.capture.canConfirm(s) then
+    local e=s.edges or {}
+    s.edges={}
+    if s.page and Sound.capture.canConfirm(s) and (e.dodge or e.upItem or i:wasPressed("a")) then
+      if s.page<#s.pages then s.page=s.page+1;return end
       if s.ball.caught then
         Sound.capture.post(s,captured)
         s.caught=s.captureFlow and s.captureFlow.result
       else
-        s.page,s.ball=nil,nil
-        notice(s,"It broke free!")
+        s.page,s.pages,s.ball=nil,nil,nil
         if s.safari then Special.react(s) end
       end
     end
     return
   end
-  if s.safari then return Special.step(s,dt,throw) end
+  if s.safari then
+    if s.edges and s.edges.pause then
+      s.clock:set("pause",not s.clock.rates.pause and 0 or nil)
+      s.edges={}
+      return
+    end
+    if s.clock.rates.pause then s.edges={};return end
+    return Special.step(s,dt,throw)
+  end
   if s.roamer and w.time>=8 and not w.winner and b.hp>0 and not b.attack and not b.dodge
       and b.hurt<=0 and b.sleep<=0 and not (b.statuses.freeze or b.statuses.stun or b.statuses.root)
       and Flow.canVoluntary(s,b,"escape") then
@@ -668,6 +775,10 @@ local function update(s,dt)
     if s.timer<=0 then s.notice,s.timer=nil,nil end
   end
   if w.winner or s.pending then
+    if a.hp<=0 and not s.finishPlayed and not s.staticCamera then
+      Cinema.finishShot(s)
+      return
+    end
     if a.hp<=0 and not a.withdrawn then
       local edges=s.edges or {}
       s.edges={}
@@ -680,13 +791,12 @@ local function update(s,dt)
       end
       return
     end
-    s.pause=(s.pause or .10)-dt
-    if s.pause<=0 then s.pause=nil;advance(s) end
+    advance(s)
     return
   end
-  if not s.forced and s.edges and s.edges.pause then
+  if not s.forced and s.menu and s.edges and s.edges.pause then
     s.edges={}
-    if s.menu then s.menu=nil else s.menu=options(s);s.cursor=1 end
+    s.menu=nil
     return
   end
   if s.menu then
@@ -711,7 +821,11 @@ local function update(s,dt)
         if not ok then return notice(s,why) end
         sync(s);return s.finish("run")
       end
-      if row.ball then s.ballIndex=row.ball;return throw(s) end
+      if row.ball then
+        if Flow.outOfTrainerRange(s,a) then return notice(s,Flow.rangeMessage) end
+        s.ballIndex=row.ball
+        return throw(s)
+      end
       if row.slot then
         sync(s)
         local ok,why=Flow.canVoluntary(s,a,"switch")
@@ -723,8 +837,13 @@ local function update(s,dt)
     end
     return
   end
-  if i:wasPressed("start") then s.menu=options(s);s.cursor=1;return end
+  if i:wasPressed("start") then
+    s.menu=options(s);s.cursor=1;s.itemHold=nil
+    s.clock:set("selector",nil);s.clock:set("pause",nil)
+    return
+  end
   local request=Pad.read(s,i,dt)
+  if request.paused then return end
   if request.run then
     local ok,why=Flow.canVoluntary(s,a,"escape")
     if not ok then return notice(s,why) end
@@ -735,15 +854,20 @@ local function update(s,dt)
     Ghost.walk(s,request,dt,Sim)
     return
   end
-  if request.party then s.selectedSlot=available(s,1,s.selectedSlot,request.party) or s.index end
+  if request.party or request.item then
+    if request.party then s.selectedSlot=available(s,1,s.selectedSlot,request.party) or s.index
+    else Items.select(s,request.item) end
+    if not s.clock.rates.pause then s.clock:set("selector",0) end
+    return
+  end
   if request.switch and s.selectedSlot~=s.index then
+    if a.attack or a.dodge or a.hurt>0 or a.sleep>0 or a.dodgeRecovery>0 then return notice(s,"Finish this action first.") end
     local ok,why=Flow.canVoluntary(s,a,"switch")
     if not ok then return notice(s,why) end
     if w.time<s.switchReady then return notice(s,"Switch cooling down") end
     sync(s);switch(s,s.selectedSlot);s.switchReady=w.time+3
     return
   end
-  if request.item then Items.select(s,request.item) end
   if request.use then
     if Flow.outOfTrainerRange(s,a) then return notice(s,Flow.rangeMessage) end
     Items.use(s,throw,notice)
@@ -764,9 +888,9 @@ local function update(s,dt)
     end
     rocket.nextCall=w.time+1
   end
-  if s.hitLag>0 then s.hitLag=math.max(0,s.hitLag-dt)
-    if s.hitFeedback then s.hitFeedback.age=s.hitFeedback.age+dt end
-    return
+  if s.hitLag>0 then
+    dt=consumeLag(s,dt)
+    if dt<=0 then return end
   end
   s.accumulator=s.accumulator+math.min(dt,.1)
   local tick=1/120
@@ -776,11 +900,11 @@ local function update(s,dt)
     local asleep={}
     for j,f in ipairs(w.actors) do
       asleep[j]=f.sleep>0
-      local rate=f.team==2 and s.leaderTuning and s.leaderTuning.stamina or 1
-      Stamina.recover(f,tick,14*rate*(f.statuses.numb and .5 or 1))
+      local rate=f.tuning and f.tuning.stamina or 1
+      if f.hp>0 then Stamina.recover(f,tick,false,rate) end
     end
     for _,rest in pairs(s.bench) do
-      Stamina.recover(rest,tick,rest.statuses.numb and 4 or 8)
+      Stamina.recover(rest,tick,true)
       for key,t in pairs(rest.cooldowns) do rest.cooldowns[key]=math.max(0,t-tick) end
       rest.dodgeCooldown=math.max(0,rest.dodgeCooldown-tick)
     end
@@ -796,28 +920,37 @@ local function update(s,dt)
     for j=2,#w.actors do inputs[j]=AI.input(s,w.actors[j]) end
     inputs=Surface.steerAI(s,inputs)
     if s.aiTeam and s.aiTeam.apply(inputs) then break end
-    local hp={}
-    for j,f in ipairs(w.actors)do hp[j]=f.hp end
     Sim.step(w,tick,inputs)
+    Cinema.follow(s,tick)
+    s.audio:sync()
     Vfx.update(s,tick)
     if not w.winner then Rock.step(w,Sim) end
     Impact.updateNumbers(s,tick)
     request.dodge=false
     for j,f in ipairs(w.actors)do
-      if hp[j]~=f.hp then Impact.healthChange(s,f,f.hp-hp[j],f.impact) end
       if f.hp<=0 and not f.withdrawn then s.pending=true end
       Conditions.sync(f)
       if asleep[j] and f.sleep==0 and f.hp>0 then f.wokeAt=s.age end
+    end
+    if s.hitLag>0 and not (w.winner or s.pending) then
+      s.accumulator=consumeLag(s,s.accumulator)
+    end
+    if (w.winner or s.pending) and not s.staticCamera then
+      s.accumulator=0
+      if a.hp<=0 then Cinema.finishShot(s) else advance(s) end
+      break
     end
   end
 end
 local function prepare(g,o,method)
   require("src.core.game3.battle.moves").loadRomPack(o.cache)
-  local s={game=g,learnChoice=book.choice,method=method,kits={},encounter=o,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
+  local s={game=g,learnChoice=book.choice,method=method,kits={},identities={},encounter=o,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
     foeHalf=o.foeHalf,trainerIdB=o.trainerIdB,exhibition=o.trainerTower,
-    wild=o.wild,trainerId=o.trainerId,clock=Clock.new(),accumulator=0,age=0,hitLag=0,healthNumbers={},intro=0,
+    wild=o.wild,trainerId=o.trainerId,clock=Clock.new(),blackout=0,accumulator=0,age=0,hitLag=0,healthNumbers={},intro=0,
     runTime=0,switchReady=0,ax=1,ay=0,keyboard=true,double=o.double,trainerPic=o.trainerPicId,
     special=o.wildScripted or o.legendary or o.earlyRival or o.firstBattle,leveled={},learn={},total=0,ballIndex=1,participants={}}
+  local preferences=settings(o.session)
+  s.staticCamera,s.holdToUse=preferences.staticCamera,preferences.holdToUse
   for i,m in ipairs(s.party) do
     if not Pokemon.isEgg(m) and m.hp>0 then
       if not next(book.slots(o.session,m)) then return end
@@ -847,6 +980,12 @@ local function prepare(g,o,method)
   for slot,row in ipairs(rows) do
     local m=foe(row,nil,policy,o.wild)
     if o.wild then m.otId=o.session.trainerId or o.session.id;m.otSecretId=Catch.playerSecretId(o.session) end
+    if s.trainerId then
+      local owner=s.foeHalf and slot>s.foeHalf and s.trainerIdB or s.trainerId
+      m.fieldTrainerSlot=slot
+      s.identities[m]=Passive.resolve({species=m.species,otId=owner,personality=row.personality or slot,
+        kantoPassiveSpecies=m.species,kantoPassiveId=row.kantoPassiveId})
+    end
     Exp.syncExpToLevel(m)
     s.kits[m]=AI.moves(s,m,slot) or moves(m)
     if #s.kits[m]==0 then return end
@@ -885,10 +1024,11 @@ local function prepare(g,o,method)
     return false
   end
   AI.init(s,o,s.switchEnemy)
+  module("combat_feed")(s)
   s.audio=Sound.new(s)
   s.shinyAppearance=Shiny
   for _,a in ipairs(s.world.actors) do
-    if not s.lesson and not (s.safari and a.team==1) and not (s.ground.rival and a.team==2) then Shiny.start(s,a,.55) end
+    if not s.lesson and not (s.safari and a.team==1) and not (s.ground.rival and a.team==2) then Shiny.start(s,a,1) end
   end
   s.drawHud,s.event=UI.hud,Pad.event
   s.close=function(self)
@@ -904,6 +1044,7 @@ local function prepare(g,o,method)
   s.update=function(self,dt)
     if self.cut and self.cut.result then
       self.cut.time=self.cut.time+dt
+      self.returnPan.age=self.cut.time
       if self.cut.time>=self.cut.returnDuration then return self.complete(self.cut.result) end
       UI.update(self,dt)
       return
@@ -915,15 +1056,18 @@ local function prepare(g,o,method)
         local w=self.world
         local other=w.actors[self.soloPairs and 3 or 4]
         local function second()
-          if other then Transfer.start(self,other,self.ground.partner or self.ground.rival,"send") end
+          if other then Transfer.start(self,other,self.ground.partner or self.ground.rival,"send",function()self.intro=0 end) else self.intro=0 end
         end
         if other then other.withdrawn=true end
-        Transfer.start(self,w.actors[2],self.ground.rival,"send",second,.82)
+        self.intro=1.15
+        Transfer.start(self,w.actors[2],self.ground.rival,"send",second,self.ground.retreatDuration or .82)
       end
     end
+    dt=self.clock:step(dt)
     update(self,dt)
     if mod.exports.active==self and not self.evolving then
-      self.clock.rate=self.menu and 0 or 1
+      self.swapRemaining=math.max(0,self.switchReady-self.world.time)
+      self.clock:set("menu",self.menu and 0 or nil)
       self.audio:update(dt)
       UI.update(self,self.menu and 0 or dt)
     end
