@@ -138,11 +138,15 @@ end
     if name == 'ai_items_runtime':
         # Guard effects, delayed plans and spending must all agree on owner.
         replace('a.id>1 and', 'api.owns(a) and', 2)
+    if name == 'ground':
+        replace('function Ground.stage(', 'Ground.leagueFloors=leagueFloors\nfunction Ground.stage(')
+    if name == 'combat_audio':
+        replace(" local Native=require('src.core.game3.audio')", "")
+        source = 'local Native=...\n' + source
     if name == 'capture':
-        # currentSong already returns a record. The base engine can
-        # restore the song by ID, but cannot seek to the saved position.
-        replace('Audio.bookmarkBgm()', 'Audio.currentSong()')
-        replace('ball.musicSilenced=true', 'ball.musicSilenced=true;Audio.pauseBgm()')
+        source = 'local Music=...\n' + source
+        replace('Audio.bookmarkBgm()', 'Music.hold(s)')
+        replace('Audio.playSong(music.id,{bookmark=music})', 'Music.resume(s,music)')
     if name == 'safari_overworld':
         # Register hooks in main.lua, before the loader seals the registry.
         start = source.index("  mod.hooks:wrap('movement.speed'")

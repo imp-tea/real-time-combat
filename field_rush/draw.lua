@@ -59,7 +59,7 @@ local function menu(s,w,h)
   local function label(value,left,top,light)
     Font.draw(value,left,top,{small=true,colors=light and Font.COLOR.WHITE or Font.COLOR.NORMAL})
   end
-  label(s.forced and "Choose a replacement" or "Paused",x+12,y+4)
+  label("Paused",x+12,y+4)
   label(s.cursor.." / "..#s.menu,x+width-39,y+4)
   for j=first,first+count-1 do
     local row,top=s.menu[j],y+22+(j-first)*20
@@ -72,11 +72,11 @@ local function menu(s,w,h)
     end
     label(row.label,x+(row.slot and 35 or 13),top+2,j==s.cursor)
   end
-  label((s.keyboard and "Z  Choose" or "A  Choose")..(s.forced and "" or s.keyboard and "      X  Back" or "      B  Back"),x+12,y+height-22)
+  label((s.keyboard and "Z  Choose" or "A  Choose")..(s.keyboard and "      X  Back" or "      B  Back"),x+12,y+height-22)
 end
 function UI.hud(s,v)
   if s.returnPan and s.returnPan.fade then return view.hud(s,v) end
-  if s.cut and s.cut.result or not s.frame or s.evolving or s.itemPartyOpen or s.captureFlow then return end
+  if s.cut and s.cut.result or not s.frame or s.evolving or s.choosingReplacement or s.itemPartyOpen or s.captureFlow then return end
   if not (s.menu or s.learn[1] and not s.cut or s.lesson) then
     s.running,s.runElapsed=s.runTime>0,s.runTime
     view.hud(s,v)

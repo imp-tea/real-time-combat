@@ -1,7 +1,7 @@
 {
   "id": "field_rush",
   "name": "Field Rush",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "api": 3,
   "games": ["firered"],
   "entry": "main.lua",

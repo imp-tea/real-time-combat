@@ -9,7 +9,7 @@ end
 for id,t in pairs(lib.rescueScales or {}) do K["data.species_scales"][tonumber(id)]=t end
 local Pokemon=require("src.core.game3.pokemon")
 local Camera=module("camera")
-local Arena=module("arena",module("encounters"),Camera)
+local Arena=module("arena",module("encounters"),Camera,module)
 local Region=module("battle_region",Arena.terrain,Arena.ghosts)
 local Collision=require("src.core.game3.collision")
 local Exp=require("src.core.game3.battle.experience")
@@ -120,7 +120,7 @@ local function bindStats(s,a,m)
   a.negativeDurationScale=p.id=="shed_skin" and .7 or nil
   a.controlLossScale=p.id=="majestic" and .75 or nil
 end
-local Evolution=module("evolve",book,Sim,Stamina,Damage,bindStats)
+local Evolution=module("evolve",book,Sim,Stamina,Damage,bindStats,Sound.music)
 local function bind(s,a,m)
   Sim.setSpecies(s.world,a,Pokemon.national(m.species))
   a.unownForm=a.species==201 and unownKey(m.personality) or nil
@@ -398,7 +398,11 @@ local function replace(s,old,slot)
   enter(s,fresh,slot)
   if fresh.id==1 then
     local target=Sim.target(w,fresh) or w.actors[2]
-    Ground.placeSendOut(s.ground,w,fresh,s.ground.trainer,target,Sim)
+    -- A remote knockout should not pull the fight back across map seams.
+    local remote=old.hp<=0 and Flow.outOfTrainerRange(s,old)
+    if not remote or not Ground.placeReplacement(s.ground,w,fresh,target,Sim,nil,target) then
+      Ground.placeSendOut(s.ground,w,fresh,s.ground.trainer,target,Sim)
+    end
     fresh.facing=Sim.facing(target.x-fresh.x,target.y-fresh.y)
     s.switchReady=w.time+3
   elseif fresh.team==2 and fresh.fieldTrainer then
@@ -442,9 +446,39 @@ local function resume(s)
   for _,m in ipairs(s.foes) do if m.hp>0 then enemies=true;break end end
   if enemies and w.actors[1].hp<=0 then
     local choices=reserves(s)
-    if #choices>1 then
-      s.menu,s.cursor,s.forced=choices,1,true
+    if #choices>0 then
+      -- Keep the original party order and battle HP, including fainted
+      -- members. In doubles the living ally is already on the field.
+      local order,eligible={},{}
+      for j in ipairs(s.party) do order[j]=j end
+      for _,row in ipairs(choices) do eligible[row.slot]=true end
+      s.choosingReplacement=true
+      book.replacement(s)
+      s.attack,s.dodge,s.pendingChannel,s.itemHold=nil,nil,nil,nil
+      s.keys,s.edges,s.held={},{},{}
+      s.game.input:reset()
       w.winner=nil
+      require("src.ui.game3.party_menu").show(s.party,s.session.move_overlay,{
+        session=s.session,battle=true,mode="battle_faint",activeSlot=s.index,battleOrder=order,
+        validate=function(slot)
+          if not eligible[slot] then return "That Pokemon can't battle!" end
+        end,
+        onSelect=function(slot)
+          if s.closed or s.session~=s.game.session or not eligible[slot] then return end
+          s.releaseSummary()
+          s.choosingReplacement=nil
+          s.game.input:reset()
+          w.projectiles,w.effects,w.trails,w.beams,w.bursts,w.groundMarks={},{},{},{},{},{}
+          s.animating=true
+          replace(s,w.actors[1],slot)
+          s.introText,s.introPrompt="Go, "..w.actors[1].label.."!",true
+          s.accumulator=0
+          Transfer.start(s,w.actors[1],s.ground.trainer,"send",function()
+            s.animating=nil
+            resume(s)
+          end)
+        end,
+      })
       return
     end
   end
@@ -568,7 +602,7 @@ local function advance(s)
     c.groupContinue=not s.wild
     -- Announce the next opponent before the throw. The cut holds focus
     -- through the send-out and reveal, then pans back to the player.
-    local slot=s.trainerId and not s.rocket and (c.owner or s.double) and available(s,2,0,1,c.actor.id)
+    local slot=s.trainerId and not s.rocket and available(s,2,0,1,c.actor.id)
     if slot then
       c.trainerName=Entrance.owner(s,c.actor)
       c.nextName=Pokemon.name(s.foes[slot].species)
@@ -646,8 +680,7 @@ local function captured(s)
     if s.enemy>1 then return victory(s) end
     return s.finish("catch")
   end
-  local audio=require("src.core.game3.audio")
-  audio.playSong(music and music.id or audio.role("battleWild"))
+  Sound.music.resume(s,music)
   s.resumeCapture(function()resume(s)end)
 end
 local function options(s)
@@ -674,7 +707,7 @@ local function update(s,dt)
   local i=s.game.input
   local w=s.world
   local a,b=w.actors[1],w.actors[2]
-  if s.evolving or s.itemPartyOpen or s.captureFlow then s.itemHold=nil;return end
+  if s.evolving or s.choosingReplacement or s.itemPartyOpen or s.captureFlow then s.itemHold=nil;return end
   if s.transfer or s.cut or s.ball or w.winner or s.pending or s.tutorial or a.hp<=0 then
     s.itemHold=nil
     s.clock:set("selector",nil)
@@ -803,28 +836,18 @@ local function update(s,dt)
     advance(s)
     return
   end
-  if not s.forced and s.menu and s.edges and s.edges.pause then
+  if s.menu and s.edges and s.edges.pause then
     s.edges={}
     s.menu=nil
     return
   end
   if s.menu then
-    if not s.forced and (i:wasPressed("b") or i:wasPressed("start")) then s.menu=nil;return end
+    if i:wasPressed("b") or i:wasPressed("start") then s.menu=nil;return end
     if i:wasPressed("right") or i:wasPressed("down") then s.cursor=s.cursor%#s.menu+1 end
     if i:wasPressed("left") or i:wasPressed("up") then s.cursor=(s.cursor-2)%#s.menu+1 end
     if i:wasPressed("a") then
       local row=s.menu[s.cursor]
       s.menu=nil
-      if s.forced then
-        s.forced=nil
-        s.animating=true
-        replace(s,a,row.slot)
-        Transfer.start(s,w.actors[1],s.ground.trainer,"send",function()
-          s.animating=nil
-          resume(s)
-        end)
-        return
-      end
       if row.run then
         local ok,why=Flow.canVoluntary(s,a,"escape")
         if not ok then return notice(s,why) end
@@ -951,10 +974,10 @@ local function update(s,dt)
     end
   end
 end
-local function prepare(g,o,method)
+local function prepare(g,o,method,opts)
   require("src.core.game3.battle.moves").loadRomPack(o.cache)
   local s={game=g,learnChoice=book.choice,method=method,kits={},identities={},encounter=o,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
-    foeHalf=o.foeHalf,trainerIdB=o.trainerIdB,exhibition=o.trainerTower,
+    npcId=opts.npcId,npcIdB=opts.npcIdB,foeHalf=o.foeHalf,trainerIdB=o.trainerIdB,exhibition=o.trainerTower,
     wild=o.wild,trainerId=o.trainerId,clock=Clock.new(),blackout=0,accumulator=0,age=0,hitLag=0,healthNumbers={},intro=0,
     runTime=0,switchReady=0,ax=1,ay=0,keyboard=true,double=o.double,trainerPic=o.trainerPicId,
     special=o.wildScripted or o.legendary or o.earlyRival or o.firstBattle,leveled={},learn={},total=0,ballIndex=1,participants={}}
@@ -1043,11 +1066,13 @@ local function prepare(g,o,method)
   s.drawHud,s.event=UI.hud,Pad.event
   s.close=function(self)
     Cinema.closeStats(self)
+    if self.releaseSummary then self.releaseSummary() end
     if self.releaseEvolution then self.releaseEvolution() end
     if self.captureFlow then
       if self.caught and self.caught.pending then Catch.givePending(self.session,self.caught) end
       Sound.capture.cancel(self)
     end
+    Sound.music.release(self)
     Arena.close(self)
   end
   s.replace=function(actor,slot)sync(s);replace(s,actor,slot)end

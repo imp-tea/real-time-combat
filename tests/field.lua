@@ -14,11 +14,13 @@ return function(game)
   local mode = assert(os.getenv("RTB_CASE"))
   local doublesDemo=mode=="doubles-demo"
   local street=mode=="double" or mode=="twins" or mode=="route16"
+  local league=mode=="league" or mode=="league-room"
+  local projected=mode=="paired" or mode=="solo" or mode=="rival" or mode=="league" or mode=="challenge" or mode=="bench"
   local staged=mode=="owners" or mode=="tower-pair" or mode=="rematch"
   local trainer=mode=="between" or mode=="stop" or mode=="rocket" or mode=="boss" or doublesDemo or mode=="trainer" or street
   local tower=mode=="ghost" or mode=="mother"
   local safari=mode=="safari-catch" or mode=="safari" or mode=="safari-aim" or mode=="safari-last"
-  local scripted=staged or mode=="solo" or safari or mode=="tutorial" or mode=="paired" or mode=="challenge"
+  local scripted=staged or mode=="bench" or mode=="tower-single" or mode=="solo" or safari or mode=="tutorial" or mode=="paired" or mode=="challenge"
   local special=scripted or tower or mode=="roamer" or mode=="legend" or mode=="scripted" or mode=="rival"
   local enabled = mode ~= "control"
   local loaded = false
@@ -86,8 +88,9 @@ return function(game)
   if mode~="reload" then
   session.party = {}
   Rng.SeedRng(0x2026)
-  Party.giveMon(session, mode=="water" and 7 or mode=="metapod" and 10 or 4, ({metapod=6,tm=15,tutor=15,candy=6,rocket=50,boss=45,league=75,water=14,trainer=25,mother=66,roamer=64,scripted=60,legend=60,double=39,twins=39,route16=39,owners=39,rematch=39,["tower-pair"]=42,["doubles-demo"]=39,rival=5,learn=6,["full-moves"]=6,evolve=15,between=15,stop=15})[mode] or 10)
+  Party.giveMon(session, mode=="water" and 7 or mode=="metapod" and 10 or 4, ({metapod=6,tm=15,tutor=15,candy=6,rocket=50,boss=45,league=75,["league-room"]=75,bench=39,water=14,trainer=25,mother=66,roamer=64,scripted=60,legend=60,double=39,twins=39,route16=39,owners=39,rematch=39,["tower-pair"]=42,["doubles-demo"]=39,rival=5,learn=6,["full-moves"]=6,evolve=15,between=15,stop=15})[mode] or 10)
   if doublesDemo or street or staged or mode=="paired" or mode=="solo" then Party.giveMon(session,7,37) end
+  if mode=="bench" then Party.giveMon(session,7,37);Party.giveMon(session,1,37) end
   if mode=="legend" or mode=="scripted" then assert(Bag.add(session.bag,1,1)) end
   if mode=="pack" or mode=="duo" or mode=="catch" or mode=="box" or mode=="nickname" then
     if mode=="box" or mode=="nickname" then for _=2,6 do Party.giveMon(session,7,6) end end
@@ -654,13 +657,22 @@ return function(game)
     end
     error("No encounter after 150 steps")
   end
-  if special or mode=="league" then
+  if special or league then
     local bridge=require("src.core.game3.battle_bridge")
     local calls={}
     local function complete(result) calls[#calls+1]=result end
-    if mode=="league" then
+    if league then
+      if mode=="league-room" then
+        route="FR_POKEMON_LEAGUE_LORELEIS_ROOM"
+        -- Loading the room runs its entry walk. Place Red at the end of
+        -- that walk for the bridge fixture.
+        place(6,11)
+      end
       local t=require("src.core.game3.scripting.trainers").foeFromId(410)
       assert(bridge.start(nil,game,t,{trainerId=410,done=complete}))
+    elseif mode=="bench" then
+      local t=require("src.core.game3.scripting.trainers").foeFromId(484)
+      assert(bridge.start(nil,game,t,{trainerId=484,double=true,done=complete}))
     elseif mode=="solo" then
       game:keypressed("m");U.wait(3);game:keyreleased("m")
       game:keypressed("p");U.wait(3);game:keyreleased("p")
@@ -679,7 +691,7 @@ return function(game)
       place(41,4)
       local t=assert(require("src.core.game3.scripting.trainers").foeFromId(533))
       assert(bridge.start(nil,game,t,{trainerId=533,double=true,done=complete}))
-    elseif mode=="paired" or mode=="challenge" or staged then
+    elseif mode=="paired" or mode=="challenge" or mode=="tower-single" or staged then
       local paired=mode=="paired" or mode=="owners"
       local Objects=require("src.core.game3.objects")
       if mode=="owners" then
@@ -688,6 +700,10 @@ return function(game)
         route="FR_VIRIDIAN_FOREST"
         place(47,46)
         Objects.setObjectXY(4,48,45)
+      elseif mode=="tower-single" then
+        route="FR_TRAINER_TOWER_1F"
+        place(15,14)
+        Objects.showObject(3)
       elseif mode=="tower-pair" then
         route="FR_TRAINER_TOWER_1F"
         place(11,11)
@@ -713,6 +729,9 @@ return function(game)
         firstBattle=true,noWhiteout=true,done=complete}))
     else
       local legend=mode=="legend"
+      route=legend and "FR_SEAFOAM_ISLANDS_B4F" or "FR_ROUTE_12"
+      if legend then place(9,3) else place(14,71) end
+      require("src.core.game3.objects").showObject(legend and 3 or 5)
       assert(bridge.startWild(nil,game,{species=legend and 144 or 143,level=legend and 50 or 30,
         legendary=legend,wildScripted=true},{done=complete}))
     end
@@ -744,10 +763,37 @@ return function(game)
   assert(not Battle.isActive())
   U.wait(30)
   assert(s.paintCamera and not s.failed,"native actor pass missing")
-  if trainer or staged then
+  local Audio=require("src.core.game3.audio")
+  if mode=="legend" or mode=="scripted" then
+    assert(s.staticNpc and s.staticNpc.localId==(mode=="legend" and 3 or 5))
+    local foe=s.world.actors[2]
+    print("Stationary",s.staticNpc.px,s.staticNpc.py,foe.x+s.ground.ox-8,foe.y+s.ground.oy-8,foe.r)
+    local path=assert(foe.spawnPath)
+    assert(path[#path].x==foe.x and path[#path].y==foe.y)
+    -- Articuno needs room to clear Red and the shore. Snorlax fits on
+    -- its original tile. Both should have a reachable landing in the shot.
+    local gap=(foe.x+s.ground.ox-s.staticNpc.px-8)^2+(foe.y+s.ground.oy-s.staticNpc.py-8)^2
+    assert(gap<=(mode=="legend" and 4*16 or 0)^2)
+    assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-opening.png"))
+    if mode=="legend" then assert(Audio.currentSong().id==Audio.legendaryBattleSong(144)) end
+  end
+  if trainer or staged or projected or league or mode=="tower-single" then
+    if projected then
+      local expected=({league=77,rival=72,paired=20,solo=17,bench=17})[mode]
+      local npc=assert(s.ground.rival,"projected trainer missing").npc
+      print("Battle-only object",npc.graphicsId)
+      assert(npc.projected and npc.graphicsId and (not expected or npc.graphicsId==expected))
+      for _,id in ipairs(require("src.core.game3.objects").listActive()) do
+        assert(require("src.core.game3.objects").find(id)~=npc)
+      end
+    elseif mode=="tower-single" then assert(s.ground.rival.npc.localId==3)
+    elseif league then
+      assert(s.ground.rival.npc.localId==1 and not s.ground.rival.npc.projected)
+      assert(Audio.currentSong().id==Audio.role("battleGymLeader"))
+    end
     assert(s.ground.rival and s.ground.rival.path and s.transfer,"missing trainer")
-    local pair=street or staged
-    local other=mode=="twins" and 3 or 4
+    local pair=street or staged or projected and s.double
+    local other=s.soloPairs and 3 or 4
     if pair then
       local expected=mode=="owners" and {3,4} or mode=="tower-pair" and {2,5} or mode=="route16" and {9,8} or {12,13}
       assert(s.pairTrainers,"missing partner")
@@ -755,7 +801,7 @@ return function(game)
       if mode=="twins" or mode=="route16" then assert(s.ground.rival==s.pairTrainers[2]) end
       for j,id in ipairs(expected) do
         local body=s.pairTrainers[j]
-        assert(body.npc.localId==id and body.r==6 and s.world.actors[j==1 and 2 or other].fieldTrainer==body)
+        assert((projected and body.npc.projected or body.npc.localId==id) and body.r==6 and s.world.actors[j==1 and 2 or other].fieldTrainer==body)
         assert(s.world.actors[j==1 and 2 or other].spawnPath)
       end
       assert(s.transfer.trainer==s.pairTrainers[1] and s.world.actors[other].withdrawn)
@@ -836,14 +882,30 @@ return function(game)
     U.tap(game,"up");U.wait(3);U.tap(game,"a");U.wait(4)
     assert(s.ball and s.ball.caught,"throw not confirmed")
   end
+  local function checkMusic()
+    local song,src,worker=Audio.currentSong(),Audio._bgmSource,Audio._worker
+    local volume,pos,cleanup=Audio._bgmVolume,Audio.bgmHeardPosition(),Audio.endSession
+    print("Battle BGM",song and song.id,src,worker,Audio.bgmHeardPosition())
+    return function()
+      print("Restored BGM",Audio.currentSong() and Audio.currentSong().id,Audio._bgmSource,Audio._worker,Audio.bgmHeardPosition())
+      assert(src and src==Audio._bgmSource and worker==Audio._worker and not s.musicHold)
+      assert(Audio._bgmVolume==volume and Audio.endSession==cleanup)
+      if screen() then
+        assert(song==Audio.currentSong() and not Audio._bgmPaused)
+        if pos then assert(Audio.bgmHeardPosition()>=pos) end
+      else assert(Audio.currentSong().id==Audio.specialMapSong()) end
+    end
+  end
   local function finishCatch()
-    local previous,pan,back
+    local resumed=s.pack and checkMusic()
+    local previous,pan,back,held,ducked
     local time=s.world.time
     local caught=s.ball and s.ball.caught
     for _=1,220 do
       if not screen() or (mode=="pack" or safari) and not s.ball and not s.returnPan then
         if caught then
           assert(pan and previous,"missing capture handoff")
+          if resumed then assert(held and ducked);resumed() end
           if mode=="pack" then assert(back and not s.captureTransition and not s.returnedToField) end
         end
         return
@@ -853,9 +915,21 @@ return function(game)
         if s.returnPan.toActor then back=true else pan=true end
         assert(s.returnPan.duration==(safari and .32 or .8))
       end
+      if resumed and not s.musicHold and s.ball and s.audio.musicGain<.5 then
+        local volume=Audio._bgmSource:getVolume()
+        assert(volume<=(Audio._bgmVolume or 1)*.51)
+        ducked=true
+      end
       assert(s.world.time==time,"combat advanced during capture")
       local phase=s.captureFlow and s.captureFlow.phase
-      if phase then assert(s.returnedToField and pan) end
+      if phase then
+        assert(s.returnedToField and pan)
+        if resumed then
+          held=assert(s.musicHold)
+          assert(Audio.currentSong().id==require("src.core.game3.song_ids").MUS_CAUGHT)
+          assert(held._bgmSource~=Audio._bgmSource and not held._bgmSource:isPlaying())
+        end
+      end
       if phase and phase~=previous then
         print("POST",phase);previous=phase
         if phase=="nickname" and mode=="catch" then
@@ -970,10 +1044,26 @@ return function(game)
       assert(out.result=="catch" and #session.party==1 and lead.exp==exp and Bag.get(session.bag,4)==0)
     else
       local a=s.world.actors
-      if mode=="solo" then
+      if mode=="bench" then
+        local menu=require("src.ui.game3.party_menu")
+        local ally=a[3]
+        a[1].hp=0;resolveKO()
+        assert(s.choosingReplacement and menu.open)
+        local frozen=s.world.time
+        U.tap(game,"down");U.tap(game,"a");U.tap(game,"a");U.wait(6)
+        assert(menu.mode=="message","active ally accepted as reserve")
+        for _=1,8 do if menu.mode=="battle_faint" then break end;U.tap(game,"a");U.wait(5) end
+        U.tap(game,"down");U.tap(game,"a");U.tap(game,"a");U.wait(66)
+        assert(s.introPrompt and s.index==3 and a[3]==ally and s.world.time==frozen)
+        key("z")
+      elseif mode=="solo" then
         assert(#a==3 and a[3].team==2 and a[3].groupSlot==2)
         key("e");assert(s.targetId==3)
         a[1].hp=0;resolveKO()
+        assert(s.choosingReplacement and require("src.ui.game3.party_menu").mode=="battle_faint")
+        U.tap(game,"down");U.tap(game,"a");U.tap(game,"a");U.wait(66)
+        assert(s.introPrompt)
+        key("z")
         assert(s.index==2 and a[1].team==1 and a[3].team==2)
       elseif mode=="paired" then
         assert(s.nativeRoster and s.foeHalf==2 and a[4].groupSlot==3)
@@ -1101,6 +1191,7 @@ return function(game)
     local Scene=require("src.ui.game3.evolution_scene")
     local Learn=require("src.core.game3.battle.learn_move")
     local prior=Learn.movesForLevels
+    local resumed=checkMusic()
     local key=actor.moves[1]
     actor.cooldowns[key]=3
     actor.stamina=actor.maxStamina-29;actor.staminaDelay=1
@@ -1108,6 +1199,7 @@ return function(game)
     resolveKO()
     while s.learn[1] do U.tap(game,"b");U.wait(3) end
     assert(s.evolving and Scene.isOpen() and Scene._isBattle and not s.returnPan)
+    assert(s.musicHold and not s.musicHold._bgmSource:isPlaying())
     assert(foe==s.world.actors[2] and not s.transfer)
     local t=s.world.time
     for _=1,600 do
@@ -1122,6 +1214,7 @@ return function(game)
     end
     while s.learn[1] do U.tap(game,"b");U.wait(3) end
     assert(not s.evolving and Learn.movesForLevels==prior and s.shot)
+    resumed()
     local expected=mode=="stop" and 4 or 5
     print("Evolution",actor.species,actor.maxStamina-actor.stamina,actor.cooldowns[actor.moves[1]],s.cut and s.cut.phase)
     assert(actor.species==expected and actor.battler.mon.species==expected and actor.battler.ability==0)
@@ -1167,7 +1260,7 @@ return function(game)
     assert(not screen() and out.result=="win" and s.enemy==3 and lead.exp>exp)
     print("PASS pack");return
   end
-  if mode=="boss" or mode=="league" then
+  if mode=="boss" or league then
     assert(s.boss and s.aiTeam and s.aiSkill=="gym")
     assert(#s.foes==(mode=="boss" and 3 or 6))
     local ace=s.foes[#s.foes]
@@ -1427,10 +1520,50 @@ return function(game)
   end
   if mode=="forced" then
     s.world.actors[1].hp=0;resolveKO()
-    assert(s.forced and #s.menu==2 and s.party[1].hp==0)
-    U.tap(game,"b");U.wait(3);assert(s.forced)
-    U.tap(game,"down");U.tap(game,"a");U.wait(65)
-    assert(not s.forced and s.index==3 and not s.transfer and s.world.actors[1].species==1)
+    local menu=require("src.ui.game3.party_menu")
+    local summary=require("src.ui.game3.summary_menu")
+    local frozen=s.world.time
+    local function press(button)U.tap(game,button);U.wait(5)end
+    local function moves()
+      game:keypressed("m");U.wait(4);game:keyreleased("m")
+      local view=assert(out.book,"moves missing")
+      assert(view.viewOnly and view.mon==s.party[3])
+      local key,fourth=view.page.moves[1],view.page.moves[4]
+      game:keypressed("4");U.wait(3);game:keyreleased("4")
+      assert(view.page.moves[1]==key and view.page.moves[4]==fourth)
+      press("a");assert(view.page.mode=="details")
+      assert(U.shot(game,os.getenv("RTB_OUT").."/replacement-detail.png"))
+      press("b");press("b")
+      assert(not out.book and s.choosingReplacement)
+    end
+    assert(s.choosingReplacement and menu.open and s.party[1].hp==0)
+    assert(menu._party[1]==s.party[1] and menu.mode=="battle_faint")
+    assert(U.shot(game,os.getenv("RTB_OUT").."/replacement.png"))
+    press("b");assert(s.choosingReplacement and menu.open)
+    press("a");press("a")
+    assert(menu.mode=="message","fainted fighter accepted")
+    for _=1,8 do if menu.mode=="battle_faint" then break end;press("a") end
+    press("down");press("down")
+    print("Replacement selection",menu.cursor,menu.mode)
+    assert(menu.cursor==3)
+    moves()
+    press("a");press("down");press("a")
+    assert(summary.isOpen() and summary._cursor==3)
+    moves()
+    press("right");U.wait(22);press("right");U.wait(22)
+    assert(summary._page==summary.PAGE_MOVES and not summary._slide.active)
+    assert(U.shot(game,os.getenv("RTB_OUT").."/replacement-tab.png"))
+    press("a");U.wait(10)
+    assert(summary._page==summary.PAGE_MOVES and not summary._slide.active)
+    assert(U.shot(game,os.getenv("RTB_OUT").."/replacement-tab-details.png"))
+    press("b");assert(summary.isOpen())
+    press("b");U.wait(18)
+    assert(not summary.isOpen() and menu.cursor==3 and menu.mode=="battle_faint")
+    assert(frozen==s.world.time)
+    press("a");press("a");U.wait(65)
+    assert(not s.choosingReplacement and s.index==3 and not s.transfer and s.world.actors[1].species==1)
+    assert(s.introPrompt and s.world.time==frozen and not s.releaseSummary)
+    press("a")
     choose("run");U.tap(game,"a");U.wait(55)
     assert(out.result=="run" and session.party[1].hp==0)
     print("PASS forced");return

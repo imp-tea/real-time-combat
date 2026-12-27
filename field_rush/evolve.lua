@@ -1,7 +1,7 @@
 -- Keep the real FireRed scene, cancellation window and evolution event.
 -- Only this battle's evolution learns through Known Moves instead of
 -- another round of native PP prompts.
-local book,Sim,Stamina,Damage,bindStats=...
+local book,Sim,Stamina,Damage,bindStats,Music=...
 local Evolution=require("src.core.game3.evolution")
 local Scene=require("src.ui.game3.evolution_scene")
 local Learn=require("src.core.game3.battle.learn_move")
@@ -18,13 +18,14 @@ local function evolve(s,entry,afterBattle,done)
   Learn.movesForLevels=filter
   s.releaseEvolution=function()
     if Learn.movesForLevels==filter then Learn.movesForLevels=prior end
+    Music.resume(s)
     s.evolving,s.releaseEvolution=nil,nil
   end
   s.evolving=true
   s.attack,s.dodge,s.pendingChannel,s.itemHold=nil,nil,nil,nil
   s.held,s.keys,s.edges={},{},{}
   s.game.input:reset()
-  local music=Audio.currentSong()
+  local music=not afterBattle and Music.hold(s)
   Scene.start(mon,entry.toSpecies,{session=s.session,canStop=true,isBattle=not afterBattle,
     savedSong=afterBattle and Audio._mapSong or music and music.id,onDone=function(result)
       if s.closed or s.session~=s.game.session then return end

@@ -41,7 +41,7 @@ function Camera.attach(s)
   local size,finish=Renderer.worldViewSize,Renderer.endWorldPass
   s.viewSize=function()return size(Renderer)end
   local function active()
-    return s.frame and not (s.closed or s.failed or s.evolving or s.itemPartyOpen or s.captureFlow)
+    return s.frame and not (s.closed or s.failed or s.evolving or s.choosingReplacement or s.itemPartyOpen or s.captureFlow)
   end
   local function dimensions(r)
     local lens=active() and s.frame.projection

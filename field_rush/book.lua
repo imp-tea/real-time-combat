@@ -193,16 +193,73 @@ local function drawOptions(s)
 end
 local details=module("move_details",ui,Loadout,native,K.behaviors,module("balance"))
 B.costLabel=Loadout.costLabel
-local pageFor=module("summary_moves")(lib,B,function()return menu.keyboard end,
+local pageFor=module("summary_moves")(lib,B,function()
+  if menu then return menu.keyboard end
+  return mod.exports.active.keyboard
+end,
   module("move_summaries"),ui,module("stamina"),details,bindings)
+-- FireRed has no custom Moves tab hook. Keep its party cursor, portrait,
+-- page slides and Skills tab. Only replace the contents and input of the
+-- settled Moves tab, and only during this mandatory party selection.
+function B.replacement(battle)
+  local Chrome=require("src.ui.game3.summary_chrome")
+  local Dex=require("src.ui.game3.pokedex_chrome")
+  local Data=require("src.core.game3.summary_data")
+  local previous,handle=Summary.draw,Summary.handleInput
+  local selected,page
+  local function ready()
+    if not battle.choosingReplacement or not Summary.isOpen() or Summary._nativeDelegate
+      or Summary._page~=Summary.PAGE_MOVES or Summary._slide.active then return end
+    local mon=Summary._party[Summary._cursor]
+    if not mon or mon~=battle.party[Summary._cursor] or Pokemon.isEgg(mon) then return end
+    if mon~=selected then
+      selected=mon
+      page=pageFor(battle.session,mon,"view")
+    end
+    return page
+  end
+  local function input(keys)
+    if ready() and page.handleInput(keys) then return end
+    return handle(keys)
+  end
+  local function draw()
+    previous()
+    if not ready() then return end
+    local shiny=Data.isShiny(selected)
+    -- Repaint the native move rows behind the field list. Leave the
+    -- portrait, gender, level and tab indicator on the left intact.
+    g.push("all")
+    local x,y=g.transformPoint(120,16)
+    local r,b=g.transformPoint(240,160)
+    g.intersectScissor(x,y,r-x,b-y)
+    Chrome.drawBg3("info",shiny)
+    Chrome.drawLayer("moves",0,shiny)
+    g.pop()
+    g.push("all")
+    x,y=g.transformPoint(153,0)
+    r,b=g.transformPoint(240,16)
+    g.intersectScissor(x,y,r-x,b-y)
+    Chrome.drawBg3("info",shiny)
+    Chrome.drawLayer("moves",0,shiny)
+    Dex.drawControlInfo(page.controls(),236,1)
+    g.pop()
+    page.draw()
+  end
+  Summary.draw,Summary.handleInput=draw,input
+  battle.releaseSummary=function()
+    if Summary.draw==draw then Summary.draw=previous end
+    if Summary.handleInput==input then Summary.handleInput=handle end
+    battle.releaseSummary=nil
+  end
+end
 local function select(s,from,step)
-  local party=s.session.party
+  local party=s.party
   for j=1,#party do
     local index=(from+j*step-1)%#party+1
     local mon=party[index]
     if mon.personality and not Pokemon.isEgg(mon) then
       s.mon,s.index=mon,index
-      s.page=pageFor(s.session,mon)
+      s.page=pageFor(s.session,mon,s.viewOnly and "view" or nil)
       s.passive=profile.passive(s.session,mon)
       return true
     end
@@ -239,14 +296,14 @@ local function draw(s,v)
   g.rectangle("fill",4,19,112,80,3)
   label("KNOWN MOVES",6,0,true)
   label(s.keyboard and "Q/E Party" or "LB/RB Party",88,0,true)
-  label(s.keyboard and "O Options" or "Y Options",177,0,true)
+  label(s.viewOnly and "View only" or s.keyboard and "O Options" or "Y Options",177,0,true)
   local icon=Pokemon.monIcon(s.mon)
   if icon then
     g.setColor(1,1,1)
     g.draw(icon.image,icon.quads[math.floor(love.timer.getTime()*4)%icon.frames],5,17)
   end
   label(Pokemon.displayMonName(s.mon),38,20)
-  label("Lv."..s.mon.level.."     "..s.index.."/"..#s.session.party,38,33)
+  label("Lv."..s.mon.level.."     "..s.index.."/"..#s.party,38,33)
   g.setColor(.28,.37,.53);g.rectangle("fill",4,49,112,16)
   label(s.passive.name,9,49,true)
   label(Font.wrap(s.passive.description,104,{small=true}),8,65)
@@ -262,19 +319,25 @@ function B.hud(game,v)
   g.push("all");safe(menu,draw,v)
   while g.getStackDepth()>depth do g.pop() end
 end
-function B.open(game,keyboard)
+function B.open(game,keyboard,battle)
   if menu or require("src.core.game3.battle").isActive() then return false end
   local index=1
+  local party=battle and battle.party or game.session.party
   if Summary.isOpen() then
     if Summary._mode=="select_move" then return false end
     local current=(Summary._party or {})[Summary._cursor]
     index=nil
-    for j,m in ipairs(game.session.party) do if m==current then index=j end end
+    for j,m in ipairs(party) do if m==current then index=j end end
     if not index then return false end
+  elseif battle then
+    local list=require("src.ui.game3.party_menu")
+    if not list.open or list.mode~="battle_faint" then return false end
+    index=list.cursor
+    if not party[index] or Pokemon.isEgg(party[index]) then return false end
   elseif Stack.busy() or Field.isLocked() or not Field.running or require("src.core.game3.player").moving then
     return false
   end
-  local s={session=game.session,game=game,keyboard=keyboard,axes={}}
+  local s={session=game.session,party=party,viewOnly=battle~=nil,game=game,keyboard=keyboard,axes={}}
   if not select(s,index-1,1) then return false end
   s.update=function(self)safe(self,update)end
   s.exit=function()controls.active=nil;menu,mod.exports.book=nil,nil end
@@ -289,12 +352,12 @@ function B.event(game,e)
     return hook(function()return false end,game,e)
   end
   if e.phase=="pressed" then menu.keyboard=e.key~=nil end
-  if e.key=="o" or e.button=="y" then
+  if not menu.viewOnly and (e.key=="o" or e.button=="y") then
     if e.phase=="pressed" and not e.isrepeat then menu.option=not menu.option and 1 or nil end
     return true
   end
   if menu.option then return false end
-  if e.key=="p" then
+  if not menu.viewOnly and e.key=="p" then
     if e.phase=="pressed" and not e.isrepeat then
       local d=data(menu.session)
       d.soloPairs=not d.soloPairs
@@ -309,6 +372,7 @@ function B.event(game,e)
     if e.phase=="pressed" then select(menu,menu.index,(e.key=="q" or e.button=="leftshoulder") and -1 or 1) end
     return true
   end
+  if menu.viewOnly then return false end
   local slot=bindings.moveSlot[bindings.shortcut(e.key or e.button or e.axis,not e.key)]
   if not slot or slot<1 or slot>4 then return false end
   local down=e.phase=="pressed" or e.phase=="axis" and e.value>.35

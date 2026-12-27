@@ -83,7 +83,14 @@ return function(mod)
   end)
   for _,hook in ipairs({"input.key","input.gamepad"}) do
     mod.hooks:wrap(hook,function(next,g,e)
-      if active and active.game==g and active.event(active,e) then return true end
+      if active and active.game==g then
+        if active.choosingReplacement then
+          if engine.book.event(g,e) then return true end
+          if e.phase=="pressed" and (e.key=="m" or e.button=="leftshoulder") then
+            if engine.book.open(g,e.key~=nil,active) then return true end
+          end
+        elseif active.event(active,e) then return true end
+      end
       if not active and adapter and g.session then
         if park and park.event(g,e) then return true end
         if engine and engine.book.event(g,e) then return true end
@@ -170,7 +177,7 @@ return function(mod)
         if o.roamer and battle.getState() then return native(o) end
         if o.foe.ghost and not (o.session.map or ""):find("POKEMON_TOWER") then return native(o) end
         local prepared,s=xpcall(function()
-          return runtime().prepare(g,o,method)
+          return runtime().prepare(g,o,method,opts)
         end,tostring)
         if not prepared then mod.log:warn("Field preparation: "..tostring(s)) end
         if not prepared or not s then return native(o) end
