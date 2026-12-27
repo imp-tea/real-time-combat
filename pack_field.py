@@ -23,7 +23,7 @@ emitters flames flame_sources water_moves channel move_revision early_moves shot
 encounters shiny_appearance ground ground_terrain ground_zones battle_region water ledges rock_terrain
 vines electric electric_moves momentum_moves complex_moves erika_moves celadon_moves
 vermilion_moves scope_moves surge_finale battle_flow roster_moves held_items
-items transfer impact battle_clock view cinematic aim_indicator attack_indicator sprite_fitting
+items battle_exit transfer impact battle_clock view cinematic aim_indicator attack_indicator sprite_fitting
 hud_style combat_controls portrait_hud status_hud hud_visibility combat_meters confusion_view
 safari_habitat safari_wildlife safari_overworld safari_overworld_view
 rival_tutorial tutorial_highlight safari_field safari_view safari_pilot tower_ghost vfx vfx_feedback
@@ -78,6 +78,17 @@ end""")
                 'if foe.team==2 and foe.hp>0 and not foe.withdrawn then return true end')
         # The stock growth window advances through input, not advance().
         replace("StatGrowth.advance()", "StatGrowth.handleInput({wasPressed=function(_,key)return key=='a' end})")
+        # Recall, reserve announcements and dialogue follow the actual
+        # trainer for this slot, even when the other NPC started the battle.
+        replace('local c,rival=s.cut,s.ground.rival', 'local c,rival=s.cut,s.cut.owner or s.ground.rival')
+        replace('s.focusY,s.ground.rival)', 's.focusY,c.owner or s.ground.rival)')
+        replace('or stage.rival or c.actor', 'or c.owner or stage.rival or c.actor')
+        replace('return s.trainerName.." sends out "', 'return (c.trainerName or s.trainerName).." sends out "')
+    if name == 'view':
+        replace('or (native.eventObject==s.ground.rival.npc and s.ground.rival)',
+                'or (native.eventObject==s.ground.rival.npc and s.ground.rival)\n'
+                '          or (s.ground.partner and native.eventObject==s.ground.partner.npc and s.ground.partner)')
+        replace('elseif body==s.ground.rival then', 'elseif body~=s.ground.trainer then')
     if name == 'bindings':
         # Use the battle and menu mappings, without installing the conversion's
         # global input handlers, menu overrides or joystick callbacks.
@@ -113,9 +124,12 @@ end
   sx,sy=nil,nil
  end""")
     if name == 'field_dialogue':
-        # Keep the original story scripts. The conversion also changes EXP
-        # sharing, flight, trade evolution and randomizer hints.
-        source = source[:source.index('-- Addresses from the gym guides')] + 'return lines,Text,Space\n'
+        # Keep the retirement scripts and their text together. Exclude the
+        # conversion's randomized teams, specialty dialogue and quest changes.
+        lines = source[:source.index('-- Addresses from the gym guides')]
+        retire = source[source.index('local function retire('):source.index('return function(mod)')]
+        calls = source[source.index('    retire(bundle,'):source.index('  end)\n  local originals')]
+        source = lines + retire + 'return lines,Text,Space,function(bundle)\n' + calls + 'end\n'
     if name == 'machines':
         # The stock engine has none of the conversion's teaching hooks.
         # Expose the rules locally, without its legacy save migration or UI.
@@ -125,7 +139,10 @@ end
         # Guard effects, delayed plans and spending must all agree on owner.
         replace('a.id>1 and', 'api.owns(a) and', 2)
     if name == 'capture':
-        replace('Audio.bookmarkBgm()', '{id=Audio.currentSong()}')
+        # currentSong already returns a record. The base engine can
+        # restore the song by ID, but cannot seek to the saved position.
+        replace('Audio.bookmarkBgm()', 'Audio.currentSong()')
+        replace('ball.musicSilenced=true', 'ball.musicSilenced=true;Audio.pauseBgm()')
     if name == 'safari_overworld':
         # Register hooks in main.lua, before the loader seals the registry.
         start = source.index("  mod.hooks:wrap('movement.speed'")

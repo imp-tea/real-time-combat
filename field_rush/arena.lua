@@ -101,6 +101,53 @@ Arena.terrain={battleTerrainOn=function(_,def,x,y,elevation,warp)
   if free and not wet and not ridge and not P.surfing and C.elevationMismatchOn(def,elevation,x,y) then free=false end
   return free,wet,ridge
 end}
+-- An interacting trainer can be the second owner in the ROM roster.
+-- Resolve their identities before choosing which way Red should retreat.
+local function trainers(s,id)
+  local function visible(lid)
+    local npc=lid and Objects.find(lid)
+    if npc and npc.visible and not npc.hidden and math.abs(npc.px-P.px)+math.abs(npc.py-P.py)<=128 then
+      return npc
+    end
+  end
+  local function find(tid)
+    local fixed=Policy.trainers[id] and Policy.trainers[id][tid]
+    if fixed then return visible(fixed) end
+    for _,lid in ipairs(Objects.listActive()) do
+      local npc=visible(lid)
+      if npc and Sight.getTrainerId(npc)==tid then return npc end
+    end
+  end
+  local first,second
+  if s.foeHalf then
+    first,second=find(s.trainerId),find(s.trainerIdB)
+  elseif s.double then
+    local owners
+    if s.exhibition and id:match("^FR_TRAINER_TOWER_%dF$") then
+      owners={2,5}
+    else
+      -- The bridge supplies a rematch party ID. Both overworld objects
+      -- still refer to the original script (e.g. Route 8 uses 484 for 533).
+      local data=require("src.core.game3.vs_seeker_data")
+      local row=data.REMATCHES[data.byAny[s.trainerId]]
+      owners=Policy.pairOwners(id,row and row[1] or s.trainerId,Objects,Sight)
+    end
+    if owners then first,second=visible(owners[1]),visible(owners[2]) end
+  end
+  if not (first and second and first~=second) then
+    -- A scripted pair without map objects must not borrow a bystander.
+    if s.foeHalf or s.exhibition then return end
+    return find(s.trainerId)
+  end
+  local vm=require("src.core.game3.scripting.space").vm
+  local ctx=vm and vm.ctx
+  local speaker=ctx and (ctx.selectedLocalId or ctx.specialVars and ctx.specialVars[0x800F])
+  local function distance(npc)return math.abs(npc.px-P.px)+math.abs(npc.py-P.py)end
+  if speaker==second.localId or speaker~=first.localId and distance(second)<distance(first) then
+    return second,first,true
+  end
+  return first,second,false
+end
 function Arena.build(s,sim,region,ground,o)
   local world=s.world
   local id=s.session.map
@@ -117,21 +164,9 @@ function Arena.build(s,sim,region,ground,o)
   local red={x=P.px+8-stage.ox,y=P.py+8-stage.oy,r=6,trainerCrossing=true}
   stage.trainer=red
   stage.trainerCrossings[1]=red
-  local opponent,partner
-  if s.trainerId and not s.foeHalf then
-    local fixed=Policy.trainers[id] and Policy.trainers[id][s.trainerId]
-    local nearest=129
-    for _,lid in ipairs(Objects._order) do
-      local npc=Objects.find(lid)
-      if npc and npc.visible and not npc.hidden and (lid==fixed or Sight.getTrainerId(npc)==s.trainerId) then
-        local d=math.abs(npc.px-P.px)+math.abs(npc.py-P.py)
-        if d<nearest then opponent,nearest=npc,d end
-      end
-    end
-    if opponent and s.double then
-      local pair=Policy.pairOwners(id,s.trainerId,Objects,Sight)
-      if pair then partner=Objects.find(pair[1]==opponent.localId and pair[2] or pair[1]) end
-    end
+  local opponent,partner,reversed
+  if s.trainerId then
+    opponent,partner,reversed=trainers(s,id)
   elseif o.wild and (o.wildScripted or o.legendary) then
     s.staticNpc=Policy.wildObject(id,world.actors[2].species,Objects,P.cellX,P.cellY)
   end
@@ -143,7 +178,8 @@ function Arena.build(s,sim,region,ground,o)
       local wet=C.isWater(x,y) or C.isSurfable(C.behavior(x,y))
       local ledge=Permissions.isLedge(C.cell(x,y))
       if ledge then stage.ledges[key]=jumps[C.cell(x,y)%8] end
-      local free=(C.isWalkable(x,y) or ledge or wet) and not Objects.blocks(x,y,skip and skip.localId,0)
+      local except=partner and x==partner.cellX and y==partner.cellY and partner or skip
+      local free=(C.isWalkable(x,y) or ledge or wet) and not Objects.blocks(x,y,except and except.localId,0)
       if free and not wet and not ledge and not P.surfing and C.elevationMismatchOn(root,P.elevation,x,y) then free=false end
       if wet then stage.water[key]=true end
       if free then stage.passable[key]=true;run=nil
@@ -161,11 +197,17 @@ function Arena.build(s,sim,region,ground,o)
   if opponent then
     local rival={npc=opponent,x=opponent.px+8-stage.ox,y=opponent.py+8-stage.oy,r=6,trainerCrossing=true}
     stage.rival,stage.trainerCrossings[2]=rival,rival
+    if partner then
+      local x,y=partner.px+8-stage.ox,partner.py+8-stage.oy
+      local other={x=x,y=y,startX=x,startY=y,path={{x=x,y=y}},r=6,npc=partner,trainerCrossing=true}
+      stage.partner=other
+      stage.trainerCrossings[#stage.trainerCrossings+1]=other
+      s.pairTrainers=reversed and {other,rival} or {rival,other}
+      for _,body in ipairs({red,rival,other}) do world.solidBodies[#world.solidBodies+1]=body end
+    end
     ground.planTrainers(stage.passable,world,red,rival,cols,rows,sim,{
       fixedOpponent=partner or Policy.holdsPosition(s.trainerClass or o.trainerClass)})
-    if partner then
-      stage.partner={x=partner.px+8-stage.ox,y=partner.py+8-stage.oy,npc=partner}
-    end
+    stage.retreatDuration=math.max(.82,(math.max(#red.path,#rival.path)-1)*16/64)
   end
   local function fits(actor,x,y)
     for _,body in ipairs(stage.trainerCrossings)do
@@ -183,7 +225,9 @@ function Arena.build(s,sim,region,ground,o)
     local goalY=red.y+(a.id<=2 and 24 or -24)
     if stage.rival then
       local t=a.team==1 and .3 or .7
-      local dx,dy=stage.rival.x-red.x,stage.rival.y-red.y
+      local owner=s.pairTrainers and s.pairTrainers[a.id<=2 and 1 or 2] or stage.rival
+      if a.team==2 then a.fieldTrainer=owner end
+      local dx,dy=owner.x-red.x,owner.y-red.y
       local offset=s.double and (a.id<=2 and .22 or -.22) or 0
       goalX,goalY=red.x+dx*t-dy*offset,red.y+dy*t+dx*offset
     end
@@ -196,6 +240,15 @@ function Arena.build(s,sim,region,ground,o)
       if d<best and fits(a,x,y) then a.x,a.y,best=x,y,d end
     end end
     if best==math.huge then return false end
+  end
+  if s.pairTrainers then
+    for _,a in ipairs(world.actors) do
+      if a.team==2 then
+        local target=world.actors[1]
+        if not ground.placeSendOut(stage,world,a,a.fieldTrainer,target,sim) then return false end
+        a.facing=sim.facing(target.x-a.x,target.y-a.y)
+      end
+    end
   end
   s.basePanX,s.basePanY=View.cameraPanX,View.cameraPanY
   return true

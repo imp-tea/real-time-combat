@@ -56,6 +56,7 @@ local Water=module("water")
 Water.Moves,Water.Ledges=water,module("ledges")
 local Impact=module("impact")
 local Flow=module("battle_flow")(K)
+local Exit=module("battle_exit")(Flow)
 local Rules={camera=Camera,items=Items,ground=Ground,fields=module("ground_zones")(K,Channel,Terrain),
   water=Water,rock=Rock,impact=Impact,vines=module("vines")(K),electric=module("electric")(K),
   zones=Zones,setup=Setup,tricks=Tricks,finisher=Finisher,emitters=emitters,flames=flames,stats=Stats,
@@ -109,8 +110,18 @@ local function moves(m)
   return keys
 end
 local book=module("book",mod,module,profile,lib,Loadout,native,K,moves,Rules.bindings)
-local function bind(s,a,m)
+local function bindStats(s,a,m)
   local p=assert(s.identities[m] or profile.passive(s.session,m),"no passive")
+  Damage.bind(a,m)
+  -- Zero means no native ability. nil would make Damage.calc fall back to
+  -- battler.mon.ability and stack the stock ability on top of the passive.
+  a.battler.ability=0
+  a.battler.customPassive,a.passiveName=p.id,p.name
+  a.negativeDurationScale=p.id=="shed_skin" and .7 or nil
+  a.controlLossScale=p.id=="majestic" and .75 or nil
+end
+local Evolution=module("evolve",book,Sim,Stamina,Damage,bindStats)
+local function bind(s,a,m)
   Sim.setSpecies(s.world,a,Pokemon.national(m.species))
   a.unownForm=a.species==201 and unownKey(m.personality) or nil
   a.moves=a.team==1 and book.slots(s.session,m) or s.kits[m]
@@ -123,13 +134,7 @@ local function bind(s,a,m)
     a.stamina=a.maxStamina
   end
   if a.team==1 then a.fieldBadges=s.fieldBadges end
-  Damage.bind(a,m)
-  -- Zero means no native ability. nil would make Damage.calc fall back to
-  -- battler.mon.ability and stack the stock ability on top of the passive.
-  a.battler.ability=0
-  a.battler.customPassive,a.passiveName=p.id,p.name
-  a.negativeDurationScale=p.id=="shed_skin" and .7 or nil
-  a.controlLossScale=p.id=="majestic" and .75 or nil
+  bindStats(s,a,m)
   Damage.refreshWalkSpeed(s,a)
   Conditions.bind(a,m)
   a.label=Pokemon.name(m.species)
@@ -357,31 +362,20 @@ local function victory(s)
     gain=Prize.awardTrainerWin(s.session,s.trainerId,prize)
     if s.foeHalf then gain=gain+Prize.awardTrainerWin(s.session,s.trainerIdB,prize) end
   end
-  local pending=require("src.core.game3.evolution").pending(s.party,s.leveled,s.session)
-  local function nextEvolution()
-    local entry=table.remove(pending,1)
-    if not entry then return s.finish("win") end
-    local before=book.before(s.session,entry.mon)
-    s.evolving=true
-    require("src.ui.game3.evolution_scene").start(entry.mon,entry.toSpecies,
-      {session=s.session,canStop=true,isBattle=false,onDone=function()
-        s.evolving=nil
-        book.offer(s,entry.mon,before)
-        if #s.learn>0 then s.afterLearn=nextEvolution else nextEvolution() end
-      end})
-  end
+  local function finish()s.finish("win")end
   if s.trainerId then
     s.pages=Entrance.closing(s,gain)
-    s.page,s.afterSpeech=1,nextEvolution
-    s.cut={phase="dialogue",time=0}
+    s.page,s.afterSpeech=1,finish
+    s.cut={phase="dialogue",time=0,owner=s.speakers[1]}
     return
   end
-  nextEvolution()
+  finish()
 end
 local function replace(s,old,slot)
   local w=s.world
   local fresh=Sim.new(lib).actors[old.team]
   fresh.id,fresh.team,fresh.x,fresh.y=old.id,old.team,old.x,old.y
+  fresh.fieldTrainer=old.fieldTrainer
   Rules.roster.leave(w,old)
   Stats.leave(old)
   Flow.leave(s,old)
@@ -407,8 +401,9 @@ local function replace(s,old,slot)
     Ground.placeSendOut(s.ground,w,fresh,s.ground.trainer,target,Sim)
     fresh.facing=Sim.facing(target.x-fresh.x,target.y-fresh.y)
     s.switchReady=w.time+3
-  elseif fresh.team==2 and s.ground.rival and not s.double then
-    Ground.placeSendOut(s.ground,w,fresh,s.ground.rival,w.actors[1],Sim)
+  elseif fresh.team==2 and fresh.fieldTrainer then
+    Ground.placeSendOut(s.ground,w,fresh,fresh.fieldTrainer,w.actors[1],Sim)
+    fresh.facing=Sim.facing(w.actors[1].x-fresh.x,w.actors[1].y-fresh.y)
     if s.rocket then
       s.rocket.deployed[slot]=fresh.id
       s.rocket.nextCall=w.time+Rockets.interval
@@ -461,9 +456,9 @@ local function resume(s)
       if nextSlot and a.team==2 and s.ground.rival then
         s.animating=true
         replace(s,a,nextSlot)
-        local trainer=a.id~=2 and s.ground.partner or s.ground.rival
+        local trainer=a.fieldTrainer or s.ground.rival
         local replacement=w.actors[a.id]
-        s.introText=s.trainerName.." sent out "..replacement.label.."!"
+        s.introText=Entrance.owner(s,replacement).." sent out "..replacement.label.."!"
         s.introPrompt=true
         Transfer.start(s,replacement,trainer,"send",function()
           s.animating=nil
@@ -532,24 +527,26 @@ local function advance(s)
       local st={fieldRush=true,session=s.session,playerParty=s.party,player=w.actors[1].battler,wild=s.wild}
       if s.rocket then s.rocket.defeated=s.rocket.defeated+1 end
       b.battler.participants=b.credits or s.participants
-      if not s.exhibition then
-        local before={}
-        for _,m in ipairs(s.party) do before[m]=book.before(s.session,m) end
-        local awards=Exp.awardFoe(st,b.battler,{trainer=not s.wild})
-        for _,award in ipairs(awards) do
-          local result=award.result
-          if result.gained>0 then
-            local text=Pokemon.displayMonName(award.mon).." gained "..result.gained.." EXP!"
-            shot.rewards[#shot.rewards+1]={text=text}
-            for _,level in ipairs(result.steps or {}) do
-              if level.grewTo then
-                shot.rewards[#shot.rewards+1]={mon=award.mon,levelStep=level,
-                  text=Pokemon.displayMonName(award.mon).." grew to Lv. "..level.grewTo.."!"}
+      shot.award=function()
+        if not s.exhibition then
+          local before={}
+          for _,m in ipairs(s.party) do before[m]=book.before(s.session,m) end
+          local awards=Exp.awardFoe(st,b.battler,{trainer=not s.wild})
+          for _,award in ipairs(awards) do
+            local result=award.result
+            if result.gained>0 then
+              local text=Pokemon.displayMonName(award.mon).." gained "..result.gained.." EXP!"
+              shot.rewards[#shot.rewards+1]={text=text}
+              for _,level in ipairs(result.steps or {}) do
+                if level.grewTo then
+                  shot.rewards[#shot.rewards+1]={mon=award.mon,levelStep=level,
+                    text=Pokemon.displayMonName(award.mon).." grew to Lv. "..level.grewTo.."!"}
+                end
               end
             end
           end
+          teach(s,awards,before)
         end
-        teach(s,awards,before)
       end
       s.enemy=s.enemy+1
     end
@@ -563,20 +560,24 @@ local function advance(s)
       if #s.learn==0 then resume(s) end
       return
     end
+    shot.award()
     Cinema.start(s,nil,shot.rewards)
     local c=s.cut
     c.actor,c.fallen=shot.actor,shot.actor.label
-    if c.actor.id~=2 then c.actor.fieldTrainer=s.ground.partner end
+    c.owner=c.actor.fieldTrainer
     c.groupContinue=not s.wild
     -- Announce the next opponent before the throw. The cut holds focus
     -- through the send-out and reveal, then pans back to the player.
-    local slot=not s.group and s.ground.rival and available(s,2,0,1,2)
+    local slot=s.trainerId and not s.rocket and (c.owner or s.double) and available(s,2,0,1,c.actor.id)
     if slot then
+      c.trainerName=Entrance.owner(s,c.actor)
       c.nextName=Pokemon.name(s.foes[slot].species)
       c.deploy=function()
-        s.animating=true
+        s.animating=c.owner and true or nil
         replace(s,shot.actor,slot)
-        Transfer.start(s,w.actors[2],s.ground.rival,"send",function()s.animating=nil end)
+        if c.owner then
+          Transfer.start(s,w.actors[shot.actor.id],c.owner,"send",function()s.animating=nil end)
+        end
       end
     end
     c.resume=function()
@@ -647,7 +648,7 @@ local function captured(s)
   end
   local audio=require("src.core.game3.audio")
   audio.playSong(music and music.id or audio.role("battleWild"))
-  resume(s)
+  s.resumeCapture(function()resume(s)end)
 end
 local function options(s)
   local rows=reserves(s)
@@ -705,7 +706,9 @@ local function update(s,dt)
     s.edges={}
     if edges.dodge or edges.upItem or i:wasPressed("a") then
       if s.page then
-        if s.page<#s.pages then s.page=s.page+1
+        if s.page<#s.pages then
+          s.page=s.page+1
+          s.cut.owner=s.speakers[s.page] or s.cut.owner
         else
           s.cut,s.pages,s.page=nil,nil,nil
           s.afterSpeech()
@@ -729,7 +732,10 @@ local function update(s,dt)
       end
       table.remove(s.learn,1)
       if #s.learn==0 then
-        for j,actor in pairs(s.fighters) do actor.moves=book.slots(s.session,s.party[j]) end
+        for j,m in ipairs(s.party) do
+          local actor=s.fighters[j] or s.bench[j]
+          if actor then book.refresh(s,actor,m) end
+        end
         local after=s.afterLearn or resume
         s.afterLearn=nil
         after(s)
@@ -746,8 +752,11 @@ local function update(s,dt)
     if s.page and Sound.capture.canConfirm(s) and (e.dodge or e.upItem or i:wasPressed("a")) then
       if s.page<#s.pages then s.page=s.page+1;return end
       if s.ball.caught then
-        Sound.capture.post(s,captured)
-        s.caught=s.captureFlow and s.captureFlow.result
+        s.captureTransition=true
+        s.toField(function()
+          Sound.capture.post(s,captured)
+          s.caught=s.captureFlow and s.captureFlow.result
+        end)
       else
         s.page,s.pages,s.ball=nil,nil,nil
         if s.safari then Special.react(s) end
@@ -1023,6 +1032,7 @@ local function prepare(g,o,method)
     end
     return false
   end
+  Evolution(s)
   AI.init(s,o,s.switchEnemy)
   module("combat_feed")(s)
   s.audio=Sound.new(s)
@@ -1033,6 +1043,7 @@ local function prepare(g,o,method)
   s.drawHud,s.event=UI.hud,Pad.event
   s.close=function(self)
     Cinema.closeStats(self)
+    if self.releaseEvolution then self.releaseEvolution() end
     if self.captureFlow then
       if self.caught and self.caught.pending then Catch.givePending(self.session,self.caught) end
       Sound.capture.cancel(self)
@@ -1041,12 +1052,23 @@ local function prepare(g,o,method)
   end
   s.replace=function(actor,slot)sync(s);replace(s,actor,slot)end
   s.attach=Arena.attach
+  s.toField=function(done,result)
+    s.edges={}
+    Exit.returnToField(s,function()
+      s.cut=nil
+      done()
+    end)
+    if result then s.cut={phase="toField",time=0,result=result,returnDuration=s.returnPan.duration} end
+  end
+  s.resumeCapture=function(done)
+    s.edges={}
+    Exit.resumeCapture(s,done)
+  end
   s.update=function(self,dt)
-    if self.cut and self.cut.result then
-      self.cut.time=self.cut.time+dt
-      self.returnPan.age=self.cut.time
-      if self.cut.time>=self.cut.returnDuration then return self.complete(self.cut.result) end
-      UI.update(self,dt)
+    if self.returnPan then
+      if self.cut then self.cut.time=self.cut.time+dt end
+      Exit.stepReturn(self,dt)
+      if not self.closed and not self.evolving then UI.update(self,dt) end
       return
     end
     if not self.started then
@@ -1056,11 +1078,11 @@ local function prepare(g,o,method)
         local w=self.world
         local other=w.actors[self.soloPairs and 3 or 4]
         local function second()
-          if other then Transfer.start(self,other,self.ground.partner or self.ground.rival,"send",function()self.intro=0 end) else self.intro=0 end
+          if other then Transfer.start(self,other,other.fieldTrainer,"send",function()self.intro=0 end) else self.intro=0 end
         end
         if other then other.withdrawn=true end
         self.intro=1.15
-        Transfer.start(self,w.actors[2],self.ground.rival,"send",second,self.ground.retreatDuration or .82)
+        Transfer.start(self,w.actors[2],w.actors[2].fieldTrainer,"send",second,self.ground.retreatDuration or .82)
       end
     end
     dt=self.clock:step(dt)

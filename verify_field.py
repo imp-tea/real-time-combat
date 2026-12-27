@@ -15,7 +15,8 @@ CASES = ("control", "win", "trainer", "switch", "forced", "catch", "box", "loss"
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
          "paired", "solo", "challenge", "safari", "safari-aim", "safari-last",
          "tutorial", "ghost", "mother", "roamer", "park", "fish", "pack", "duo",
-         "boss", "league", "rocket", "machine", "full-moves", "tm", "tm-reload", "tutor", "grant", "candy")
+         "boss", "league", "rocket", "machine", "full-moves", "tm", "tm-reload", "tutor", "grant", "candy",
+         "nickname", "metapod", "services", "between", "stop", "twins", "route16", "owners", "rematch", "tower-pair", "safari-catch")
 LOVE = Path.home() / "Library/Application Support/LOVE"
 
 

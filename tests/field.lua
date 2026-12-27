@@ -13,10 +13,12 @@ return function(game)
   local Stack = require("src.ui.game3.stack")
   local mode = assert(os.getenv("RTB_CASE"))
   local doublesDemo=mode=="doubles-demo"
-  local trainer=mode=="rocket" or mode=="boss" or doublesDemo or mode=="trainer" or mode=="double"
+  local street=mode=="double" or mode=="twins" or mode=="route16"
+  local staged=mode=="owners" or mode=="tower-pair" or mode=="rematch"
+  local trainer=mode=="between" or mode=="stop" or mode=="rocket" or mode=="boss" or doublesDemo or mode=="trainer" or street
   local tower=mode=="ghost" or mode=="mother"
-  local safari=mode=="safari" or mode=="safari-aim" or mode=="safari-last"
-  local scripted=mode=="solo" or safari or mode=="tutorial" or mode=="paired" or mode=="challenge"
+  local safari=mode=="safari-catch" or mode=="safari" or mode=="safari-aim" or mode=="safari-last"
+  local scripted=staged or mode=="solo" or safari or mode=="tutorial" or mode=="paired" or mode=="challenge"
   local special=scripted or tower or mode=="roamer" or mode=="legend" or mode=="scripted" or mode=="rival"
   local enabled = mode ~= "control"
   local loaded = false
@@ -84,11 +86,11 @@ return function(game)
   if mode~="reload" then
   session.party = {}
   Rng.SeedRng(0x2026)
-  Party.giveMon(session, mode=="water" and 7 or 4, ({tm=15,tutor=15,candy=6,rocket=50,boss=45,league=75,water=14,trainer=25,mother=66,roamer=64,scripted=60,legend=60,double=39,["doubles-demo"]=39,rival=5,learn=6,["full-moves"]=6,evolve=15})[mode] or 10)
-  if doublesDemo or mode=="double" or mode=="paired" or mode=="solo" then Party.giveMon(session,7,37) end
+  Party.giveMon(session, mode=="water" and 7 or mode=="metapod" and 10 or 4, ({metapod=6,tm=15,tutor=15,candy=6,rocket=50,boss=45,league=75,water=14,trainer=25,mother=66,roamer=64,scripted=60,legend=60,double=39,twins=39,route16=39,owners=39,rematch=39,["tower-pair"]=42,["doubles-demo"]=39,rival=5,learn=6,["full-moves"]=6,evolve=15,between=15,stop=15})[mode] or 10)
+  if doublesDemo or street or staged or mode=="paired" or mode=="solo" then Party.giveMon(session,7,37) end
   if mode=="legend" or mode=="scripted" then assert(Bag.add(session.bag,1,1)) end
-  if mode=="pack" or mode=="duo" or mode=="catch" or mode=="box" then
-    if mode=="box" then for _=2,6 do Party.giveMon(session,7,6) end end
+  if mode=="pack" or mode=="duo" or mode=="catch" or mode=="box" or mode=="nickname" then
+    if mode=="box" or mode=="nickname" then for _=2,6 do Party.giveMon(session,7,6) end end
     assert(Bag.add(session.bag,1,1))
   end
   if mode=="book" then Party.giveMon(session,7,10) end
@@ -103,7 +105,7 @@ return function(game)
     local m=session.party[1]
     assert(pk.teachMove(m,53) and pk.teachMove(m,92))
   end
-  if mode=="learn" or mode=="full-moves" or mode=="evolve" then
+  if mode=="learn" or mode=="full-moves" or mode=="evolve" or mode=="metapod" or mode=="between" or mode=="stop" then
     local m=session.party[1]
     m.exp=require("src.core.game3.battle.experience").expForLevel(m,m.level+1)-1
   end
@@ -145,6 +147,38 @@ return function(game)
     if mode=="rival" then assert(pages>=9) end
     if s.double or s.pack then assert(pages==2 and session.modData.field_rush.kantoGroupTutorialSeen) end
     U.wait(3)
+  end
+  if mode=="services" then
+    local Message=require("src.ui.game3.message")
+    local before=table.concat(lead.moves,",")
+    local cash=session.money
+    for _,npc in ipairs({{"FR_FUCHSIA_CITY_HOUSE3",4,4,"forget"},{"FR_TWO_ISLAND_HOUSE",7,5,"remember"}}) do
+      route=npc[1]
+      place(npc[2],npc[3]+1)
+      Player.facing,session.facing="up","up"
+      assert(Map.current==route and not Field.locked)
+      U.tap(game,"a");U.wait(30)
+      assert(Message.isOpen(),"no greeting at "..route)
+      local text=""
+      for j=1,12 do
+        if not Message.isOpen() then break end
+        Message.skipReveal()
+        U.wait(2)
+        text=text.." "..Message.currentPage()
+        if j==1 then assert(U.shot(game,os.getenv("RTB_OUT").."/"..npc[4]..".png")) end
+        U.tap(game,"a");U.wait(8)
+      end
+      print(route,text)
+      assert(text:find(npc[4]) and text:find("laid off"))
+      U.wait(20)
+      assert(not Field.locked and not Stack.busy() and session.money==cash)
+      assert(table.concat(lead.moves,",")==before and lead.pp[1]==pp)
+      game:keypressed("m");U.wait(4);game:keyreleased("m")
+      assert(out.book)
+      U.tap(game,"b");U.wait(4)
+      assert(not out.book)
+    end
+    print("PASS services");return
   end
   if mode=="park-demo" then
     route="FR_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE"
@@ -275,7 +309,7 @@ return function(game)
     local Space = require("src.core.game3.scripting.space")
     local Flags = require("src.core.game3.scripting.flags")
     local Trainers = require("src.core.game3.scripting.trainers")
-    local locations={rocket="FR_ROCKET_HIDEOUT_B1F",boss="FR_PEWTER_CITY_GYM",double="FR_ROUTE_8"}
+    local locations={rocket="FR_ROCKET_HIDEOUT_B1F",boss="FR_PEWTER_CITY_GYM",double="FR_ROUTE_8",twins="FR_ROUTE_8",route16="FR_ROUTE_16"}
     route=doublesDemo and locations.double or locations[mode] or "FR_VIRIDIAN_FOREST"
     Map.load(nil, game, route, {x = 5, y = 5, facing = "down"})
     U.wait(120)
@@ -285,7 +319,9 @@ return function(game)
           local o = Objects._byId[lid]
           local id = mode=="boss" and lid==1 and 414 or o and tonumber(o.trainerType) == 1 and Sight.getTrainerId(o)
           local t = id and Trainers.foeFromId(id)
-          if (mode~="boss" or id==414) and t and t.party and #t.party >= n and (not not t.doubleBattle)==(doublesDemo or mode=="double") then
+          local target=mode=="twins" and 13 or mode=="route16" and 8
+          if (not target or lid==target) and (mode~="boss" or id==414) and t and t.party
+            and #t.party>=n and (not not t.doubleBattle)==(doublesDemo or street) then
             for _, dir in ipairs({{0, 1, "up"}, {0, -1, "down"}, {1, 0, "left"}, {-1, 0, "right"}}) do
               local x, y = o.cellX+dir[1], o.cellY+dir[2]
               if Collision.canEnter(game, x, y, {}) and not Objects.at(x, y) then return id, x, y, dir[3] end
@@ -310,6 +346,12 @@ return function(game)
       assert(game:saveGame()~=false)
       print("PASS doubles-demo")
       return
+    end
+    if mode=="twins" then
+      game:keypressed("m");U.wait(3);game:keyreleased("m")
+      game:keypressed("p");U.wait(3);game:keyreleased("p")
+      assert(session.modData.field_rush.soloPairs)
+      U.tap(game,"b");U.wait(3)
     end
     U.tap(game, "a")
     for _=1,400 do
@@ -629,18 +671,36 @@ return function(game)
     elseif safari then
       require("src.core.game3.safari").enter(session)
       if mode=="safari-last" then session.safari.balls=1 end
-      assert(bridge.startWild(nil,game,{species=mode=="safari" and 111 or 128,level=25},{done=complete}))
+      assert(bridge.startWild(nil,game,{species=(mode=="safari" or mode=="safari-catch") and 111 or 128,level=25},{done=complete}))
     elseif mode=="tutorial" then
       assert(bridge.startWild(nil,game,{species=13,level=5,oldManTutorial=true},{oldManTutorial=true,done=complete}))
-    elseif mode=="paired" or mode=="challenge" then
-      local paired=mode=="paired"
+    elseif mode=="rematch" then
+      route="FR_ROUTE_8"
+      place(41,4)
+      local t=assert(require("src.core.game3.scripting.trainers").foeFromId(533))
+      assert(bridge.start(nil,game,t,{trainerId=533,double=true,done=complete}))
+    elseif mode=="paired" or mode=="challenge" or staged then
+      local paired=mode=="paired" or mode=="owners"
+      local Objects=require("src.core.game3.objects")
+      if mode=="owners" then
+        -- The bridge also accepts two unrelated parties. Put these two
+        -- actual Forest trainers side by side so both are in view.
+        route="FR_VIRIDIAN_FOREST"
+        place(47,46)
+        Objects.setObjectXY(4,48,45)
+      elseif mode=="tower-pair" then
+        route="FR_TRAINER_TOWER_1F"
+        place(11,11)
+        Objects.showObject(2);Objects.showObject(5)
+      end
       local t
       if paired then
         t=require("src.core.game3.scripting.trainers").foeFromId(102)
         t.items={13} -- Give only the first trainer one Potion.
       else
         local towerData=require("src.core.game3.trainer_tower")
-        local floor=assert(towerData.floor(towerData.CHALLENGE_TYPE.SINGLE,0))
+        local kind=staged and towerData.CHALLENGE_TYPE.DOUBLE or towerData.CHALLENGE_TYPE.SINGLE
+        local floor=assert(towerData.floor(kind,0))
         t=assert(towerData.battleFoe(session,floor,0))
         assert(t.party[1].level==level)
         print("Tower",t.trainerName,t.party[1].species,t.party[2].species,level)
@@ -684,10 +744,29 @@ return function(game)
   assert(not Battle.isActive())
   U.wait(30)
   assert(s.paintCamera and not s.failed,"native actor pass missing")
-  if trainer then
-    assert(s.ground.rival and s.ground.rival.path and s.transfer)
-    U.wait(48)
+  if trainer or staged then
+    assert(s.ground.rival and s.ground.rival.path and s.transfer,"missing trainer")
+    local pair=street or staged
+    local other=mode=="twins" and 3 or 4
+    if pair then
+      local expected=mode=="owners" and {3,4} or mode=="tower-pair" and {2,5} or mode=="route16" and {9,8} or {12,13}
+      assert(s.pairTrainers,"missing partner")
+      print("Owners",s.pairTrainers[1].npc.localId,s.pairTrainers[2].npc.localId,s.ground.rival.npc.localId)
+      if mode=="twins" or mode=="route16" then assert(s.ground.rival==s.pairTrainers[2]) end
+      for j,id in ipairs(expected) do
+        local body=s.pairTrainers[j]
+        assert(body.npc.localId==id and body.r==6 and s.world.actors[j==1 and 2 or other].fieldTrainer==body)
+        assert(s.world.actors[j==1 and 2 or other].spawnPath)
+      end
+      assert(s.transfer.trainer==s.pairTrainers[1] and s.world.actors[other].withdrawn)
+    end
+    for _=1,180 do if s.transfer.time>.32 then break end;U.wait(1) end
     assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-send.png"))
+    if pair then
+      for _=1,90 do if s.transfer.actor.id==other and s.transfer.time>.31 then break end;U.wait(1) end
+      assert(s.transfer.actor.id==other and s.transfer.trainer==s.pairTrainers[2])
+      assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-second.png"))
+    end
     for _=1,130 do if not s.transfer then break end;U.wait(1) end
     assert(not s.transfer and s.world.time<.1)
   end
@@ -714,7 +793,24 @@ return function(game)
       if not screen() then return end
       if not (s.cut or s.transfer or s.introPrompt or s.pending or s.world.winner) then return end
       if s.evolving or s.learn[1] and not s.cut then return end
+      if s.transfer and s.transfer.actor.team==2 and s.pairTrainers then
+        local owner=s.transfer.actor.id==2 and 1 or 2
+        assert(s.transfer.trainer==s.pairTrainers[owner])
+        if s.transfer.mode=="recall" then
+          s.recalls=s.recalls or {}
+          s.recalls[owner]=true
+        end
+      end
       if s.cut and not s.cut.result then
+        if s.cut.phase=="announce" and s.foeHalf then
+          assert(s.cut.trainerName==(s.cut.actor.id==2 and s.trainerName or s.secondName))
+          s.reserveSeen=true
+        end
+        if s.cut.phase=="dialogue" and s.foeHalf and s.speakers[s.page] then
+          assert(s.cut.owner==s.speakers[s.page])
+          s.heard=s.heard or {}
+          s.heard[s.cut.owner]=true
+        end
         assert(clock==s.world.time,"simulation running through KO")
         if s.cut.phase=="dialogue" and s.page==#s.pages and trainer then
           assert(s.pages[s.page]=="You won $"..(session.money-money).."!")
@@ -741,10 +837,25 @@ return function(game)
     assert(s.ball and s.ball.caught,"throw not confirmed")
   end
   local function finishCatch()
-    local previous
-    for _=1,180 do
-      if not screen() or (mode=="pack" or safari) and not s.ball then return end
+    local previous,pan,back
+    local time=s.world.time
+    local caught=s.ball and s.ball.caught
+    for _=1,220 do
+      if not screen() or (mode=="pack" or safari) and not s.ball and not s.returnPan then
+        if caught then
+          assert(pan and previous,"missing capture handoff")
+          if mode=="pack" then assert(back and not s.captureTransition and not s.returnedToField) end
+        end
+        return
+      end
+      if s.returnPan then
+        assert(not s.captureFlow and s.captureTransition)
+        if s.returnPan.toActor then back=true else pan=true end
+        assert(s.returnPan.duration==(safari and .32 or .8))
+      end
+      assert(s.world.time==time,"combat advanced during capture")
       local phase=s.captureFlow and s.captureFlow.phase
+      if phase then assert(s.returnedToField and pan) end
       if phase and phase~=previous then
         print("POST",phase);previous=phase
         if phase=="nickname" and mode=="catch" then
@@ -752,6 +863,18 @@ return function(game)
         end
       end
       if s.ball and s.page then game:keypressed("z");U.wait(1);game:keyreleased("z")
+      elseif phase=="nickname" and mode=="nickname" then
+        assert(s.caught.pending and #session.party==6)
+        U.tap(game,"a");U.wait(8)
+        local naming=require("src.ui.game3.naming")
+        assert(naming.isOpen() and s.captureFlow.phase=="naming")
+        for _=1,10 do U.tap(game,"b");U.wait(2) end
+        U.tap(game,"a");U.wait(4)
+        s.nick=assert(naming._state.name)
+        assert(#s.nick>0)
+        assert(U.shot(game,os.getenv("RTB_OUT").."/naming.png"))
+        U.tap(game,"start");U.wait(4);U.tap(game,"a");U.wait(4)
+        assert(naming._state.pcPages and s.caught.pending)
       elseif phase=="nickname" then U.tap(game,"b")
       elseif phase then U.tap(game,"a") end
       U.wait(6)
@@ -825,7 +948,11 @@ return function(game)
         game:keyreleased("4");U.wait(45)
         assert(#sf.pilot.throws==0)
       else
+        local random=Rng.Random
+        if mode=="safari-catch" then Rng.Random=function()return 0 end end
         key("4");assert(s.ball)
+        Rng.Random=random
+        if mode=="safari-catch" then assert(s.ball.caught) end
         U.wait(340)
       end
       assert(sf.balls==29 and session.safari.balls==29)
@@ -833,6 +960,7 @@ return function(game)
       if screen() then key("r",70) end
       U.wait(50)
       assert(out.result=="run" or out.result=="catch")
+      if mode=="safari-catch" then assert(out.result=="catch" and #session.party==2) end
       assert(lead.hp==hp and lead.exp==exp and lead.pp[1]==pp)
     elseif mode=="tutorial" then
       U.wait(20);key("z");key("c");assert(s.lesson==3)
@@ -875,6 +1003,12 @@ return function(game)
         assert(a[2].groupSlot==2 and a[4].groupSlot==3)
         a[1].hp=0;resolveKO()
         assert(s.index==2 and a[1].groupSlot==2)
+      elseif mode=="owners" then
+        assert(s.foeHalf==2 and s.secondName and s.secondName~=s.trainerName)
+        a[2].hp=0;resolveKO()
+        assert(a[2].groupSlot==2 and a[2].fieldTrainer==s.pairTrainers[1] and s.reserveSeen)
+      elseif mode=="rematch" then
+        assert(s.trainerId==533 and s.foes[1].level==28 and s.foes[2].level==28)
       else assert(s.exhibition) end
       for _=1,7 do
         if not screen() or s.cut then break end
@@ -883,7 +1017,9 @@ return function(game)
       end
       U.wait(60)
       assert(out.result=="win")
-      if mode=="challenge" then assert(session.money==money and exp==lead.exp)
+      if staged then assert(s.recalls[1] and s.recalls[2]) end
+      if mode=="owners" then assert(s.heard[s.pairTrainers[1]] and s.heard[s.pairTrainers[2]]) end
+      if s.exhibition then assert(session.money==money and exp==lead.exp)
       else assert(session.money>money) end
     end
     assert(done() and not screen() and not Field.locked)
@@ -901,6 +1037,28 @@ return function(game)
     end
     assert(done() and not Field.locked and not screen())
     print("PASS "..mode);return
+  end
+  if mode=="metapod" then
+    local Learn=require("src.core.game3.battle.learn_move")
+    local prior=Learn.movesForLevels
+    s.world.actors[2].hp=0
+    resolveKO()
+    assert(s.evolving and s.returnedToField and not s.returnPan)
+    for _=1,380 do
+      if not s.evolving then break end
+      U.tap(game,"a");U.wait(4)
+    end
+    local q=assert(s.learn[1],"expected a field move on evolution")
+    print("Gained",q.key)
+    assert(q.key=="011:MOVE_HARDEN" and Learn.movesForLevels==prior)
+    assert(U.shot(game,os.getenv("RTB_OUT").."/evolution-move.png"))
+    U.tap(game,"left");U.wait(3);U.tap(game,"a");U.wait(60)
+    assert(not screen() and out.result=="win" and lead.species==11)
+    assert(not require("src.core.game3.pokemon").knowsMove(lead,106),"duplicate native Harden")
+    game:keypressed("m");U.wait(4);game:keyreleased("m")
+    assert(out.book.page.moves[4]==q.key and out.book.page.moves[1]=="011:MOVE_TACKLE")
+    U.tap(game,"b");U.wait(4)
+    print("PASS metapod");return
   end
   if mode=="full-moves" then
     s.world.actors[2].hp=0
@@ -937,6 +1095,51 @@ return function(game)
     for _=1,90 do if done() then break end;U.tap(game,"a");U.wait(5)end
     assert(done() and not screen() and s.enemy==#s.foes+1 and session.money>money)
     print("PASS rocket");return
+  end
+  if mode=="between" or mode=="stop" then
+    local actor,foe=s.world.actors[1],s.world.actors[2]
+    local Scene=require("src.ui.game3.evolution_scene")
+    local Learn=require("src.core.game3.battle.learn_move")
+    local prior=Learn.movesForLevels
+    local key=actor.moves[1]
+    actor.cooldowns[key]=3
+    actor.stamina=actor.maxStamina-29;actor.staminaDelay=1
+    foe.hp=0
+    resolveKO()
+    while s.learn[1] do U.tap(game,"b");U.wait(3) end
+    assert(s.evolving and Scene.isOpen() and Scene._isBattle and not s.returnPan)
+    assert(foe==s.world.actors[2] and not s.transfer)
+    local t=s.world.time
+    for _=1,600 do
+      if not s.evolving then break end
+      assert(s.world.time==t and s.world.actors[2]==foe)
+      if Scene._state=="cycle" and mode=="stop" then U.tap(game,"b")
+      elseif Scene._state=="congrats" or Scene._state=="cancel" then
+        if not s.shot then assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-scene.png"));s.shot=true end
+        U.tap(game,"a")
+      end
+      U.wait(3)
+    end
+    while s.learn[1] do U.tap(game,"b");U.wait(3) end
+    assert(not s.evolving and Learn.movesForLevels==prior and s.shot)
+    local expected=mode=="stop" and 4 or 5
+    print("Evolution",actor.species,actor.maxStamina-actor.stamina,actor.cooldowns[actor.moves[1]],s.cut and s.cut.phase)
+    assert(actor.species==expected and actor.battler.mon.species==expected and actor.battler.ability==0)
+    assert(actor.battler.customPassive==out.passiveFor(actor.battler.mon))
+    assert(actor.moves[1]:sub(5)==key:sub(5) and actor.cooldowns[actor.moves[1]]>2.8)
+    assert(math.abs(actor.maxStamina-actor.stamina-29)<.001)
+    assert(s.cut and s.cut.phase=="announce" and s.world.time==t)
+    resolveKO()
+    assert(s.world.actors[2]~=foe and actor.hp>0)
+    assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-resume.png"))
+    for _=1,#s.foes do
+      if not screen() then break end
+      s.world.actors[2].hp=0;resolveKO()
+      assert(not s.evolving,"duplicate evolution at victory")
+    end
+    for _=1,100 do if done() then break end;U.tap(game,"a");U.wait(4) end
+    assert(done() and out.result=="win" and lead.species==expected and not Field.locked)
+    print("PASS "..mode);return
   end
   if mode=="duo" then
     local a=s.world.actors
@@ -992,6 +1195,16 @@ return function(game)
     end
     for _=1,110 do if done() then break end;U.tap(game,"a");U.wait(6)end
     assert(done() and not screen() and out.result=="win" and session.money>money and lead.exp>exp)
+    print("PASS "..mode);return
+  end
+  if mode=="twins" or mode=="route16" then
+    local a=s.world.actors
+    local other=mode=="twins" and 3 or 4
+    a[other].hp=0;resolveKO()
+    assert(a[other].withdrawn and s.recalls[2] and not s.recalls[1])
+    a[2].hp=0;resolveKO()
+    for _=1,110 do if done() then break end;U.tap(game,"a");U.wait(5) end
+    assert(done() and s.recalls[1] and s.prizeRead and out.result=="win")
     print("PASS "..mode);return
   end
   if mode=="double" then
@@ -1271,7 +1484,7 @@ return function(game)
     assert(lead.kantoPassiveId==nil)
     print("PASS "..mode)
     return
-  elseif mode=="catch" or mode=="box" then
+  elseif mode=="catch" or mode=="box" or mode=="nickname" then
     choose("ball");U.wait(8)
     assert(s.menu,"missing ball selector")
     assert(s.menu[s.cursor].ball==1)
@@ -1280,7 +1493,14 @@ return function(game)
     if mode=="catch" then assert(U.shot(game,os.getenv("RTB_OUT").."/throw.png")) end
     finishCatch()
     print("CATCH",out.result,#session.party,s.caught and s.caught.location)
-    assert(s.caught and s.caught.location==(mode=="box" and "pc" or "party"))
+    assert(s.caught and s.caught.location==(mode=="catch" and "party" or "pc"))
+    if mode~="catch" then
+      local Storage=require("src.core.game3.storage")
+      local store=Storage.ensure(session)
+      local boxed=Storage.getBoxMon(store,s.caught.box,s.caught.slot)
+      assert(#session.party==6 and not s.caught.pending and boxed.species==s.caught.species)
+      if mode=="nickname" then assert(boxed.nickname==s.nick and s.nick) end
+    end
     assert(out.result=="catch" and Bag.get(session.bag,1)==0)
     if mode=="catch" then
       assert(#session.party==2)
@@ -1318,7 +1538,9 @@ return function(game)
           assert(U.shot(game,os.getenv("RTB_OUT").."/assign.png"))
           U.tap(game,"left");U.wait(3);U.tap(game,"a");U.wait(3)
         else U.tap(game,"b");U.wait(4) end
-      elseif s.evolving then U.tap(game,"a");U.wait(4)
+      elseif s.evolving then
+        assert(s.returnedToField and not s.returnPan)
+        U.tap(game,"a");U.wait(4)
       elseif trainer then
         local a=s.world.actors[1]
         local b=s.world.actors[s.targetId]

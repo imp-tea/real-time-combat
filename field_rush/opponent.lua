@@ -38,7 +38,8 @@ end
 function M.moves(s,m,slot)
   if s.boss then return leaders.moves(lib,s.trainerId,Pokemon.national(m.species),slot) end
   if s.nativeRoster or s.wild and not s.towerGhost or s.exhibition then
-    local moves=Loadout.enemy(m,s.trainerId,s.exhibition)
+    local owner=s.foeHalf and slot>s.foeHalf and s.trainerIdB or s.trainerId
+    local moves=Loadout.enemy(m,owner,s.exhibition)
     if #moves>0 then return moves end
   end
 end

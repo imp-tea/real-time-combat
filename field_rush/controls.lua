@@ -6,6 +6,7 @@ return function(Sim,bindings,hold,controls)
     dpleft="prev",dpright="next",dpup="upItem",dpdown="downItem"}
   for j,k in ipairs(slots)do pad[k]=j end
   local function event(s,e)
+    if s.returnPan then return true end
     if s.evolving or s.itemPartyOpen or s.captureFlow then return false end
     local physical=e.key or e.button or e.axis
     local action=bindings.battle(physical,not e.key)

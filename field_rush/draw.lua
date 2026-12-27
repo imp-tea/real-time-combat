@@ -36,7 +36,7 @@ function UI.update(s,dt)
   end
   s.meters:update(dt)
   s.portraits:update(dt)
-  if not s.cut and not s.lesson then
+  if not s.cut and not s.lesson and not s.returnPan and not s.returnedToField then
     s.walkSpeed=s.safari and 53 or a.walkSpeed or a.speed
     if s.transfer or s.safari or s.towerGhost=="hidden" then Cinema.follow(s,dt,s.intro>0 and s.transfer and s.transfer.time>=0) end
   end
@@ -75,6 +75,7 @@ local function menu(s,w,h)
   label((s.keyboard and "Z  Choose" or "A  Choose")..(s.forced and "" or s.keyboard and "      X  Back" or "      B  Back"),x+12,y+height-22)
 end
 function UI.hud(s,v)
+  if s.returnPan and s.returnPan.fade then return view.hud(s,v) end
   if s.cut and s.cut.result or not s.frame or s.evolving or s.itemPartyOpen or s.captureFlow then return end
   if not (s.menu or s.learn[1] and not s.cut or s.lesson) then
     s.running,s.runElapsed=s.runTime>0,s.runTime

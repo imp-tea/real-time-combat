@@ -73,6 +73,12 @@ end
 function Camera.frame(s,view)
   local w,h=s.viewSize()
   local frame=view.field(s,w,h)
+  -- The Safari fade changes to the bare overworld at full black.
+  if not frame.cameraX then
+    s.frame,s.projected=nil,nil
+    View.setCameraPanning(s.basePanX,s.basePanY)
+    return
+  end
   if not frame.projection then s.projected=nil end
   s.frame=frame
   local p=frame.projection

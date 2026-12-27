@@ -42,6 +42,23 @@ end
 -- Compare move names across forms. A change in the species prefix alone
 -- should never generate a second prompt for the same move.
 local function canonical(key)return key:match(":(MOVE_.+)$")end
+-- Species prefixes change on evolution. Preserve the remaining cooldown
+-- of the same technique and give genuinely new techniques their own delay.
+function B.refresh(s,a,m)
+  local keys=B.slots(s.session,m)
+  if a.rosterForm then a.rosterForm.moves=keys;return end
+  local old={}
+  for key,time in pairs(a.cooldowns) do
+    local move=canonical(key)
+    if move then old[move]=math.max(old[move] or 0,time) end
+  end
+  a.moves,a.cooldowns={},{}
+  for slot,key in pairs(keys) do
+    local mimic=a.mimic
+    a.moves[slot]=mimic and key==mimic.original and lib.moves[mimic.alias] and mimic.alias or key
+    a.cooldowns[key]=old[canonical(key)] or K.sim.config(lib.moves[key]).cooldown or 0
+  end
+end
 function B.before(session,m)
   if not m.personality or Pokemon.isEgg(m) then return end
   local slots,options=B.equipped(session,m)
