@@ -3,7 +3,6 @@
 import math
 import struct
 from functools import lru_cache
-from PIL import Image
 from rom import pointer
 
 DIRECTIONS = "south southeast east northeast north northwest west southwest".split()
@@ -110,6 +109,7 @@ POSTGAME = {
 
 
 def sheet(rom, monster, dex, key, folder):
+    from PIL import Image
     root = pointer(rom, pointer(rom, 0x510018 + (monster - 1) * 8 + 4) + 4)
     poses, animations, count, sprites, positions = struct.unpack_from("<5I", rom, root)
     poses, animations, sprites, positions = [p - 0x8000000 for p in (poses, animations, sprites, positions)]

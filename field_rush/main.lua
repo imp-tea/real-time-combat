@@ -4,8 +4,11 @@ return function(mod)
   local function load(name,...)
     return assert(loadstring(assert(mod:read(name)), "@"..name))(...)
   end
-  local data=load("data.lua",mod.imports,load("catalog_json.lua"),function(bytes,hash)
-    return love.data.encode("string","hex",love.data.hash("sha256",bytes))==hash
+  local data=load("data.lua",mod,load)
+  local preparation=mod.exports.preparation
+  mod.hooks:wrap("core.update",function(next,g,dt)
+    if preparation.ready then return next(g,dt) end
+    data.step()
   end)
   load("safari_overworld.lua","text",mod)
   -- Import only the two retired services and dialogue for field mechanics.
@@ -86,6 +89,7 @@ return function(mod)
   end)
   for _,hook in ipairs({"input.key","input.gamepad"}) do
     mod.hooks:wrap(hook,function(next,g,e)
+      if data.event(e) then return true end
       if active and active.game==g then
         if active.choosingReplacement then
           if engine.book.event(g,e) then return true end
@@ -106,6 +110,7 @@ return function(mod)
   end
   mod.hooks:wrap("render.hud",function(next,g,v)
     next(g,v)
+    if not preparation.ready then return data.draw(v) end
     if park and not active and not mod.exports.book then park.hud(g,v) end
     if engine then engine.book.hud(g,v) end
     local s=active

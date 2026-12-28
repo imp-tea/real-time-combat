@@ -1,13 +1,22 @@
-# Install Real Time Combat
+# Install Real Time Combat 0.9.1
 
-Use [gen1recomp v0.4.20](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.20) and your own uncompressed US English v1.0 copies of **FireRed** and **Mystery Dungeon Red Rescue Team**. FireRed supplies the game. Red Rescue Team supplies combat poses and effects.
+Use [gen1recomp v0.4.20](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.20) and your own uncompressed copies of **FireRed** (US English v1.0) and **Pokémon Mystery Dungeon Red Rescue Team** (USA/Australia, 32 MiB). Both game files stay on your device.
 
-1. Keep the downloaded `field_rush-0.9.0.zip` intact. Extract a copy in a writable folder.
-2. Install [Python 3.11 or newer](https://www.python.org/downloads/). Open `data_builder` in the extracted copy. Run **Build.cmd** on Windows, **Build.command** on macOS or `sh build.sh` on Linux. The script installs Pillow in a local virtual environment. First setup needs internet access for that dependency. You can also run `python3 setup_data.py` in this folder.
-3. Select your FireRed file, then Red Rescue Team. Wait for **Ready**. Keep the resulting `data_builder/combat.rtc` private. The builder reads both files locally and leaves the originals intact.
-4. Import FireRed in the stock launcher. Choose **Mods → Import mod .zip** and select the original ZIP. Open **Real Time Combat → Imported files (1 required)** and choose `combat.rtc`. Enable it for FireRed and start with a separate save slot. Granting `engine_internals` lets the mod take over supported battles.
-5. Press **M** on the field to see Known Moves. In battle, advance messages with **Z**, move with **WASD**, dodge with **Space** and attack with **1–4**.
+1. Import FireRed normally in the launcher. Skip this step if FireRed is already playable.
+2. Keep `field_rush-0.9.1.zip` intact. Choose **Mods → Import mod .zip** and select that file. If you already have Real Time Combat, replace the installed version.
+3. Select **Real Time Combat → Imported files (1 required) → Choose file**. Select your **Red Rescue Team `.gba`**. The launcher checks the file and keeps a private copy for the mod.
+4. Enable the mod for FireRed. It needs `engine_internals` to run the encounter system. Keep the default flat renderer enabled.
+5. Launch FireRed. **Preparing combat assets** runs before the title screen. The first launch can take a few minutes. Completed work is saved and resumes if you close the game. Later launches load the local cache.
+6. Start with a separate save slot. Stand still and press **M** to choose moves. In battle, advance messages with **Z**, move with **WASD**, dodge with **Space** and attack with **1–4**.
 
-If the launcher still asks for combat data, select the generated `.rtc` file under **Imported files**. Rebuild with this version if you see an invalid data message. Keep the default flat renderer enabled. Learn more in the [player guide](https://github.com/imp-tea/real-time-combat/blob/main/docs/guide.md).
+## Updating or troubleshooting
+
+- **Upgrading from 0.9.0** — Keep your saves and choose the Red Rescue Team ROM in step 3. The mod ID stays `field_rush`. You can skip the old builder and `combat.rtc` entirely.
+- **Already imported PMD for another mod** — Select the ROM once for Real Time Combat too. The shared sprite pack omits attack effects and move data.
+- **The launcher asks for combat.rtc** — Verify that the installed mod says 0.9.1. Import the release ZIP above and accept replacement.
+- **File rejected** — Unzip the game file and check its version. Blue Rescue Team and other regional or modified dumps are unsupported.
+- **Setup paused** — Check free disk space, then press **R** or controller **A** to retry. If a FireRed file is missing, reimport FireRed from the launcher. Restarting the game repairs incomplete or damaged cache entries.
+
+Keep ROMs, imported files and generated assets private. See the [player guide](https://github.com/imp-tea/real-time-combat/blob/main/docs/guide.md) for controls and compatibility.
 
 Based on the Pokemon Gen 1 Recompilation Project by BOIS CLUB GAMES, LLC (https://github.com/bryanthaboi/gen1recomp)

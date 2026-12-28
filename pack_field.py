@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -13,7 +14,6 @@ ENGINE_VERSION = "0.4.20"
 REVISION = "ed201a9c35ca04aea5cc5cbd255173ede3058e1c"
 MANIFEST = json.loads((ROOT / "field_rush/manifest.json").read_text(encoding="utf-8"))
 OUTPUT = ROOT / "build" / f"{MANIFEST['id']}-{MANIFEST['version']}.zip"
-DATA = ROOT / "build/combat.rtc"
 KERNEL = ("combat_shapes", "behaviors", "sim", "poses", "combat_feedback")
 
 
@@ -53,11 +53,14 @@ def sources(engine):
     yield "manifest.json", (ROOT / "field_rush/manifest.json").read_text(encoding="utf-8")
     for name in ("LICENSE.MD", "INSTALL.md", "NOTICES.md"):
         yield name, (ROOT / name).read_text(encoding="utf-8")
-    builder = ROOT / "data_builder"
-    for pattern in ("*.py", "rules/*.json", "rules/batches/*/moves.json", "requirements.txt",
-                    "Build.command", "Build.cmd", "build.sh"):
-        for path in sorted(builder.glob(pattern)):
-            yield path.relative_to(ROOT).as_posix(), path.read_text(encoding="utf-8")
+    sys.path.insert(0, str(ROOT / "data_builder"))
+    try:
+        from export_rules import export
+        yield "rules.json", export()
+    finally:
+        sys.path.pop(0)
+    for path in sorted((ROOT / "field_rush/import").glob("*.lua")):
+        yield "import/" + path.name, path.read_text(encoding="utf-8")
 
 
 def package(engine, output=OUTPUT):
@@ -73,9 +76,7 @@ def package(engine, output=OUTPUT):
                     raise ValueError(f"Duplicate archive entry {name}")
                 info = ZipInfo(name)  # Fixed timestamp and modes for repeatable builds.
                 info.create_system = 3
-                info.external_attr = (0o100755 if name.endswith((".command", ".sh")) else 0o100644) << 16
-                if name.endswith(".cmd"):
-                    source = source.replace("\n", "\r\n")
+                info.external_attr = 0o100644 << 16
                 archive.writestr(info, source.encode(), compress_type=ZIP_DEFLATED, compresslevel=9)
         os.replace(temp, output)
     digest = hashlib.sha256(output.read_bytes()).hexdigest()

@@ -1,0 +1,34 @@
+-- Scripted engine drivers skip PlatformHooks.update. Exercise that production
+-- entry point explicitly before handing control to the gameplay drivers.
+return function(game)
+  local state=assert(game.mods.exports.field_rush.preparation)
+  local hooks=require("src.core.PlatformHooks")
+  local start=love.timer.getTime()
+  local last=-1
+  while not state.ready do
+    hooks.update(game,1/60)
+    assert(not state.error,state.error)
+    local p=math.floor(10*state.fraction)
+    if p~=last and not os.getenv("RTB_CASE") then
+      print(state.label,p*10)
+      game:draw()
+      if p==3 and os.getenv("RTB_OUT") then
+        love.graphics.captureScreenshot(function(img)
+          local file=assert(io.open(os.getenv("RTB_OUT").."/preparation.png","wb"))
+          file:write(img:encode("png"):getString())
+          file:close()
+        end)
+        love.graphics.present()
+      end
+      last=p
+    end
+    if os.getenv("RTB_STOP") and state.fraction>=0.035 then print("PASS interrupted"); return end
+    assert(love.timer.getTime()-start<400,"setup timeout")
+  end
+  assert(state.rebuilt+state.reused==765)
+  if os.getenv("RTB_RESUME") then assert(state.reused>0 and state.rebuilt>0) end
+  if os.getenv("RTB_REPAIR") then assert(state.rebuilt==2) end
+  print("Prepared combat",state.rebuilt,state.reused,love.timer.getTime()-start)
+  if not os.getenv("RTB_CASE") then print("PASS prepared") end
+  if os.getenv("RTB_WARM") then assert(state.rebuilt==0,"unnecessary rebuild") end
+end

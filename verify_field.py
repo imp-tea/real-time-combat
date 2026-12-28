@@ -7,7 +7,7 @@ import subprocess
 import sys
 import uuid
 
-from pack_field import DATA, OUTPUT, check_engine
+from pack_field import OUTPUT, check_engine
 
 ROOT = Path(__file__).resolve().parent
 CASES = ("control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
@@ -38,18 +38,19 @@ def verify(args):
         env["RTB_WITH_MEW"] = "1"
     env.update(POKEPORT_BACKGROUND="1", POKEPORT_IDENTITY=identity, POKEPORT_VERSION="firered", POKEPORT_SPEED="6",
                RTB_MOD="field_rush", RTB_ZIP=str(args.zip.resolve(strict=True)),
-               RTB_DATA=str(args.data.resolve(strict=True)),
+               RTB_DATA=str(args.rescue_team.resolve(strict=True)),
+               RTB_PREPARE=str(ROOT / "tests/prepare.lua"),
                RTB_OUT=str(out))
 
     def launch(name, **extra):
         path = out / (name + ".log")
         with path.open("w") as log:
             run = subprocess.run([args.love.resolve(), engine], env={**env, **extra}, cwd=ROOT,
-                                 stdout=log, stderr=subprocess.STDOUT, timeout=180)
+                                 stdout=log, stderr=subprocess.STDOUT, timeout=420)
         text = path.read_text(errors="replace")
         if (run.returncode or (name != "import" and "PASS " not in text)
                 or any(e in text for e in ("Field preparation:", "Field recovery:", "Moves page:", "hot-path pcall failed", "driver error:",
-                                           "field_rush failed:", "[field_rush] undeclared"))):
+                                           "field_rush failed:", "[field_rush] undeclared", "Combat setup failed", "render.hud:"))):
             raise RuntimeError(f"{name} failed, see {path}\n{text[-600:]}")
         print("PASS", name, flush=True)
 
@@ -63,7 +64,27 @@ def verify(args):
         if "control" in cases:
             cases.remove("control")
             launch("control", POKEPORT_DRIVER=str(ROOT/"tests/field.lua"), RTB_CASE="control")
+        if args.upgrade_from:
+            launch("legacy", POKEPORT_DRIVER=str(ROOT/"tests/install.lua"), RTB_LEGACY="1",
+                   RTB_ZIP=str(args.upgrade_from.resolve(strict=True)),
+                   RTB_DATA=str(args.reference.resolve(strict=True)))
+            launch("legacy-save", POKEPORT_DRIVER=str(ROOT/"tests/field.lua"), RTB_LEGACY="1", RTB_CASE="passive")
         launch("install", POKEPORT_DRIVER=str(ROOT/"tests/install.lua"))
+        prepare = env["RTB_PREPARE"]
+        launch("interrupted", POKEPORT_DRIVER=prepare, RTB_STOP="1")
+        launch("resume", POKEPORT_DRIVER=prepare, RTB_RESUME="1")
+        cache = temp / "mod_cache/field_rush/firered"
+        (cache / "assets/shiny/001.png").write_bytes(b"truncated")
+        (cache / "moves/2.dat").unlink()
+        launch("repair", POKEPORT_DRIVER=prepare, RTB_REPAIR="1")
+        launch("cached", POKEPORT_DRIVER=prepare, RTB_WARM="1")
+        if args.upgrade_from:
+            launch("upgrade", POKEPORT_DRIVER=str(ROOT/"tests/field.lua"), RTB_CASE="reload", RTB_WARM="1")
+        if args.reference:
+            env["RTB_COMPARE"] = str(temp / "summary.json")
+            if "win" not in cases:
+                cases.insert(0, "win")
+        env["RTB_WARM"] = "1"
         for save, reload in (("passive", "reload"), ("tm", "tm-reload")):
             if reload in cases and save not in cases[:cases.index(reload)]:
                 cases.insert(cases.index(reload), save)
@@ -76,6 +97,11 @@ def verify(args):
                     raise
                 failures.append(name)
                 print(error, flush=True)
+        if args.reference:
+            subprocess.run([sys.executable, ROOT / "tests/compare_import.py", cache,
+                            args.reference.resolve(strict=True), env["RTB_COMPARE"]], check=True)
+            Path(env["RTB_COMPARE"]).unlink()
+            Path(env["RTB_COMPARE"] + ".bodies").unlink()
         check_engine(engine)
         if failures:
             raise RuntimeError("Failed cases: " + ", ".join(failures))
@@ -92,7 +118,9 @@ if __name__ == "__main__":
     parser.add_argument("--love", type=Path, default=ROOT/".local/love.app/Contents/MacOS/love")
     parser.add_argument("--engine", type=Path, default=ROOT/".local/engine")
     parser.add_argument("--zip", type=Path, default=OUTPUT)
-    parser.add_argument("--data", type=Path, default=DATA)
+    parser.add_argument("--rescue-team", type=Path, required=True)
+    parser.add_argument("--reference", type=Path, help="Compare the generated cache with a private v0.9.0 combat.rtc")
+    parser.add_argument("--upgrade-from", type=Path, help="Also migrate a save from the v0.9.0 ZIP")
     parser.add_argument("--out", type=Path, help="Folder for test logs and screenshots")
     parser.add_argument("--with-mew", action="store_true", help="Also enable the stock Mew Starter example")
     parser.add_argument("--keep-going", action="store_true", help="Run remaining cases after a test failure")
@@ -104,4 +132,7 @@ if __name__ == "__main__":
     selection.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
     if sys.platform != "darwin":
         parser.error("The temporary profile paths are specific to macOS.")
-    verify(parser.parse_args())
+    args = parser.parse_args()
+    if args.upgrade_from and not args.reference:
+        parser.error("--upgrade-from requires --reference with v0.9.0 data")
+    verify(args)

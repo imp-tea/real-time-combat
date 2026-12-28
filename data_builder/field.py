@@ -13,7 +13,6 @@ from move_batches import (
     eligible,
     validate_recipe,
 )
-from sprite_fitting import Fitter
 from inheritance import Inheritance, add_field_teaching, add_rock_slide
 from pilot_rules import ARENA_RULES
 from sprites import POSTGAME, TICK
@@ -32,46 +31,7 @@ def equipped(dex, preferred, pool):
     return [key for key in keys if key in available]
 
 
-def build_field(target, library, inputs):
-    batches = load_batches()
-    story_loadouts = read(HERE / "rules/story-loadouts.json")
-    pack = {"arena_rules": deepcopy(ARENA_RULES), "timebase": TICK}
-    pack["arena_rules"]["dodge"].update(
-        distance=40, through_opponents=True, invulnerable_start=0, invulnerable_end=0.19
-    )
-    pack["arena_rules"]["combat"].update(freeze_duration=3, freeze_break_on_hit=True)
-    pack.update(
-        bodies={},
-        effects={},
-        moves={},
-        fieldMoves={},
-        defaultFieldMoves={},
-        dojo=False,
-        tacticalFieldTrial=False,
-        tacticalAI=True,
-        moveCosts={key: move["cost"] for key, move in batches.items()},
-    )
-    # FireRed and Platinum share the same numeric IDs for the first 354 moves.
-    by_name = inputs["categories"]
-    pack["moveCategories"] = list(by_name.values())
-    effects = {187}  # Clinging Growth uses the Frenzy Plant roots with any move set.
-    move_info = inputs["moves"]
-    sizes = read(library / "data/arena-sizes.json")["species"]
-    idle_width = {row["dex"]: max(w for w, h in row["visible_wh_by_facing"]) for row in sizes}
-    idle_height = {row["dex"]: max(h for w, h in row["visible_wh_by_facing"]) for row in sizes}
-    fitter = Fitter(
-        pack["arena_rules"],
-        pack["timebase"]["seconds_per_tick"],
-        {row["dex"]: row["range_scale"] for row in sizes},
-        HERE / "rules",
-        library,
-    )
-
-    def image(path):
-        destination = target / path
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(library / path, destination)
-
+def field_rules(batches):
     # These overrides belong to the FireRed playtest. The arena reviewer keeps
     # its own tuning, and the packed runtime, HUD and Summary all see the same values.
     field_tuning = {
@@ -430,6 +390,48 @@ def build_field(target, library, inputs):
         | set(legacy_actions)
         | {key.removeprefix("MOVE_") for key in batches}
     )
+    return field_tuning, field_behavior, legacy_actions, descriptions, field_fx, roster, implemented
+
+
+def build_field(target, library, inputs):
+    from sprite_fitting import Fitter
+
+    batches = load_batches()
+    story_loadouts = read(HERE / "rules/story-loadouts.json")
+    pack = base_rules()
+    pack.update(
+        bodies={},
+        effects={},
+        moves={},
+        fieldMoves={},
+        defaultFieldMoves={},
+        dojo=False,
+        tacticalFieldTrial=False,
+        tacticalAI=True,
+        moveCosts={key: move["cost"] for key, move in batches.items()},
+    )
+    # FireRed and Platinum share the same numeric IDs for the first 354 moves.
+    by_name = inputs["categories"]
+    pack["moveCategories"] = list(by_name.values())
+    effects = {187}  # Clinging Growth uses the Frenzy Plant roots with any move set.
+    move_info = inputs["moves"]
+    sizes = read(library / "data/arena-sizes.json")["species"]
+    idle_width = {row["dex"]: max(w for w, h in row["visible_wh_by_facing"]) for row in sizes}
+    idle_height = {row["dex"]: max(h for w, h in row["visible_wh_by_facing"]) for row in sizes}
+    fitter = Fitter(
+        pack["arena_rules"],
+        pack["timebase"]["seconds_per_tick"],
+        {row["dex"]: row["range_scale"] for row in sizes},
+        HERE / "rules",
+        library,
+    )
+
+    def image(path):
+        destination = target / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(library / path, destination)
+
+    field_tuning, field_behavior, legacy_actions, descriptions, field_fx, roster, implemented = field_rules(batches)
     inheritance = Inheritance(implemented, inputs, library / "data")
     pack["evolutionParents"] = inheritance.parents
     pack["learnsetHistory"] = inheritance.learnsets
@@ -692,4 +694,13 @@ def build_field(target, library, inputs):
     # These are the same first 151 measurements used for the kernel.
     pack["scales"] = {str(row["dex"]): {"size": row["scale"], "reach": row["range_scale"]}
                       for row in sizes}
+    return pack
+
+
+def base_rules():
+    pack = {"arena_rules": deepcopy(ARENA_RULES), "timebase": TICK}
+    pack["arena_rules"]["dodge"].update(
+        distance=40, through_opponents=True, invulnerable_start=0, invulnerable_end=0.19
+    )
+    pack["arena_rules"]["combat"].update(freeze_duration=3, freeze_break_on_hit=True)
     return pack

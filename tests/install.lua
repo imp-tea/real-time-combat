@@ -21,7 +21,18 @@ return function()
   local file=assert(io.open(assert(os.getenv("RTB_DATA")),"rb"))
   local bytes=file:read("*a")
   file:close()
-  assert(require("src.mods.RequiredImports").importData(row.manifest,"combat",bytes))
+  local imports=require("src.mods.RequiredImports")
+  if os.getenv("RTB_LEGACY") then
+    assert(row.manifest.version=="0.9.0")
+    assert(imports.importData(row.manifest,"combat",bytes))
+    assert(installed().status=="ok")
+    print("PASS installed legacy reference")
+    return
+  end
+  local wrong=bytes:sub(1,-2)..string.char((bytes:byte(-1)+1)%256)
+  assert(not imports.importData(row.manifest,"pmd",wrong))
+  assert(installed().status=="needs_import")
+  assert(imports.importData(row.manifest,"pmd",bytes))
   -- An update must preserve the player's separately imported data.
   assert(launcher.installZip(os.getenv("RTB_ZIP"), {expectId=id, replace=true}))
   row=installed()

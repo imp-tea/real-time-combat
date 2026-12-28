@@ -1,4 +1,4 @@
-"""Build private field combat data from two unmodified US GBA dumps."""
+"""Build a private v0.9.0 parity reference for tests/compare_import.py."""
 import argparse
 import hashlib
 import json
@@ -90,7 +90,7 @@ def build(firered, rescue, output):
         temp = Path(work) / "combat.rtc"
         write_data(temp, library, target)
         temp.replace(output)
-    print(f"Ready for the Real Time Combat import panel\n{output.resolve()}\nKeep this file private.")
+    print(f"Private v0.9.0 reference ready for verify_field.py --reference\n{output.resolve()}\nKeep this file private.")
 
 
 def select_rom(title):

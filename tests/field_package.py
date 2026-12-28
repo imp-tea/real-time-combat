@@ -1,4 +1,4 @@
-"""Audit the public ZIP, optionally checking the separate player-built data file."""
+"""Audit the public ZIP, optionally checking the developer parity reference."""
 import argparse
 from collections import Counter
 from hashlib import sha256
@@ -18,10 +18,10 @@ REQUIRED = {
     "manifest.json", "main.lua", "field.lua", "data.lua", "catalog_json.lua", "kernel.lua",
     "stock_foe.lua", "field_formula.lua", "combat_audio_profiles.lua",
     "LICENSE.MD", "NOTICES.md", "INSTALL.md",
-    "data_builder/build.py", "data_builder/setup_data.py", "data_builder/Build.cmd",
-    "data_builder/Build.command", "data_builder/build.sh", "data_builder/requirements.txt",
+    "rules.json", "import/cache.lua", "import/rom.lua", "import/bodies.lua",
+    "import/shiny.lua", "import/recipes.lua", "import/effects.lua", "import/variants.lua",
+    "import/encode.lua", "import/fitting.lua", "import/moves.lua",
 }
-BUILDER = re.compile(r"data_builder/(?:[a-z_0-9]+[.]py|rules/(?:batches/[a-z0-9-]+/moves|[a-z0-9-]+)[.]json)")
 
 
 def verify(engine, archive, luajit):
@@ -34,20 +34,19 @@ def verify(engine, archive, luajit):
         assert len(names) == len(packed.namelist()) == len({n.lower() for n in names})
         assert names == set(expected), names ^ set(expected)
         assert REQUIRED <= names, REQUIRED - names
-        assert len([n for n in names if n.endswith("/moves.json")]) == 30
+        rules = json.loads(packed.read("rules.json"))
+        assert len(rules["batches"]) > 250 and len(rules["labels"]) == 151
+        assert b"\\" not in packed.read("rules.json")
         assert not {"library.lua", "LauncherView.lua", "LauncherMods.lua", "RomImporter.lua"} & names
         for name in sorted(names):
-            assert name in REQUIRED or BUILDER.fullmatch(name) or re.fullmatch(r"[a-z0-9_]+[.]lua", name), name
+            assert name in REQUIRED or re.fullmatch(r"[a-z0-9_]+[.]lua", name), name
             assert not name.startswith("field-") and not packed.getinfo(name).is_dir(), name
             content = packed.read(name).decode("utf-8")
             assert "\x00" not in content and "/Users/" not in content, name
             assert content.replace("\r\n", "\n") == expected[name], name
-            if name.endswith(".py"):
-                compile(content, name, "exec")
             if name.endswith(".json"):
                 json.loads(content)
-            if name.endswith((".sh", ".command")):
-                assert (packed.getinfo(name).external_attr >> 16) & 0o111, name
+            assert not (packed.getinfo(name).external_attr >> 16) & 0o111, name
         m = json.loads(packed.read("manifest.json"))
         assert m["entry"] in names and m["id"] == "field_rush" and m["api"] == 3
         assert m["game_version"] == pack_field.ENGINE_VERSION and m["games"] == ["firered"]
@@ -55,19 +54,15 @@ def verify(engine, archive, luajit):
         assert m["github"] == "imp-tea/real-time-combat"
         assert archive.name == f"{m['id']}-{m['version']}.zip"
         spec, = m["required_imports"]
-        assert spec["id"] == "combat" and spec["file"] == "combat.rtc" and spec["verify"] == "mod"
+        assert spec["id"] == "pmd" and spec["file"] == "pmd.gba" and "verify" not in spec
+        assert spec["size"] == 33554432 and spec["extensions"] == [".gba"]
+        assert spec["md5"] == "2100cf6f17e12cd34f1513647dfa506b"
         with tempfile.TemporaryDirectory() as tmp:
             packed.extractall(tmp)
             if luajit:
                 subprocess.run([luajit, ROOT / "tests/manifest.lua", engine.resolve(), tmp,
                                 *sorted(n for n in names if n.endswith(".lua"))], check=True)
-            # A mistaken file choice must leave a previous successful build intact.
-            output = Path(tmp) / "combat.rtc"
-            output.write_bytes(b"old data")
-            rejected = subprocess.run([sys.executable, Path(tmp) / "data_builder/build.py",
-                                       "--firered", output, "--rescue-team", output, "--output", output],
-                                      capture_output=True, text=True)
-            assert rejected.returncode != 0 and "FireRed" in rejected.stderr and output.read_bytes() == b"old data"
+                subprocess.run([luajit, ROOT / "tests/import_cache.lua", tmp], check=True)
         print("PASS public ZIP", len(names), "source and documentation files")
 
 

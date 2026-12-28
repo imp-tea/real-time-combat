@@ -1,7 +1,7 @@
 {
   "id": "field_rush",
   "name": "Real Time Combat",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "api": 3,
   "github": "imp-tea/real-time-combat",
   "game_version": "0.4.20",
@@ -12,13 +12,13 @@
   "permissions": ["engine_internals"],
   "affects_link": true,
   "required_imports": [{
-    "id": "combat",
-    "name": "Combat data (combat.rtc)",
-    "file": "combat.rtc",
-    "description": "Use the included data builder with FireRed and Red Rescue Team (US v1.0), then select combat.rtc.",
-    "verify": "mod",
-    "extensions": [".rtc"],
-    "max_size": 134217728
+    "id": "pmd",
+    "name": "Pokémon Mystery Dungeon – Red Rescue Team",
+    "file": "pmd.gba",
+    "description": "Choose your unzipped Red Rescue Team (USA/Australia) GBA ROM. Combat assets are prepared locally on first launch.",
+    "extensions": [".gba"],
+    "size": 33554432,
+    "md5": "2100cf6f17e12cd34f1513647dfa506b"
   }],
   "description": "Fight in real time on the FireRed overworld with Kanto Rush combat. Use a separate save. Requires gen1recomp v0.4.20."
 }

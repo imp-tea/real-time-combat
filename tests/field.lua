@@ -30,6 +30,7 @@ return function(game)
   end
   assert(loaded == enabled, "unexpected enabled state")
   if enabled and os.getenv("RTB_WITH_MEW") then assert(mew, "Mew Starter did not load") end
+  if enabled and not os.getenv("RTB_LEGACY") then dofile(assert(os.getenv("RTB_PREPARE")))(game) end
   local renderer=require("src.render.Renderer")
   local originalSize,originalPass=renderer.worldViewSize,renderer.endWorldPass
   local route = "FR_ROUTE_1"
@@ -761,6 +762,25 @@ return function(game)
   assert(s.world.actors[1].battler.ability==0 and s.world.actors[1].battler.customPassive)
   assert(s.world.actors[2].battler.ability==0)
   print("Encounter",s.method,#s.foes,s.trainerId,s.boss)
+  -- The driver can snapshot the runtime bookkeeping for comparison with the
+  -- private legacy library. Keep it inside this disposable test profile.
+  if mode=="win" and os.getenv("RTB_COMPARE") then
+    local lib=s.world.library
+    local summary={}
+    for _,name in ipairs({"arena_rules","timebase","dojo","tacticalFieldTrial","tacticalAI","moveCosts",
+      "moveCategories","evolutionParents","learnsetHistory","scales","rescueScales","unownLayouts"}) do
+      summary[name]=lib[name]
+    end
+    local encode=require("src.link.Json").encode
+    local bodies=assert(io.open(os.getenv("RTB_COMPARE")..".bodies","wb"))
+    for i=1,251 do
+      bodies:write(encode(lib.bodies[tostring(i)]),"\n")
+    end
+    bodies:close()
+    local file=assert(io.open(os.getenv("RTB_COMPARE"),"wb"))
+    file:write(require("src.link.Json").encode(summary))
+    file:close()
+  end
   print("ACTIVE",s.world.actors[1].passiveName,s.world.actors[2].passiveName,table.concat(s.world.actors[1].moves,","))
   assert(not Battle.isActive())
   U.wait(30)

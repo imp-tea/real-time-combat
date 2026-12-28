@@ -3,7 +3,6 @@
 from collections import Counter
 from functools import lru_cache
 import struct
-from PIL import Image
 from rom import pointer
 
 # PMD uses the same reds for multiple materials. For these distinctive sprites
@@ -102,6 +101,7 @@ def portrait_pairs(rom, species):
 
 
 def build_shinies(rom, folder, target, names=None):
+    from PIL import Image
     species = {
         struct.unpack_from("<H", rom, 0x251FEE + (i - 1) * 2)[0]: i
         for i in range(1, 412)
