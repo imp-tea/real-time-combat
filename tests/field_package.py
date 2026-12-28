@@ -39,7 +39,7 @@ def verify(assets, archive):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--assets', type=Path, default=Path.home() / 'Library/Application Support/LOVE/kanto-rush-dev/mods/kanto_field')
+    parser.add_argument('--assets', type=Path, default=pack_field.DEFAULT_ASSETS)
     parser.add_argument('--zip', type=Path, default=pack_field.OUTPUT)
     args = parser.parse_args()
     verify(args.assets, args.zip)

@@ -1,18 +1,18 @@
-# Field Rush 0.8 for FireRed
+# Real Time Combat 0.8 for FireRed
 
-This local prototype runs Kanto Rush combat in a stock gen1recomp v0.4.18 checkout. Fresh practice saves skip story setup. Continue always loads your latest save, including a new story you started in a practice profile. Use those saves for testing and keep the [mod ZIP](../build/field_rush.zip) private. It contains graphics and data derived from local game files.
+This local prototype runs Kanto Rush combat in a stock gen1recomp v0.4.18 checkout. Fresh practice saves skip story setup. Continue always loads your latest save, including a new story you started in a practice profile. Use those saves for testing and keep the mod ZIP in `build/` private. It contains graphics and data derived from local game files.
 
 ## Play on this Mac
 
 | Shortcut | Where to start |
 | --- | --- |
-| [Route 1 wild encounters](../Play-Field-Rush.command) | Choose **Continue** and walk through grass. You have all three level 10 starters and ten Poké Balls. Try **3** for Ember. |
+| [Route 1 wild encounters](../Play-Real-Time-Combat.command) | Choose **Continue** and walk through grass. You have all three level 10 starters and ten Poké Balls. Try **3** for Ember. |
 | [Route 8 doubles](../Play-Route-8-Doubles.command) | Choose **Continue**. Face the twins and advance the dialogue with **Z**. You control Charmander and Squirtle fights alongside you. Try **E** to change targets and hold **3** for Flamethrower. |
 | [Safari wildlife](../Play-Safari.command) | Choose **Continue** at the gate. Walk up and accept the ₽500 admission fee with **Z**. Tap **3** to sneak. Hold **4**, aim with **IJKL** and release to throw. Quit without saving to repeat the visit. |
 
 The table describes the starting practice saves. If you saved in Oak’s lab, finish the recap and choose a starter. The rival battle starts as you head for the exit.
 
-The shortcuts use separate LÖVE profiles named `field-rush-firered-demo`, `field-rush-firered-doubles` and `field-rush-firered-safari`. Their saves, settings and installed mods are separate from each other and from Kanto Rush. To repeat the twins battle, quit without saving and choose Continue again. An older save may log a mod version warning on first load. The verification procedure uses isolated copies when checking an existing save.
+The shortcuts use separate LÖVE profiles named `real-time-combat-firered-demo`, `real-time-combat-firered-doubles` and `real-time-combat-firered-safari`. Their saves, settings and installed mods are separate from each other and from Kanto Rush. To repeat the twins battle, quit without saving and choose Continue again. An older save may log a mod version warning on first load. The verification procedure uses isolated copies when checking an existing save.
 
 ## Advancing a battle
 
@@ -59,7 +59,7 @@ Known Moves shows **Max STA** and active regeneration per second. Base HP sets s
 
 Press **M** or **LB** while standing still on the field or viewing a party member's Summary. Use **Q/E** or **LB/RB** to change party members. Press **Right** to open details, then Left or Right to compare techniques. The first four rows are the equipped inputs. Scroll to a move and press **1–4** to assign it, or confirm and choose **Assign to Slot** on either device. Moving a technique leaves its old slot empty. Use confirm and choose **View Details** to see stamina, cooldown, range and other properties. Back closes one level at a time.
 
-The Move Deleter in Fuchsia City and the Move Reminder on Two Island have retired. Their conversations no longer open the party menu, erase an HM or charge mushrooms. This also removes their native PP services while Field Rush is enabled. Open **M** or **LB** in the field or Summary to rearrange known techniques for free.
+The Move Deleter in Fuchsia City and the Move Reminder on Two Island have retired. Their conversations no longer open the party menu, erase an HM or charge mushrooms. This also removes their native PP services while Real Time Combat is enabled. Open **M** or **LB** in the field or Summary to rearrange known techniques for free.
 
 The [move editor](../field_rush/book.lua) keeps the native party's moves and PP separate from field assignments. Until you assign a slot it uses supported native moves, falling back to the field learnset when necessary. The list includes Kanto Rush level-up techniques and supported native moves observed by the mod. Saved assignments and learned move history live under `session.modData.field_rush` and follow the individual across party slots. Use the normal save command to persist changes.
 
@@ -79,9 +79,9 @@ The TM Case previews **STA** for stamina, **CD** for cooldown in seconds and **R
 | HM | The item is reusable. A supported HM such as Cut remains available on the map even if the Pokémon has four other native moves and four other combat buttons. Badge and story checks still apply. |
 | Tutor | A compatible lesson unlocks the move permanently for that individual. The 15 ordinary tutors use FireRed's one-time scripts. At Cape Brink, lead with a Venusaur, Charizard or Blastoise at 255 friendship for Frenzy Plant, Blast Burn or Hydro Cannon. Each has a separate reward flag. |
 | Rare Candy | New techniques are offered after stat growth. Native level-up and evolution prompts can follow. |
-| Scripted move | A script that replaces a native move preserves supported old and new moves in Known Moves. When a mod supplies an alternate starter in Oak's lab, the starter rule can provide an initial damaging technique. Field Rush leaves starter selection to FireRed and other mods. |
+| Scripted move | A script that replaces a native move preserves supported old and new moves in Known Moves. When a mod supplies an alternate starter in Oak's lab, the starter rule can provide an initial damaging technique. Real Time Combat leaves starter selection to FireRed and other mods. |
 
-Supported machine and tutor lessons fill a spare native slot if available. A full native moveset stays intact. FireRed handles HMs and tutors outside the field library. A TM without a supported field technique is declined. Field-only moves require Field Rush to be enabled.
+Supported machine and tutor lessons fill a spare native slot if available. A full native moveset stays intact. FireRed handles HMs and tutors outside the field library. A TM without a supported field technique is declined. Field-only moves require Real Time Combat to be enabled.
 
 ### Which TMs work?
 
@@ -212,7 +212,7 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 
 * This is a FireRed-only experiment. Link battles, external partner battles, Poké Dude demonstrations and unsupported battle types stay native. Unsupported parties or maps without room can fall back too.
 * FireRed owns quest progression, native prizes and the fishing bite sequence. Selected NPC lines, tips, badge explanations, PP prompts and Safari guidance match the field rules. The mod excludes conversion-specific dialogue about flight, party-wide EXP sharing, altered trade evolutions and randomized teams.
-* FireRed controls the outer story timing, Pokédex registration, naming and evolution scenes. A fight with no reliable sprite match can use a roster announcement without a visible thrower. Kanto Rush’s custom map layouts and story edits are outside this mod. The camera targets the default flat renderer.
+* FireRed controls the outer story timing, Pokédex registration, naming and evolution scenes. A fight with no reliable sprite match can use a roster announcement without a visible thrower. Kanto Rush’s custom map layouts and story edits are outside this mod. The camera targets the default flat renderer. With Papermon HD-2D 1.13.2 enabled, all three views clip the fighters and bypass the combat zoom. Use **F7** while exploring to select **OFF** before an encounter.
 * Playback continuity depends on FireRed’s native music source. An alternate soundtrack without a compatible player can restart the track. Other mods that replace the audio player or Summary screen could conflict with these temporary changes.
 * The map graph comes from stock connections. The tests cover a small sample of routes, interiors, elevations and scripted trainer positions. The original trainer remains on the encounter map even if combat scrolls far away.
 * The mod cannot reconstruct old moves already deleted before installation. Turn-based ball bonuses use elapsed combat time. The AI tests cover specific decisions and do not establish equivalent difficulty across matchups.
@@ -220,7 +220,13 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 
 ## Build and verify locally
 
-The packer reads the generated Kanto Field Battles 0.34.0 installation and its matching `kanto-engine` damage module in the `kanto-rush-dev` profile, plus the stock foe constructor at gen1recomp revision `ef5998e416fdba9b3c2dd0e881c074df22596ca7`. The packaged mod needs no Kanto Rush installation at runtime. The build uses LÖVE 11.5 on macOS.
+Use Python 3.11 or newer. The integration tests and shortcuts target macOS. On a fresh checkout, prepare the following local dependencies.
+
+1. Place a clean Git checkout of gen1recomp v0.4.18 at `.local/engine`. The packer checks revision `ef5998e416fdba9b3c2dd0e881c074df22596ca7` and reads the stock foe constructor.
+2. Place LÖVE 11.5 at `.local/love.app` for the shortcuts and integration tests. The verifier also accepts `--love` with the path to the executable. Use a local US FireRed v1.0 ROM for the tests.
+3. Supply a generated Kanto Field Battles 0.34.0 library and its matching damage module. The [Kanto Rush development setup](https://github.com/imp-tea/kanto-rush/blob/main/docs/development.md#set-up-a-development-profile) creates these from your own game files. Use the matching build for this release. A different source revision can require packer changes even at the same version number.
+
+The packer and package check first look for a local snapshot at `.local/inputs/mods/kanto_field` with the corresponding `.local/inputs/kanto-engine/src/core/game3/battle/damage.lua`. Without a snapshot, they read the same paths under `~/Library/Application Support/LOVE/kanto-rush-dev`. To choose a different library, pass `--assets "/path/to/profile/mods/kanto_field"` to both scripts. Keep the library and damage module together. The packaged mod needs no Kanto Rush installation at runtime.
 
 ```sh
 python3 pack_field.py
@@ -232,12 +238,18 @@ The version string alone does not identify this library. The package check compa
 
 Run `luajit tests/field_music.lua "/path/to/profile/mods/field_rush"` to check the music adapter in isolation. Run `luajit tests/field_staging.lua "/path/to/profile/mods/field_rush" .local/engine` for trainer identity, rematch and knockout floor checks. For the replacement, staging and real playback checks, use `--cases forced solo bench paired league league-room tower-single tower-pair scripted legend pack duo between stop`.
 
-Use `--cases camera settings moves tm tm-reload tutor grant candy double scroll terrain` for a shorter run. The verifier imports the ROM, installs the ZIP and launches each test separately. A requested reload test automatically creates its preceding save. Logs and screenshots go to `build/field/`. To create a practice profile on a Mac without one, use `--demo`, `--doubles-demo` or `--safari-demo` separately. All three refuse to replace an existing profile. Rebuilding the ZIP alone leaves installed copies unchanged.
+Use `--cases camera settings moves tm tm-reload tutor grant candy double scroll terrain` for a shorter run. The verifier imports the ROM, installs the ZIP and launches each test separately. A requested reload test automatically creates its preceding save. Logs and screenshots go to `build/field/`. To prepare the shortcuts, create the corresponding profiles once. Each command refuses to replace an existing profile. Rebuilding the ZIP alone leaves installed copies unchanged.
+
+```sh
+python3 verify_field.py --rom "/path/to/FireRed.gba" --demo
+python3 verify_field.py --rom "/path/to/FireRed.gba" --doubles-demo
+python3 verify_field.py --rom "/path/to/FireRed.gba" --safari-demo
+```
 
 With a local profile installed, `luajit tests/field_rosters.lua "/path/to/profile"` checks every authored boss slot against its extracted FireRed trainer record. It verifies move mappings, original party order and ace placement. This check runs without playing the encounters.
 
 To compare every teaching pairing against the generated Kanto Rush library, pass the FireRed profile, engine checkout and generated mod directory. Both audits read local files without starting a game.
 
 ```sh
-luajit tests/field_teaching.lua "/path/to/profile" .local/engine "$HOME/Library/Application Support/LOVE/kanto-rush-dev/mods/kanto_field"
+luajit tests/field_teaching.lua "/path/to/profile" .local/engine "/path/to/inputs/mods/kanto_field"
 ```

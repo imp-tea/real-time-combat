@@ -1,4 +1,4 @@
-"""Exercise the packaged Field Rush ZIP in fresh, isolated FireRed profiles on macOS."""
+"""Exercise the packaged Real Time Combat ZIP in fresh, isolated FireRed profiles on macOS."""
 import argparse
 import os
 from pathlib import Path
@@ -7,7 +7,7 @@ import subprocess
 import sys
 import uuid
 
-from pack_field import check_engine
+from pack_field import OUTPUT, check_engine
 
 ROOT = Path(__file__).resolve().parent
 CASES = ("control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
@@ -27,14 +27,14 @@ def verify(args):
     temp = LOVE / identity
     keep = args.demo or args.doubles_demo or args.safari_demo
     suffix = "safari" if args.safari_demo else "doubles" if args.doubles_demo else "demo"
-    demo = LOVE / ("field-rush-firered-" + suffix)
+    demo = LOVE / ("real-time-combat-firered-" + suffix)
     if temp.exists() or temp.is_symlink() or (keep and (demo.exists() or demo.is_symlink())):
         raise RuntimeError("Refusing to replace an existing profile")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("POKEPORT_", "RTB_"))}
     out = ROOT / "build" / ("playtest" if args.demo else suffix if keep else "field")
     out.mkdir(exist_ok=True, parents=True)
     env.update(POKEPORT_IDENTITY=identity, POKEPORT_VERSION="firered", POKEPORT_SPEED="6",
-               RTB_MOD="field_rush", RTB_ZIP=str((ROOT/"build/field_rush.zip").resolve(strict=True)),
+               RTB_MOD="field_rush", RTB_ZIP=str(OUTPUT.resolve(strict=True)),
                RTB_OUT=str(out))
 
     def launch(name, **extra):

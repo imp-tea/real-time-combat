@@ -1,6 +1,6 @@
 {
   "id": "field_rush",
-  "name": "Field Rush",
+  "name": "Real Time Combat",
   "version": "0.8.0",
   "api": 3,
   "games": ["firered"],
@@ -9,5 +9,5 @@
   "profile": "overhaul",
   "permissions": ["engine_internals"],
   "affects_link": true,
-  "description": "Local FireRed field combat experiment using Kanto Rush. Use a separate save. Requires gen1recomp v0.4.18."
+  "description": "Fight in real time on the FireRed overworld with Kanto Rush combat. Use a separate save. Requires gen1recomp v0.4.18."
 }

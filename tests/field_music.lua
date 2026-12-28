@@ -1,6 +1,6 @@
 -- Simulate audio device/session changes that are hard to exercise in a
 -- running driver. The FireRed tests cover real sources, queues and scenes.
-local dir=assert(arg[1],"Expected a Field Rush mod directory").."/"
+local dir=assert(arg[1],"Expected a Real Time Combat mod directory").."/"
 local source={volume=.8}
 function source:setVolume(value) self.volume=value end
 function source:getVolume()return self.volume end

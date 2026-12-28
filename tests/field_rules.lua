@@ -1,5 +1,5 @@
 -- Load the actual packed rule modules without opening any game save.
-local dir=assert(arg[1],"Expected a Field Rush mod directory").."/"
+local dir=assert(arg[1],"Expected a Real Time Combat mod directory").."/"
 local function read(name)return dofile(dir..name..".lua")end
 local lib=read("library")
 local names,types,records={},{},0

@@ -1,6 +1,6 @@
 -- Check the identity decisions separately from rendering. Use the shipped
 -- policy and stock VS Seeker index with a small set of synthetic events.
-local dir=assert(arg[1],"Expected a Field Rush mod directory").."/"
+local dir=assert(arg[1],"Expected a Real Time Combat mod directory").."/"
 local engine=assert(arg[2],"Expected the engine checkout").."/"
 local prefix="src.core.game3."
 local objects,ctx,events={},{},{}

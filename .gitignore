@@ -6,3 +6,8 @@ build/
 *.sav
 .DS_Store
 __pycache__/
+.venv/
+ROMs/
+*.zip
+*.srm
+*.sav.*

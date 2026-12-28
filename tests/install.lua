@@ -1,7 +1,7 @@
 return function()
   assert(love.filesystem.getIdentity():match("^rtb%-test%-"))
   local launcher = require("src.mods.LauncherMods")
-  local id = os.getenv("RTB_MOD") or "realtime_battles"
+  local id = os.getenv("RTB_MOD") or "field_rush"
   local version = assert(os.getenv("POKEPORT_VERSION"))
   local ok, result = launcher.installZip(assert(os.getenv("RTB_ZIP")), { expectId = id, replace = true })
   assert(ok, result)

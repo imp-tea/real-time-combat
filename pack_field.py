@@ -1,4 +1,4 @@
-"""Build the local FireRed demo from a read-only Kanto Rush asset installation."""
+"""Build Real Time Combat for FireRed from a read-only Kanto Rush library."""
 from pathlib import Path
 import argparse
 import json
@@ -9,7 +9,12 @@ import zipfile
 
 REVISION = 'ef5998e416fdba9b3c2dd0e881c074df22596ca7'
 ROOT = Path(__file__).resolve().parent
-OUTPUT = ROOT / 'build/field_rush.zip'
+OUTPUT = ROOT / 'build/real-time-combat.zip'
+# Use frozen local inputs when available so changes to a development
+# installation cannot silently alter this project's combat library.
+DEFAULT_ASSETS = ROOT / '.local/inputs/mods/kanto_field'
+if not DEFAULT_ASSETS.exists():
+    DEFAULT_ASSETS = Path.home() / 'Library/Application Support/LOVE/kanto-rush-dev/mods/kanto_field'
 MODULES = """field_formula unown_key bindings controls_menu input_icons item_hold combat_feed summary_ui move_details field_dialogue
 steel_moves dragon_moves needle_art strike_art water_strikes psychic_moves
 fighting_moves heavy_fighting grapple_moves normal_moves sound_moves combo_moves
@@ -234,7 +239,7 @@ def package(assets, engine):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--assets',type=Path,default=Path.home()/'Library/Application Support/LOVE/kanto-rush-dev/mods/kanto_field')
+    p.add_argument('--assets',type=Path,default=DEFAULT_ASSETS)
     p.add_argument('--engine',type=Path,default=ROOT/'.local/engine')
     a=p.parse_args()
     package(a.assets,a.engine)
