@@ -1,4 +1,4 @@
-# Real Time Combat 0.9.3 for Gen 3
+# Real Time Combat 0.9.4 for Gen 3
 
 [Install the mod](../INSTALL.md) with gen1recomp v0.4.20. Use a separate save slot. Give the mod your Red Rescue Team `.gba` through **Imported files**. The game prepares graphics and combat records locally on first launch, with automatic resume.
 
@@ -288,7 +288,7 @@ The following checks run with LuaJIT from the project root. Extract the public Z
 mod=build/check
 profile="/path/to/FireRed-profile"
 reference="/path/to/kanto-rush-dev/mods/kanto_field"
-unzip -o build/field_rush-0.9.3.zip -d "$mod"
+unzip -o build/real-time-combat-0.9.4.zip -d "$mod"
 luajit tests/field_rules.lua "$mod" .local/engine build/combat.rtc
 luajit tests/field_music.lua "$mod"
 luajit tests/field_staging.lua "$mod" .local/engine

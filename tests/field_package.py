@@ -26,7 +26,8 @@ REQUIRED = {
 
 def verify(engine, archive, luajit):
     pack_field.check_engine(engine)
-    assert archive.with_suffix(".zip.sha256").read_text().split()[0] == sha256(archive.read_bytes()).hexdigest()
+    digest = sha256(archive.read_bytes()).hexdigest()
+    assert archive.with_suffix(".zip.sha256").read_text().split() == [digest, archive.name]
     expected = dict(pack_field.sources(engine))
     with ZipFile(archive) as packed:
         assert packed.testzip() is None
@@ -52,7 +53,8 @@ def verify(engine, archive, luajit):
         assert m["game_version"] == pack_field.ENGINE_VERSION and m["games"] == ["firered", "leafgreen", "ruby", "sapphire", "emerald"]
         assert m["permissions"] == ["engine_internals"] and m["affects_link"]
         assert m["github"] == "imp-tea/real-time-combat"
-        assert archive.name == f"{m['id']}-{m['version']}.zip"
+        assert m["name"] == "Real Time Combat"
+        assert archive.name == f"real-time-combat-{m['version']}.zip"
         spec, = m["required_imports"]
         assert spec["id"] == "pmd" and spec["file"] == "pmd.gba" and "verify" not in spec
         assert spec["size"] == 33554432 and spec["extensions"] == [".gba"]
@@ -60,7 +62,7 @@ def verify(engine, archive, luajit):
         with tempfile.TemporaryDirectory() as tmp:
             packed.extractall(tmp)
             if luajit:
-                subprocess.run([luajit, ROOT / "tests/manifest.lua", engine.resolve(), tmp,
+                subprocess.run([luajit, ROOT / "tests/manifest.lua", engine.resolve(), tmp, archive.name,
                                 *sorted(n for n in names if n.endswith(".lua"))], check=True)
                 subprocess.run([luajit, ROOT / "tests/import_cache.lua", tmp], check=True)
         print("PASS public ZIP", len(names), "source and documentation files")

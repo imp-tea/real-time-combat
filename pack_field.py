@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parent
 ENGINE_VERSION = "0.4.20"
 REVISION = "ed201a9c35ca04aea5cc5cbd255173ede3058e1c"
 MANIFEST = json.loads((ROOT / "field_rush/manifest.json").read_text(encoding="utf-8"))
-OUTPUT = ROOT / "build" / f"{MANIFEST['id']}-{MANIFEST['version']}.zip"
+# Keep the original manifest ID for launcher updates, saves and ROM imports.
+OUTPUT = ROOT / "build" / f"real-time-combat-{MANIFEST['version']}.zip"
 KERNEL = ("combat_shapes", "behaviors", "sim", "poses", "combat_feedback")
 
 

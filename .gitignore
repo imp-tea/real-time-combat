@@ -15,5 +15,5 @@ ROMs/
 
 # Only this audited, source-only archive is part of the public checkout.
 dist/*
-!dist/field_rush-0.9.3.zip
-!dist/field_rush-0.9.3.zip.sha256
+!dist/real-time-combat-0.9.4.zip
+!dist/real-time-combat-0.9.4.zip.sha256

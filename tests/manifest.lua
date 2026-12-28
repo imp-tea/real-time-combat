@@ -1,7 +1,7 @@
 -- Exercise the same manifest and range parsers as a stamped release build.
-local engine,dir=arg[1],arg[2]
+local engine,dir,archive=arg[1],arg[2],arg[3]
 package.path=engine.."/?.lua;"..engine.."/?/init.lua;"..package.path
-for i=3,#arg do assert(loadfile(dir.."/"..arg[i])) end
+for i=4,#arg do assert(loadfile(dir.."/"..arg[i])) end
 local file=assert(io.open(dir.."/manifest.json","r"))
 local raw=assert(require("src.link.Json").decode(file:read("*a")))
 file:close()
@@ -10,7 +10,16 @@ local semver=require("src.mods.Semver")
 assert(semver.satisfies("0.4.20",manifest.game_version))
 assert(not semver.satisfies("0.4.18",manifest.game_version))
 assert(#manifest.required_imports==1 and manifest.required_imports[1].id=="pmd")
-print("PASS engine manifest and Lua syntax",#arg-2)
+print("PASS engine manifest and Lua syntax",#arg-3)
+
+-- The release name differs from the installed ID. Exercise the launcher's
+-- selection with the same two assets attached by the release workflow.
+local release=assert(require("src.mods.ModUpdate").parseRelease({
+  tag_name="v"..raw.version,
+  assets={{name=archive..".sha256"},{name=archive}},
+},manifest.id))
+assert(release.zip and release.zip.name==archive and release.version==raw.version)
+print("PASS launcher update selection",release.zip.name)
 
 local spec=manifest.required_imports[1]
 assert(spec.size==33554432 and spec.md5[1]==require("src.import.pmd.PmdImport").MD5)

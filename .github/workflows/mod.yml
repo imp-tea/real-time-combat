@@ -31,7 +31,7 @@ jobs:
           luajit tests/field_music.lua build/check
           luajit tests/field_staging.lua build/check .local/engine
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            test "$archive" = "field_rush-${GITHUB_REF_NAME#v}.zip"
+            test "$archive" = "real-time-combat-${GITHUB_REF_NAME#v}.zip"
           fi
 
   release:
@@ -48,6 +48,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          archive="dist/field_rush-${GITHUB_REF_NAME#v}.zip"
+          archive="dist/real-time-combat-${GITHUB_REF_NAME#v}.zip"
           gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" \
             --verify-tag --title "Real Time Combat $GITHUB_REF_NAME" --notes-file INSTALL.md
