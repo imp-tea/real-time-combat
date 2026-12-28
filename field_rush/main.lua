@@ -191,7 +191,7 @@ return function(mod)
         if not prepared or not s then return native(o) end
         local pending=bridge._finish
         s.finish=function(result)
-          if s.failed or not s.camera then return s.complete(result) end
+          if s.failed or not s.lastCamera then return s.complete(result) end
           local function landed()
             if result=="win" then return s.evolve(function()s.complete(result)end,true) end
             s.complete(result)

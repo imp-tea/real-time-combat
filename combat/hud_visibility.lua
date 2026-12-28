@@ -30,18 +30,15 @@ function H:body(clip,frame,x,y)
  if not frame then return end
  local b=self:frameBounds(clip,frame)
  if b.w==0 then return end
- local x1,y1=g.transformPoint(x+b.x,y+b.y);local x2,y2=g.transformPoint(x+b.x+b.w,y+b.y+b.h)
+ self:protect(x+b.x,y+b.y,b.w,b.h)
+end
+function H:protect(x,y,w,h)
+ local x1,y1=g.transformPoint(x,y);local x2,y2=g.transformPoint(x+w,y+h)
  self.bodyBoxes[#self.bodyBoxes+1]={x=math.min(x1,x2),y=math.min(y1,y2),w=math.abs(x2-x1),h=math.abs(y2-y1)}
 end
 function H:begin(width,height,viewport,pw,ph,scale)
  self.width,self.height=width,height;self.regions={};self.widgets={};self.screenBodies={}
- local world=self.s.projected
  local sx,sy=Renderer.wipeSx,Renderer.wipeSy
- if world then
-  for _,b in ipairs(self.bodyBoxes)do self.screenBodies[#self.screenBodies+1]={
-   x=(world.x+b.x*world.scale)/scale,y=(world.y+b.y*world.scale)/scale,w=b.w*world.scale/scale,h=b.h*world.scale/scale}end
-  sx,sy=nil,nil
- end
  if sx and sy then
   local hx,hy=pw/(scale*viewport.width),ph/(scale*viewport.height)
   for _,b in ipairs(self.bodyBoxes)do self.screenBodies[#self.screenBodies+1]={

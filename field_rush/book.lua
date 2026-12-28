@@ -162,7 +162,7 @@ local menu
 local ui=module("summary_ui")
 local hooks={}
 local controls=module("controls_menu",{hooks={wrap=function(_,name,fn)hooks[name]=fn end}},bindings,ui)
-local choices={"Battle camera","Use item","Trainer pairs","Controls"}
+local choices={"Use item","Trainer pairs","Controls"}
 local function options(s)
   local input=s.game.input
   local d=data(s.session)
@@ -170,15 +170,14 @@ local function options(s)
   elseif input:wasPressed("up") then s.option=(s.option-2)%#choices+1
   elseif input:wasPressed("down") then s.option=s.option%#choices+1
   elseif input:wasPressed("a") or input:wasPressed("left") or input:wasPressed("right") then
-    if s.option==1 then d.staticCamera=not d.staticCamera
-    elseif s.option==2 then d.holdToUse=not d.holdToUse
-    elseif s.option==3 then d.soloPairs=not d.soloPairs
+    if s.option==1 then d.holdToUse=not d.holdToUse
+    elseif s.option==2 then d.soloPairs=not d.soloPairs
     else controls.keyboard=s.keyboard;controls.show() end
   end
 end
 local function drawOptions(s)
   local d=data(s.session)
-  local values={d.staticCamera and "Static" or "Dynamic",d.holdToUse and "Hold 0.5 s" or "Press",
+  local values={d.holdToUse and "Hold 0.5 s" or "Press",
     d.soloPairs and "1 vs 2" or "2 vs 2","Change"}
   ui.fill(0,0,240,160,244,250,249)
   ui.fill(0,0,240,19,8,104,163)

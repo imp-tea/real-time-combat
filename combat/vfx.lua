@@ -1,5 +1,5 @@
 -- Procedural combat effects: particles, additive glows, pixel rings, slash
--- marks, ground decals and camera trauma. Nothing here loads art from disk:
+-- marks and ground decals. Nothing here loads art from disk:
 -- glow sprites and decals are generated as ImageData at first use.
 --
 -- Positions are world (arena) coordinates. Particles carry a ground position
@@ -7,8 +7,7 @@
 -- the fighter it came from. Everything is snapped to native pixels.
 --
 -- Simulation time comes from the combat clock (frozen by hit lag, pause and
--- selection; slowed by slow motion). Camera trauma decays on real time so a
--- hit freeze can still shake.
+-- selection and slow motion).
 local g=love.graphics
 local floor,sqrt,sin,cos,pi,min,max,abs,exp=math.floor,math.sqrt,math.sin,math.cos,math.pi,math.min,math.max,math.abs,math.exp
 
@@ -186,7 +185,7 @@ end
 -- Instance
 function V.new(disabled)
   local self=setmetatable({enabled=V.enabled and not disabled,particles={},rings={},splashes={},glows={},slashes={},decals={},live={},bolts={},
-    trauma=0,kickX=0,kickY=0,shakeTime=0,cap=700,decalCap=48,
+    cap=700,decalCap=48,
     rng=love.math.newRandomGenerator(os.time())},V)
   return self
 end
@@ -257,13 +256,8 @@ function V:clearLive() for i=#self.live,1,-1 do self.live[i]=nil end end
 -- groundY adds a squashed light pool on the floor beneath the source; the
 -- source itself only gets a small additive core so native art stays crisp.
 function V:live_glow(x,y,r,color,alpha,groundY) self.live[#self.live+1]={x=x,y=y,r=r,color=color,alpha=alpha,groundY=groundY} end
-function V:addTrauma(amount,dx,dy,kick)
-  if not self.enabled then return end
-  self.trauma=min(1,self.trauma+amount)
-  if dx and kick then self.kickX,self.kickY=self.kickX+dx*kick,self.kickY+dy*kick end
-  local k=sqrt(self.kickX^2+self.kickY^2)
-  if k>5 then self.kickX,self.kickY=self.kickX*5/k,self.kickY*5/k end
-end
+-- Shared move scripts may request screen shake. Keep the field steady.
+function V:addTrauma() end
 
 local function step(list,dt)
   for i=#list,1,-1 do
@@ -308,24 +302,6 @@ function V:update(dt)
   step(self.splashes,dt)
   step(self.rings,dt);step(self.glows,dt);step(self.slashes,dt);step(self.decals,dt);step(self.bolts,dt)
 end
--- Real-time camera response. Trauma squared drives a smooth multi-sine
--- shake; the kick is a short directional shove that springs back.
-function V:present(dt)
-  self.shakeTime=self.shakeTime+dt
-  self.trauma=max(0,self.trauma-dt*2.4)
-  local k=exp(-dt*26)
-  self.kickX,self.kickY=self.kickX*k,self.kickY*k
-end
-function V:camera()
-  local amp=5*self.trauma^1.5
-  local t=self.shakeTime
-  local ox=amp*(sin(t*67.3)+sin(t*29.1+1.7))*.5
-  local oy=amp*(sin(t*59.9+.6)+sin(t*31.7+2.9))*.5
-  ox,oy=ox+self.kickX,oy+self.kickY
-  local function round(v) return v>=0 and floor(v+.5) or -floor(-v+.5) end
-  return round(ox),round(oy)
-end
-
 -- ---------------------------------------------------------------------------
 -- Drawing. (ox, oy) is the screen position of world (0, 0).
 local function rampColor(ramp,t)

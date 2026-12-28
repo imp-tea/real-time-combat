@@ -21,7 +21,6 @@ function M.prepare(s,o)
     if npc then red.x,red.y=npc.px+8-stage.ox,npc.py+8-stage.oy end
     a.withdrawn=true
     s.lesson=1
-    s.focusX,s.focusY=(red.x+b.x)/2,(red.y+b.y)/2
     return true
   end
   if not Safari.isActive(s.session) then return false end

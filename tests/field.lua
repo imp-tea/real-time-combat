@@ -133,11 +133,22 @@ return function(game)
   local done
   local function screen()return out and out.active end
   local function ready(s)
-    local pages=0
+    local pages,sends=0,{}
+    local opening=s.paintCamera
     for _=1,360 do
       assert(screen()==s and not s.failed,tostring(s.failed))
       if not (s.transfer or s.introPrompt or s.wildIntro or s.tutorial) then break end
       assert(s.world.time==0,"combat advanced during intro")
+      local t=s.transfer
+      if t and t.actor.team==1 and t.time>=.25 and not sends[t.actor.id] then
+        assert(t.mode=="send" and t.trainer==s.ground.trainer and not t.actor.withdrawn)
+        assert(not s.introPrompt and not s.wildIntro and not t.cried)
+        assert(s.paintCamera.x==opening.x and s.paintCamera.y==opening.y)
+        sends[t.actor.id]=t
+        if mode=="win" or mode=="trainer" or mode=="double" or mode=="fish" then
+          assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-lead-"..t.actor.id..".png"))
+        end
+      end
       if not s.transfer and not s.unveiling and (s.introPrompt or s.tutorial and s.tutorial.index>0) then
         if s.tutorial and s.tutorial.index>0 then
           pages=pages+1
@@ -150,6 +161,18 @@ return function(game)
       U.wait(2)
     end
     assert(not (s.transfer or s.introPrompt or s.wildIntro or s.tutorial),"stuck opening")
+    if not os.getenv("RTB_LEGACY") then
+      if s.lesson or s.safari then
+        assert(not next(sends),"unexpected player send-out")
+      else
+        for _,a in ipairs(s.world.actors) do
+          if a.team==1 then
+            local t=assert(sends[a.id],"missing opening send-out")
+            assert(t.actor==a and t.cried and t.time>=t.duration and not a.withdrawn)
+          end
+        end
+      end
+    end
     if mode=="rival" then assert(pages>=9) end
     if s.double or s.pack then assert(pages==2 and session.modData.field_rush.kantoGroupTutorialSeen) end
     U.wait(3)
@@ -614,9 +637,10 @@ return function(game)
     assert(out.book.page.mode=="details")
     key("x");key("o")
     assert(out.book.option==1)
-    key("z");key("down");key("z")
     local prefs=session.modData.field_rush
-    assert(prefs.staticCamera and prefs.holdToUse)
+    prefs.staticCamera=false -- A saved dynamic-camera setting from 0.9.1.
+    key("z")
+    assert(prefs.holdToUse and not prefs.soloPairs)
     assert(U.shot(game,os.getenv("RTB_OUT").."/options.png"))
     key("down");key("down");key("z")
     assert(U.shot(game,os.getenv("RTB_OUT").."/bind.png"))
@@ -785,6 +809,10 @@ return function(game)
   assert(not Battle.isActive())
   U.wait(30)
   assert(s.paintCamera and not s.failed,"native actor pass missing")
+  if not os.getenv("RTB_LEGACY") then
+    assert(renderer.worldViewSize==originalSize and renderer.endWorldPass==originalPass)
+    if not s.lesson and not s.safari then assert(s.world.actors[1].withdrawn,"lead appeared early") end
+  end
   local Audio=require("src.core.game3.audio")
   if mode=="legend" or mode=="scripted" then
     assert(s.staticNpc and s.staticNpc.localId==(mode=="legend" and 3 or 5))
@@ -1345,6 +1373,9 @@ return function(game)
       end
     end
     pressed(true)
+    U.wait(2)
+    assert(U.shot(game,os.getenv("RTB_OUT").."/gamepad-moves.png"))
+    assert(not s.keyboard and s.moveHud.slots[slot].pressed)
     local count=0
     for _=1,150 do
       U.wait(1)
@@ -1372,7 +1403,7 @@ return function(game)
     assert(b.tacticalControlled and b.brain.tactics.skill=="wild" and not b.brain.tacticalFallback)
     b.sleep=20
     if mode=="settings" then
-      assert(s.staticCamera and s.holdToUse and not s.frame.projection)
+      assert(s.holdToUse and not s.frame.projection and renderer.worldViewSize==originalSize)
       assert(s.item==13)
       a.hp=a.maxHP-12
       key("x")
@@ -1415,22 +1446,38 @@ return function(game)
       U.wait(12);assert(a.stamina==20)
       U.wait(25)
       assert(math.abs(a.stamina-20-(w.time-start-.3)*13.9)<.001)
-      local near=assert(s.projected).zoom
-      assert(near>1)
+      local startView=s.paintCamera
+      local width,height=originalSize(renderer)
+      local function steady()
+        assert(renderer.worldViewSize==originalSize and renderer.endWorldPass==originalPass)
+        assert(not s.projected and not s.frame.projection and not s.canvas)
+        assert(s.lastCamera.width==width and s.lastCamera.height==height)
+        assert(s.paintCamera.x==startView.x and s.paintCamera.y==startView.y)
+      end
       local origin=b.x
       b.x=a.x+165
       U.wait(42)
-      print("Zoom",near,s.projected.zoom,"Stamina",a.maxStamina,a.staminaRegen)
-      assert(s.projected.zoom<near and s.projected.zoom<=1)
-      assert(U.shot(game,os.getenv("RTB_OUT").."/wide.png"))
+      steady()
+      print("Fixed view",width,height,"Stamina",a.maxStamina,a.staminaRegen)
+      assert(U.shot(game,os.getenv("RTB_OUT").."/distant-foe.png"))
       b.x=origin
       U.wait(20)
+      steady()
+      -- The flat field still supports Confusion without a renderer override.
+      a.statuses.confuse={elapsed=.35,remaining=1,ticks=0}
+      U.wait(5)
+      assert(s.frame.fieldEffect and not s.failed)
+      assert(U.shot(game,os.getenv("RTB_OUT").."/confusion.png"))
+      steady()
+      a.statuses.confuse=nil
       b.hp=0
       U.wait(10)
-      assert(s.cut.phase=="faint" and s.clock.rate==.4 and s.frame.projection.zoom>near)
+      steady()
+      assert(s.cut.phase=="faint" and s.clock.rate==.4)
       local time=w.time
-      assert(U.shot(game,os.getenv("RTB_OUT").."/close-up.png"))
+      assert(U.shot(game,os.getenv("RTB_OUT").."/knockout.png"))
       U.wait(15)
+      steady()
       assert(s.cut.phase=="faint" and w.time==time)
       resolveKO()
       assert(out.result=="win" and not screen())
@@ -1486,26 +1533,24 @@ return function(game)
       assert(row,"no connected north exit")
       key("q")
       a.x,a.y=(row+.5)*16-g.ox,28-g.oy
-      s.focusX,s.focusY=a.x,a.y
       U.wait(4)
-      local before=s.camera.y
+      local before=s.paintCamera.y
       U.hold(game,"up",52)
-      print("Scroll",before,s.camera.y,"world y",a.y+g.oy,"neighbors",#g.tiles-1)
-      assert(a.y+g.oy<0 and s.camera.y<before-27)
+      print("Scroll",before,s.paintCamera.y,"world y",a.y+g.oy,"neighbors",#g.tiles-1)
+      assert(a.y+g.oy<0 and s.paintCamera.y<before-27)
       U.wait(12)
-      assert(math.abs((a.y+g.oy)-s.camera.y-80)<4)
+      assert(math.abs(a.y+g.oy-s.paintCamera.y-pan._viewH/2)<=25)
       assert(session.map==route and Player.cellX==ox and Player.cellY==oy)
       assert(U.shot(game,os.getenv("RTB_OUT").."/seam.png"))
       local far=assert(g.region.byId.FR_CERULEAN_CITY)
       assert(far.cover and #Map.world>=#g.region.maps-1)
       local pending=#g.region.pending
       a.x,a.y=(far.ox+far.w/2)*16-g.ox,(far.oy+far.h/2)*16-g.oy
-      s.focusX,s.focusY=a.x,a.y
       U.wait(20)
       assert(#g.region.pending<pending and session.map==route)
-      print("Distant",s.paintCamera.x,s.paintCamera.y,s.camera.x,s.camera.y,a.x+g.ox,a.y+g.oy,pan._viewW,pan._viewH)
-      assert(math.abs(s.paintCamera.x+pan._viewW/2-a.x-g.ox)<4)
-      assert(math.abs(s.paintCamera.y+pan._viewH/2-a.y-g.oy)<4)
+      print("Distant",s.paintCamera.x,s.paintCamera.y,s.lastCamera.x,s.lastCamera.y,a.x+g.ox,a.y+g.oy,pan._viewW,pan._viewH)
+      assert(math.abs(s.paintCamera.x+pan._viewW/2-a.x-g.ox)<=41)
+      assert(math.abs(s.paintCamera.y+pan._viewH/2-a.y-g.oy)<=25)
       assert(U.shot(game,os.getenv("RTB_OUT").."/distant.png"))
     else
       local g=s.ground
@@ -1582,7 +1627,11 @@ return function(game)
     press("b");U.wait(18)
     assert(not summary.isOpen() and menu.cursor==3 and menu.mode=="battle_faint")
     assert(frozen==s.world.time)
-    press("a");press("a");U.wait(65)
+    press("a");press("a");U.wait(10)
+    assert(s.transfer and s.transfer.mode=="send" and s.transfer.trainer==s.ground.trainer)
+    assert(s.transfer.actor==s.world.actors[1] and s.world.time==frozen)
+    assert(U.shot(game,os.getenv("RTB_OUT").."/replacement-send.png"))
+    U.wait(55)
     assert(not s.choosingReplacement and s.index==3 and not s.transfer and s.world.actors[1].species==1)
     assert(s.introPrompt and s.world.time==frozen and not s.releaseSummary)
     press("a")
@@ -1596,8 +1645,14 @@ return function(game)
     U.tap(game,"a");U.wait(20)
     assert(s.transfer and s.transfer.mode=="recall")
     local frozen=s.world.time
-    U.wait(50)
+    assert(s.transfer.trainer==s.ground.trainer and s.transfer.actor==s.world.actors[1])
+    U.wait(9)
+    assert(U.shot(game,os.getenv("RTB_OUT").."/recall.png"))
+    U.wait(26)
     assert(s.transfer and s.transfer.mode=="send" and frozen==s.world.time)
+    assert(s.transfer.trainer==s.ground.trainer and s.transfer.actor==s.world.actors[1])
+    assert(U.shot(game,os.getenv("RTB_OUT").."/switch-beam.png"))
+    U.wait(15)
     assert(U.shot(game,os.getenv("RTB_OUT").."/send.png"))
     U.wait(32)
     assert(s.index==2 and s.world.actors[1].species==7)

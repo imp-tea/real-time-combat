@@ -6,7 +6,7 @@ local C=require("src.core.game3.collision")
 local P=require("src.core.game3.player")
 local Objects=require("src.core.game3.objects")
 local Permissions=require("src.core.CollPermissions")
-local Policy,Camera,module=...
+local Policy,module=...
 local Effects=require("src.core.game3.field_effects")
 local Ghosts=require("src.core.game3.ghosts")
 local Stage=module("staging",Policy)
@@ -14,7 +14,6 @@ local Arena={}
 -- The native renderer already merges field effects into its elevation passes.
 -- Chain this for the lifetime of the modal, leaving the NPC pool untouched.
 function Arena.attach(s)
-  local release=Camera.attach(s)
   local prior=Effects.collectActors
   local function collect(list,cx,cy)
     prior(list,cx,cy)
@@ -51,6 +50,18 @@ function Arena.attach(s)
         end
       end
     end
+    -- Apply Confusion in the last actor pass on the stock flat canvas.
+    -- Leave other mods' render targets and the HUD alone.
+    if s.frame.fieldEffect then
+      local renderer=require("src.render.Renderer")
+      list[#list+1]={kind="fighter",x=cx,y=cy,i=#list+1,fixedPriority=true,priority=1,subpriority=-1,
+        draw=function()
+          local canvas=love.graphics.getCanvas()
+          if canvas and canvas==renderer.worldCanvas and not renderer.worldOverride then
+            s.frame.fieldEffect(canvas:getWidth(),canvas:getHeight(),false,s.frame.fieldEffectState)
+          end
+        end}
+    end
     for j=n+1,#list do
       local actor=list[j]
       local draw=actor.draw
@@ -79,7 +90,6 @@ function Arena.attach(s)
   end
   if s.ground.region then Map.refreshWorld=extend end
   s.detach=function()
-    release()
     if Effects.collectActors==collect then Effects.collectActors=prior end
     if Map.refreshWorld==extend then
       Map.refreshWorld=refresh
@@ -235,7 +245,7 @@ end
 function Arena.close(s)
   s.closed=true
   if s.detach then s.detach() end
-  if s.camera and s.session==s.game.session then View.setCameraPanning(s.basePanX,s.basePanY);s.camera=nil end
+  if s.lastCamera and s.session==s.game.session then View.setCameraPanning(s.basePanX,s.basePanY) end
   if s.hud then s.hud:close() end
   if s.audio then s.audio:close() end
 end

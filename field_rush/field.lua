@@ -7,7 +7,7 @@ for id,t in pairs(lib.scales) do K["data.species_scales"][tonumber(id)]=t end
 for id,t in pairs(lib.rescueScales or {}) do K["data.species_scales"][tonumber(id)]=t end
 local Pokemon=require("src.core.game3.pokemon")
 local Camera=module("camera")
-local Arena=module("arena",module("encounters"),Camera,module)
+local Arena=module("arena",module("encounters"),module)
 local Region=module("battle_region",Arena.terrain,Arena.ghosts)
 local Collision=require("src.core.game3.collision")
 local Exp=require("src.core.game3.battle.experience")
@@ -89,7 +89,7 @@ local Transfer=module("transfer")
 local Shiny=module("shiny_appearance")(data)
 local Pad=module("controls")(Sim,Rules.bindings,Rules.hold,UI.controls)
 local Special=module("special",module,Sim,Ground,Sound,Pad)
-local Entrance=module("entrance",module,lib,Cinema,Groups,Ghost,Vfx,Rules.bindings)
+local Entrance=module("entrance",module,lib,Cinema,Groups,Ghost,Vfx,Rules.bindings,Transfer)
 local ids={}
 for key,r in pairs(lib.moves) do
   local ok,id=pcall(native,r)
@@ -485,7 +485,15 @@ local function resume(s)
       a.recalled=nil
       local nextSlot=available(s,a.team,0,1,a.id)
       if s.rocket and a.team==2 and Groups.living(s)>0 then nextSlot=nil end
-      if nextSlot and a.team==2 and s.ground.rival then
+      if nextSlot and a.team==1 then
+        s.animating=true
+        replace(s,a,nextSlot)
+        Transfer.start(s,w.actors[a.id],s.ground.trainer,"send",function()
+          s.animating=nil
+          resume(s)
+        end)
+        return
+      elseif nextSlot and a.team==2 and s.ground.rival then
         s.animating=true
         replace(s,a,nextSlot)
         local trainer=a.fieldTrainer or s.ground.rival
@@ -598,8 +606,7 @@ local function advance(s)
     c.actor,c.fallen=shot.actor,shot.actor.label
     c.owner=c.actor.fieldTrainer
     c.groupContinue=not s.wild
-    -- Announce the next opponent before the throw. The cut holds focus
-    -- through the send-out and reveal, then pans back to the player.
+    -- Announce the next opponent before the throw.
     local slot=s.trainerId and not s.rocket and available(s,2,0,1,c.actor.id)
     if slot then
       c.trainerName=Entrance.owner(s,c.actor)
@@ -711,10 +718,6 @@ local function update(s,dt)
     s.clock:set("selector",nil)
     s.clock:set("pause",nil)
   end
-  if s.staticCamera and s.hitLag>0 and (s.pending or w.winner) then
-    dt=consumeLag(s,dt)
-    if dt<=0 then return end
-  end
   if not s.menu then
     Shiny.update(s,dt)
     Flow.advanceBlastVisuals(s,dt)
@@ -815,7 +818,7 @@ local function update(s,dt)
     if s.timer<=0 then s.notice,s.timer=nil,nil end
   end
   if w.winner or s.pending then
-    if a.hp<=0 and not s.finishPlayed and not s.staticCamera then
+    if a.hp<=0 and not s.finishPlayed then
       Cinema.finishShot(s)
       return
     end
@@ -951,7 +954,6 @@ local function update(s,dt)
     inputs=Surface.steerAI(s,inputs)
     if s.aiTeam and s.aiTeam.apply(inputs) then break end
     Sim.step(w,tick,inputs)
-    Cinema.follow(s,tick)
     s.audio:sync()
     Vfx.update(s,tick)
     if not w.winner then Rock.step(w,Sim) end
@@ -965,7 +967,7 @@ local function update(s,dt)
     if s.hitLag>0 and not (w.winner or s.pending) then
       s.accumulator=consumeLag(s,s.accumulator)
     end
-    if (w.winner or s.pending) and not s.staticCamera then
+    if w.winner or s.pending then
       s.accumulator=0
       if a.hp<=0 then Cinema.finishShot(s) else advance(s) end
       break
@@ -980,7 +982,7 @@ local function prepare(g,o,method,opts)
     runTime=0,switchReady=0,ax=1,ay=0,keyboard=true,double=o.double,trainerPic=o.trainerPicId,
     special=o.wildScripted or o.legendary or o.earlyRival or o.firstBattle,leveled={},learn={},total=0,ballIndex=1,participants={}}
   local preferences=settings(o.session)
-  s.staticCamera,s.holdToUse=preferences.staticCamera,preferences.holdToUse
+  s.holdToUse=preferences.holdToUse
   for i,m in ipairs(s.party) do
     if not Pokemon.isEgg(m) and m.hp>0 then
       if not next(book.slots(o.session,m)) then return end
@@ -1059,7 +1061,7 @@ local function prepare(g,o,method,opts)
   s.audio=Sound.new(s)
   s.shinyAppearance=Shiny
   for _,a in ipairs(s.world.actors) do
-    if not s.lesson and not (s.safari and a.team==1) and not (s.ground.rival and a.team==2) then Shiny.start(s,a,1) end
+    if a.team==2 and not s.lesson and not s.ground.rival then Shiny.start(s,a,1) end
   end
   s.drawHud,s.event=UI.hud,Pad.event
   s.close=function(self)
@@ -1097,16 +1099,6 @@ local function prepare(g,o,method,opts)
     if not self.started then
       self.started=true
       Entrance.start(self)
-      if self.ground.rival then
-        local w=self.world
-        local other=w.actors[self.soloPairs and 3 or 4]
-        local function second()
-          if other then Transfer.start(self,other,other.fieldTrainer,"send",function()self.intro=0 end) else self.intro=0 end
-        end
-        if other then other.withdrawn=true end
-        self.intro=1.15
-        Transfer.start(self,w.actors[2],w.actors[2].fieldTrainer,"send",second,self.ground.retreatDuration or .82)
-      end
     end
     dt=self.clock:step(dt)
     update(self,dt)

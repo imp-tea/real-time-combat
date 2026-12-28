@@ -8,6 +8,7 @@ local function ease(t) t=clamp(t); return t*t*(3-2*t) end
 function T.start(s,actor,trainer,mode,done,delay)
   assert(trainer and not s.transfer,"Overlapping Pokemon transfers")
   s.transfer={actor=actor,trainer=trainer,mode=mode,time=-(delay or 0),
+    side=actor.x<trainer.x and -1 or 1,
     duration=mode=="send" and .9 or .7,done=done}
   s.attack,s.dodge=nil,nil
   -- Combat is frozen during transfer, so the next cast ID is the first
@@ -47,10 +48,12 @@ end
 
 -- The control point bends the arc above the endpoints and slightly sideways
 -- on vertical throws. Endpoints always follow actual trainer/sprite positions.
-function T.point(ax,ay,bx,by,t)
+function T.point(ax,ay,bx,by,t,side)
   local dx,dy=bx-ax,by-ay
-  local lift=math.min(44,12+math.sqrt(dx*dx+dy*dy)*.20)
-  local cx,cy=(ax+bx)/2+dy*.18,(ay+by)/2-lift
+  local lift=math.min(44,20+math.sqrt(dx*dx+dy*dy)*.20)
+  -- Bow away from the throwing hand so the trail clears the trainer's face.
+  local bend=math.min(16,math.abs(dy)*.32)*side
+  local cx,cy=(ax+bx)/2+bend,(ay+by)/2-lift
   local u=1-t
   return u*u*ax+2*u*t*cx+t*t*bx,u*u*ay+2*u*t*cy+t*t*by
 end
@@ -60,26 +63,40 @@ function T.drawBeam(transfer,ax,ay,bx,by)
   local t=T.progress(transfer)
   if t>.58 then return end
   local head=math.min(1,t/.45)
-  local tail=transfer.mode=="send" and math.max(0,head-.35) or math.min(1,head+.35)
+  local send=transfer.mode=="send"
+  local tail=send and math.max(0,head-.85) or math.min(1,head+.85)
   local fade=1-ease((t-.45)/.13)
+  if not send then fade=fade*ease(t/.08) end
   local g=love.graphics
   g.push("all")
   g.setLineStyle("rough")
-  g.setBlendMode("add")
-  for _,layer in ipairs({{width=8,alpha=.10},{width=4,alpha=.3},{width=1,alpha=.95}}) do
-    g.setLineWidth(layer.width)
-    for i=1,20 do
-      local start=tail+(head-tail)*(i-1)/20
-      local finish=tail+(head-tail)*i/20
-      local x1,y1=T.point(ax,ay,bx,by,start)
-      local x2,y2=T.point(ax,ay,bx,by,finish)
-      g.setColor(1,.94,.55,layer.alpha*fade*i/20)
-      g.line(x1,y1,x2,y2)
+  g.setLineJoin("bevel")
+  local x,y=T.point(ax,ay,bx,by,head,transfer.side)
+  -- Short throws can be just a few native pixels. Draw a connected path
+  -- with a solid gold core so the terrain can't wash out the additive glow.
+  if head~=tail then
+    local path={}
+    for i=0,16 do
+      local px,py=T.point(ax,ay,bx,by,tail+(head-tail)*i/16,transfer.side)
+      path[#path+1],path[#path+2]=px,py
     end
+    g.setBlendMode("add")
+    g.setColor(1,.75,.12,.18*fade)
+    g.setLineWidth(6)
+    g.line(path)
+    g.setBlendMode("alpha")
+    g.setColor(1,.62,.06,.84*fade)
+    g.setLineWidth(3)
+    g.line(path)
+    g.setColor(1,1,.54,fade)
+    g.setLineWidth(1)
+    g.line(path)
   end
-  local x,y=T.point(ax,ay,bx,by,head)
-  g.setColor(1,.92,.45,.20*fade); g.circle("fill",x,y,6)
-  g.setColor(1,.98,.80,fade); g.circle("fill",x,y,2)
+  g.setBlendMode("add")
+  g.setColor(1,.85,.21,.25*fade); g.circle("fill",x,y,6)
+  g.setBlendMode("alpha")
+  g.setColor(1,.81,.12,fade); g.circle("fill",x,y,3)
+  g.setColor(1,1,.82,fade); g.circle("fill",x,y,2)
   g.pop()
 end
 

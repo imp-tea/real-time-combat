@@ -54,3 +54,34 @@ for j,lid in ipairs({4,2,3}) do
   assert(stage.find(battle)==objects[lid])
 end
 print("PASS staging single rematch, speaker identity, ambiguous event and knockout slots")
+
+-- Exercise the same transfer clock for a recall and the next send-out.
+-- Both directions must trace the same arc, even on short, vertical throws.
+local transfer=dofile(dir.."transfer.lua")
+local trainer={x=64,y=48}
+for _,x in ipairs({40,64,88}) do
+  local a={x=x,y=72,withdrawn=true}
+  local cries=0
+  local s={world={nextAttack=5},audio={cry=function(_,actor,reason)
+    assert(actor==a and reason=="send")
+    cries=cries+1
+  end}}
+  transfer.start(s,a,trainer,"send",nil,.25)
+  local sent=s.transfer
+  assert(not a.withdrawn and a.firstIncomingCast==5 and transfer.pose(sent).alpha==0)
+  transfer.update(s,.25)
+  assert(sent.time==0 and cries==0)
+  local ax,ay=trainer.x+sent.side*6,trainer.y-3
+  local bx,by=a.x,a.y-10
+  local mx,my=transfer.point(ax,ay,bx,by,.5,sent.side)
+  assert((mx-trainer.x)*sent.side>0 and my<math.min(ay,by))
+  transfer.update(s,.65)
+  assert(transfer.pose(sent).alpha==1 and cries==1)
+  transfer.update(s,.26)
+  assert(not s.transfer and not a.withdrawn and cries==1)
+  transfer.start(s,a,trainer,"recall")
+  assert(transfer.progress(s.transfer)==1 and s.transfer.side==sent.side)
+  transfer.update(s,.7)
+  assert(not s.transfer and a.withdrawn and cries==1)
+end
+print("PASS arcing send-out, delayed reveal, single cry and recall")

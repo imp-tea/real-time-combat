@@ -36,10 +36,6 @@ function UI.update(s,dt)
   end
   s.meters:update(dt)
   s.portraits:update(dt)
-  if not s.cut and not s.lesson and not s.returnPan and not s.returnedToField then
-    s.walkSpeed=s.safari and 53 or a.walkSpeed or a.speed
-    if s.transfer or s.safari or s.towerGhost=="hidden" then Cinema.follow(s,dt,s.intro>0 and s.transfer and s.transfer.time>=0) end
-  end
   Camera.frame(s,view)
 end
 local Font=require("src.ui.game3.frlg_font")

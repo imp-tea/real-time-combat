@@ -112,7 +112,7 @@ function Impact.hit(s,target,attack,damage,tune,armored,hitIndex)
       flash=.12*math.min(1,damage/math.max(1,target.maxHP)/.25)}
     -- Round resolution clears active attacks. Retain only the cast actually
     -- on the field at contact, never a projectile's already-finished windup.
-    if target.hp<=0 and not s.unionSeat and not s.staticCamera then
+    if target.hp<=0 and not s.unionSeat then
       for _,actor in ipairs(s.world.actors) do
         if actor.attack==attack then
           local cast={}
@@ -141,20 +141,15 @@ function Impact.consume(s,budget)
   return budget-held
 end
 
-local shake={{1,0},{-1,1},{0,-1},{1,1},{-1,0},{0,1},{1,-1},{-1,-1}}
-function Impact.screen(s)
+function Impact.flash(s)
   local c=s.cut
   if c and c.contact then
-    return 0,0,c.contact.flash*math.max(0,1-c.time/.04),c.contact.color
+    return c.contact.flash*math.max(0,1-c.time/.04),c.contact.color
   end
   local f=s.hitFeedback
-  if s.hitLag<=1e-8 or not f then return 0,0,0 end
+  if s.hitLag<=1e-8 or not f then return 0 end
   local q=math.min(1,f.age/f.duration)
-  local offset=shake[math.floor(f.age*60)%#shake+1]
-  local pixels=math.max(1,math.ceil(f.power*(1-.5*q)))
-  -- With procedural effects enabled, camera motion comes from vfx trauma.
-  if s.vfx and s.vfx.enabled then pixels=0 end
-  return offset[1]*pixels,offset[2]*pixels,f.flash*(1-.65*q),f.color
+  return f.flash*(1-.65*q),f.color
 end
 
 -- Only the native fixed simulation pauses. Game:update still services audio,

@@ -1,6 +1,6 @@
 -- Opening shots and dialogue run on presentation time, before AI, damage,
 -- escape timers or player actions. The bridge already chose battle music.
-local module,lib,Cinema,Groups,Ghost,Vfx,bindings=...
+local module,lib,Cinema,Groups,Ghost,Vfx,bindings,Transfer=...
 local Text=require("src.core.game3.scripting.text_ir")
 local function paginate(text)
   local ir=type(text)=="table" and text or Text.fromAscii(text or "")
@@ -36,9 +36,41 @@ function E.closing(s,gain)
   if not s.exhibition then pages[#pages+1]="You won $"..gain.."!" end
   return pages
 end
+-- Kanto Rush's lead is already following the trainer. In the standalone
+-- mod the whole party starts in its balls. Use the regular switch clock
+-- for each throw, including both allies in a two-on-two battle.
+local function sendTeam(s,team,delay)
+  local index=0
+  local function sendNext()
+    local actor
+    repeat
+      index=index+1
+      actor=s.world.actors[index]
+    until not actor or actor.team==team
+    if not actor then
+      if team==1 then
+        s.intro=0
+        if s.group or s.tutorial then Tutorial.update(s) end
+      end
+      return
+    end
+    local trainer=team==1 and s.ground.trainer or actor.fieldTrainer
+    Transfer.start(s,actor,trainer,"send",sendNext,delay)
+    delay=nil
+  end
+  sendNext()
+end
+
 function E.start(s)
   if s.lesson then return end
   local actors=s.world.actors
+  if not s.safari then
+    s.intro=1
+    for _,a in ipairs(actors) do
+      if a.team==1 or s.ground.rival then a.withdrawn=true end
+    end
+    if s.ground.rival then sendTeam(s,2,s.ground.retreatDuration) end
+  end
   s.firstBattle=s.encounter.firstBattle
   s.introPrompt=not s.wildIntro
   if s.wild then
@@ -90,7 +122,11 @@ function E.step(s,dt)
     Cinema.updateWild(s,dt,Vfx)
     Vfx.update(s,dt)
   end
-  if not s.wildIntro and (s.group or s.tutorial) then Tutorial.update(s) end
+  if s.intro>0 and not s.wildIntro and not s.introPrompt then
+    sendTeam(s,1)
+  elseif not s.wildIntro and (s.group or s.tutorial) then
+    Tutorial.update(s)
+  end
   return true
 end
 return E

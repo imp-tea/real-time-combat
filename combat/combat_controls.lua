@@ -40,23 +40,6 @@ return function(K,Loadout,Items,Style,bindings,hold)
   return {name=name,cooldown=cooldown,fraction=math.min(1,cooldown/math.max(.001,t.cooldown)),
    tired=a.stamina<cost or unavailable~=nil,usable=cooldown<=0 and a.stamina>=cost and not unavailable and a.hp>0 and not a.dodge and not K.behaviors.blocked(a,'attack',key) and not a.attack and not a.chargingHydro,active=active,held=s.held[buttons[i]],charge=charge,ready=charge>=1-1e-7}
  end
- -- Rasterized quarter discs: a one-pixel cross separates them, and a
- -- three-pixel rounded inner corner softens each tip. No shared backing.
- local spans,mask={},{}
- for y=0,13 do
-  for x=0,15 do
-   local u,v=16-x-.5,14-y-.5
-   if u*u+v*v<=18*18 and not(u<3 and v<3 and (u-3)^2+(v-3)^2>9)then
-    spans[#spans+1]={x,y};mask[x..','..y]=true
-   end
-  end
- end
- -- Keep the outline inside each rasterized quadrant so the one-pixel gaps
- -- and rounded inner corners stay intact.
- for _,p in ipairs(spans)do
-  local x,y=p[1],p[2]
-  p.edge=not(mask[(x-1)..','..y]and mask[(x+1)..','..y]and mask[x..','..(y-1)]and mask[x..','..(y+1)])
- end
  local function fit(value,limit)
   if Font.measure(value,{small=true})<=limit then return value end
   while #value>0 and Font.measure(value..'...',{small=true})>limit do value=value:sub(1,-2)end
@@ -105,22 +88,8 @@ return function(K,Loadout,Items,Style,bindings,hold)
    s.hud:mark(qx,qy,16,14)
    local pressed=(s.movePress and (s.movePress[i]or 0)>love.timer.getTime())or st.held
    local alpha=(st.usable or st.active)and .96 or .36
-   local fill=pressed and Style.edge or Style.cream
-   g.setColor(fill[1],fill[2],fill[3],pressed and .96 or alpha)
-   for _,p in ipairs(spans)do
-    g.rectangle('fill',qx+(right and 15-p[1]or p[1]),qy+(lower and 13-p[2]or p[2]),1,1)
-   end
-   g.setColor(Style.ink[1],Style.ink[2],Style.ink[3],pressed and 1 or math.max(.6,alpha))
-   for _,p in ipairs(spans)do if p.edge then
-    g.rectangle('fill',qx+(right and 15-p[1]or p[1]),qy+(lower and 13-p[2]or p[2]),1,1)
-   end end
-   -- Thin warm rim keeps all four pieces legible against dark scenery.
-   g.setColor(Style.rim[1],Style.rim[2],Style.rim[3],alpha)
-   for _,p in ipairs(spans)do if not p.edge and not mask[p[1]..','..(p[2]-2)]then
-    g.rectangle('fill',qx+(right and 15-p[1]or p[1]),qy+(lower and 13-p[2]or p[2]),1,1)
-   end end
    local icon=icons.action(buttons[i],s.keyboard,true)
-   icons.draw(icon,qx+(right and -1 or 1),qy+(pressed and 2 or 1),16,pressed and 1 or math.max(.62,alpha))
+   icons.draw(icon,qx,qy+(pressed and 2 or 1),16,pressed and 1 or math.max(.62,alpha))
    if st.active then
     g.setColor(Style.gold);g.rectangle('fill',qx+3,qy+12,10,1)
    end
@@ -138,7 +107,7 @@ return function(K,Loadout,Items,Style,bindings,hold)
   end
  end
  function C.drawTrainerArrow(s,a,width,height)
-  -- Use the fighter's bearing even when target lock pulls the camera toward a foe.
+  -- Point from the fighter toward the trainer.
   local red=s.ground.trainer
   local dx,dy=K.sim.normalize(red.x-a.x,red.y-a.y)
   local cx,cy=width/2,height/2

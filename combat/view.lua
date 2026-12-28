@@ -1,6 +1,4 @@
 local BallOpen=require("src.core.game3.battle.ball_open")
-local Renderer = require("src.render.Renderer")
-local Zoom = require("src.render.Zoom")
 local GameViewport = require("src.render.GameViewport")
 local Font = require("src.ui.game3.frlg_font")
 local Chrome = require("src.ui.game3.chrome")
@@ -236,27 +234,37 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         end
       end
     end
-    if s.ground.rival then
+    -- Turn the rendered trainer toward the landing without changing the
+    -- direction the field script expects when combat ends.
+    local moving=s.transfer
+    local facing
+    if moving and moving.time>=0 then
+      local a,trainer=moving.actor,moving.trainer
+      facing=ground.facing(a.x-trainer.x,a.y-trainer.y,"down")
+    end
+    if s.ground.rival or facing then
       local t=trainerProgress
       for i,native in ipairs(list) do
         local body=native.kind=="player" and s.ground.trainer
-          or (native.eventObject==s.ground.rival.npc and s.ground.rival)
+          or (s.ground.rival and native.eventObject==s.ground.rival.npc and s.ground.rival)
           or (s.ground.partner and native.eventObject==s.ground.partner.npc and s.ground.partner)
         if body then
           local sprite={}
           for k,v in pairs(native) do sprite[k]=v end
-          local x,y,dx,dy=ground.pathPosition(body.path,t)
+          local x,y,dx,dy=trainerPosition(body)
           sprite.x,sprite.y=s.ground.ox+x-8,s.ground.oy+y-8
           sprite.sortY=sprite.y
           local returning=s.cut and s.cut.phase=="toField"
           local other=body==s.ground.trainer and s.ground.rival or s.ground.trainer
-          if t<1 and (not returning or t>0)then
+          if facing and body==moving.trainer then
+            sprite.facing=facing
+          elseif t<1 and (not returning or t>0)then
             sprite.facing=ground.facing(returning and -dx or dx,returning and -dy or dy,native.facing)
             local step=math.floor((#body.path-1)*16*t/4)
             sprite.walkPhase=step%2;sprite.stepFlip=step%4>=2
           elseif returning then
             sprite.facing=ground.facing(other.startX-body.startX,other.startY-body.startY,native.facing)
-          elseif body~=s.ground.trainer then
+          else
             sprite.facing=ground.facing(other.x-body.x,other.y-body.y,native.facing)
           end
           list[i]=sprite
@@ -809,14 +817,23 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         end
       end)
     end
-    if s.transfer then
-      local moving=s.transfer
+    if facing then
       local actor=moving.actor
       local tx,ty=trainerPosition(moving.trainer)
+      -- The field coordinates mark the tile centre. Launch from the hand
+      -- on the facing side, just above the trainer's waist.
+      tx=tx+moving.side*6
+      ty=ty-(facing=="up" and 7 or 3)
       local height=lib.bodies[tostring(actor.species)].idle_height
       add(actor.x,actor.y,function(x,y)
-        transfer.drawBeam(moving,x+tx-actor.x,y+ty-actor.y-13,x,y-height*.5)
-      end,math.max(actor.y,ty)+1)
+        local ax,ay=x+tx-actor.x,y+ty-actor.y
+        local bx,by=x,y-height*.5
+        -- Fade portraits that would cover a trainer's throw or recall.
+        local mx,my=transfer.point(ax,ay,bx,by,.5,moving.side)
+        local left,top=math.min(ax,mx,bx),math.min(ay,my,by)
+        s.hud:protect(left-6,top-6,math.max(ax,mx,bx)-left+12,math.max(ay,my,by)-top+12)
+        transfer.drawBeam(moving,ax,ay,bx,by)
+      end,math.max(actor.y,moving.trainer.y)+1)
     end
     if s.safari and s.safari.pilot and not ball and not s.returnPan then safariView.actors(s,add,lib) end
     if s.safari and s.safari.toss then
@@ -861,7 +878,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     end
     if fx then
       -- Lights, sparks and debris draw last in the below-canopy layer
-      -- (subpriority -1), including through knockout camera pans.
+      -- (subpriority -1), including during knockouts.
       local over=add(0,0,function(x,y)fx:drawOver(x,y)end)
       over.kind='combat_vfx';over.fixedPriority,over.priority,over.subpriority=true,2,-1
     end
@@ -1239,44 +1256,9 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
   function view.fieldBody(id,facing,age,x,y,alpha,shiny)
     return drawClip(clips[id],facing,age,x,y,true,alpha,nil,shiny)
   end
-  function view.field(s,width,height)
-    if s.safari and (s.returnPan and s.returnPan.atField or not s.returnPan and s.returnedToField) then return {} end
-    local projection
-    local vw,vh=width,height
-    if not s.staticCamera and (s.framing or s.cut) then
-      local zoom,wide=cinematic.zoom(s,width,height,Zoom.scale(Renderer:fitScale()))
-      vw,vh=width/zoom,height/zoom
-      -- Leave a pixel on either edge for the fractional camera offset.
-      projection={width=2*math.ceil(width/(2*wide))+2,height=2*math.ceil(height/(2*wide))+2,zoom=zoom}
-    end
-    local x,y=cinematic.camera(s,vw,vh,ground)
-    if s.unionSeat then
-      local function clamp(pos,size)
-        if size>=400 then return (400-size)/2 end
-        return math.max(0,math.min(400-size,pos))
-      end
-      x,y=clamp(x,vw),clamp(y,vh)
-    end
-    -- Visibility and positional audio use the cropped view. Tile drawing,
-    -- weather and surface culling use the fixed-size backing canvas.
-    s.lastCamera={x=x,y=y,width=vw,height=vh}
-    if projection then
-      x,y=x+(vw-projection.width)/2,y+(vh-projection.height)/2
-      local ix,iy=math.floor(x+.5),math.floor(y+.5)
-      projection.dx,projection.dy=ix-x,iy-y
-      x,y,width,height=ix,iy,projection.width,projection.height
-    end
-    s.fieldCanvas={x=x,y=y,width=width,height=height}
-    local blend=cinematic.openingBlend(s)
-    if s.practice and s.returnPan then
-      return {cameraX=x,cameraY=y,cameraBlend=blend,collectActors=function(list) actors(s,list) end}
-    end
-    local dx,dy=impact.screen(s)
-    if s.vfx and s.vfx.enabled then local vx,vy=s.vfx:camera();dx,dy=dx+vx,dy+vy end
-    s.audioCamera={x=s.lastCamera.x+dx,width=vw}
-    return confusionView(s,{projection=projection,cameraX=x+dx,cameraY=y+dy,cameraBlend=blend,
-      worldReach=s.ground.region and s.ground.region.reach,
-      collectActors=function(list) actors(s,list) end})
+  function view.field(s)
+    if s.safari and (s.returnPan and s.returnPan.atField or not s.returnPan and s.returnedToField) then return end
+    return confusionView(s,{collectActors=function(list) actors(s,list) end})
   end
   function view.hud(s,viewport)
     local p=s.returnPan
@@ -1304,7 +1286,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       g.setColor(.10,.13,.17,dim*s.clock.shade)
       g.rectangle("fill",0,0,width,height)
     end
-    local _,_,flash,tint=impact.screen(s)
+    local flash,tint=impact.flash(s)
     if flash>0 then
       tint=tint or {1,.98,.88}
       g.setColor(tint[1],tint[2],tint[3],flash)
@@ -1341,7 +1323,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         local result=({[0]="Draw","Your team wins!","Enemy team wins!"})[s.world.winner]
         text(result,math.floor((width-Font.measure(result,{small=true}))/2),height-14)
       end
-      s.hud:finish(cinematic.hudOpacity(s.cut))
+      s.hud:finish()
       if message then
         local fit=math.min(pw/240,ph/160)
         dialogue(message,width,height,(fit>=1 and math.floor(fit) or fit)/scale,s.cut and s.cut.statWindow)

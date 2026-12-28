@@ -18,7 +18,7 @@ return function(flow)
  end
  function E.returnToField(s,done)
   E.cancelRun(s)
-  s.returnPan={age=0,duration=s.safari and .32 or .8,fade=s.safari~=nil,from=s.lastCamera,done=done}
+  s.returnPan={age=0,duration=s.safari and .32 or .8,fade=s.safari~=nil,done=done}
   s.attack,s.dodge,s.pendingChannel=nil,nil,nil;s.held,s.keys={},{}
   s.clock:set('selector',nil);s.clock:set('pause',nil)
   s.game.input:reset()
@@ -41,8 +41,6 @@ return function(flow)
    end
   end
   if p.age>=p.duration then
-   s.framing=nil
-   if p.toActor then s.focusX,s.focusY=nil,nil end
    s.returnPan=nil;s.returnedToField=true;p.done()
   end
  end

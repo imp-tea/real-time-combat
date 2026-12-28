@@ -10,10 +10,10 @@ The checked-in download in `dist/` works as soon as the repository is public on 
 python3 pack_field.py
 python3 tests/field_package.py --luajit luajit
 python3 pack_field.py --release
-python3 tests/field_package.py --zip dist/field_rush-0.9.1.zip --luajit luajit
-python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --zip dist/field_rush-0.9.1.zip --reference build/combat.rtc --keep-going
+python3 tests/field_package.py --zip dist/field_rush-0.9.2.zip --luajit luajit
+python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --zip dist/field_rush-0.9.2.zip --reference build/combat.rtc --keep-going
 ```
 
 4. Import the intact ZIP, supply Red Rescue Team in the launcher and play a wild and trainer battle on a disposable save. Try an update over an existing installation. Confirm both a preserved assignment and an enabled companion mod.
 5. Review the Git diff, including untracked files. Commit the source, tests, docs, workflow and the audited ZIP and checksum. Push the branch when ready. The [workflow](../.github/workflows/mod.yml) runs its public checks on pull requests and pushes to main.
-6. To publish a GitHub Release, push a tag matching the version, such as `v0.9.1`, on the tested commit. The workflow verifies the version before publishing the two files from `dist/`. The launcher looks for `field_rush-0.9.1.zip`. Check that exact file and its SHA-256 on the release page.
+6. To publish a GitHub Release, push a tag matching the version, such as `v0.9.2`, on the tested commit. The workflow verifies the version before publishing the two files from `dist/`. The launcher looks for `field_rush-0.9.2.zip`. Check that exact file and its SHA-256 on the release page.
