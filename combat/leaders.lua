@@ -54,13 +54,21 @@ local trainerTuning={tempo=.975,reaction=.975,aggression=.06,stamina=1}
 -- FireRed uses separate trainer classes for Blue before the ship, later in
 -- the story, and as Champion (including the rematch).
 local leaderClasses={[84]=true,[87]=true,[81]=true,[89]=true,[90]=true}
+local hoennClasses=...
+if hoennClasses then
+  leaderClasses={
+    [hoennClasses.TRAINER_CLASS_LEADER]=true,
+    [hoennClasses.TRAINER_CLASS_ELITE_FOUR]=true,
+    [hoennClasses.TRAINER_CLASS_CHAMPION]=true
+  }
+end
 -- Tactical difficulty is encounter identity, independent of Classic timing
 -- multipliers. Giovanni's earlier story fights use the boss policy too.
 function L.aiSkill(trainerId,trainerClass,trainerTower)
   -- Facility classes use a different numeric namespace from native trainers.
   if trainerTower then return 'trainer' end
   if not trainerId then return 'wild' end
-  if trainerClass==83 or leaderClasses[trainerClass] or L.movesets[trainerId] or L.lateParties[trainerId] then return 'gym' end
+  if (not hoennClasses and trainerClass==83) or leaderClasses[trainerClass] or L.movesets[trainerId] or L.lateParties[trainerId] then return 'gym' end
   return 'trainer'
 end
 function L.tuning(trainerId,trainerClass)

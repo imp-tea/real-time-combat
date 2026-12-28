@@ -1,11 +1,11 @@
 {
   "id": "field_rush",
   "name": "Real Time Combat",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "api": 3,
   "github": "imp-tea/real-time-combat",
   "game_version": "0.4.20",
-  "games": ["firered"],
+  "games": ["firered", "leafgreen", "ruby", "sapphire", "emerald"],
   "entry": "main.lua",
   "category": "MECHANIC",
   "profile": "overhaul",
@@ -20,5 +20,5 @@
     "size": 33554432,
     "md5": "2100cf6f17e12cd34f1513647dfa506b"
   }],
-  "description": "Fight in real time on the FireRed overworld with Kanto Rush combat. Use a separate save. Requires gen1recomp v0.4.20."
+  "description": "Fight in real time in Kanto and Hoenn with Kanto Rush combat. Use a separate save. Requires gen1recomp v0.4.20."
 }

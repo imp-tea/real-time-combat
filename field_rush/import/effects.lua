@@ -121,7 +121,6 @@ local function extract(id,save)
   return result
 end
 return function(lib,ids,progress)
-  assert(#ids==236,"Incomplete combat effects")
   for i,id in ipairs(ids) do
     local records=cache.record("effects/"..id,function(save) return extract(id,save) end)
     for k,clip in pairs(records) do lib.effects[k]=clip end

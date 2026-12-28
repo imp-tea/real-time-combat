@@ -31,7 +31,7 @@ return function(K,Loadout,Items,Style,bindings,hold)
   local sealed=disabled and (s.world.sameMove and s.world.sameMove(disabled.markedMove,key)or disabled.markedMove==key) and disabled.remaining or 0
   local cooldown=math.max(0,a.cooldowns[key]or 0,sealed)
   local unavailable=s.world.moveUnavailable and s.world.moveUnavailable(a,key)
-  local active=(a.attack and a.attack.key==key)or(a.chargingHydro and a.chargingHydro.key==key)
+  local active=(a.attack and (a.attack.slotKey or a.attack.key)==key)or(a.chargingHydro and a.chargingHydro.key==key)
   local name=recipe.name
   if t.revision=='o_roll' and s.world.rolloutNext then
    local stage=(active and a.attack and a.attack.rolloutUse) or s.world.rolloutNext(a)
@@ -72,17 +72,16 @@ return function(K,Loadout,Items,Style,bindings,hold)
    outlined(line.text,x,y-(i-1)*13,false,math.min(1,2-(s.age-line.at)))
   end
  end
- function C.drawMoves(s,a,width,safariSlots)
-  local count=safariSlots and #safariSlots or 4
+ function C.drawMoves(s,a,width)
   local states,names={},{};local lengths={0,0}
-  for i=1,count do
-   states[i]=safariSlots and safariSlots[i] or C.state(s,a,i);names[i]=fit(states[i].name,60)
+  for i=1,4 do
+   states[i]=C.state(s,a,i);names[i]=fit(states[i].name,60)
    local side=i%2==0 and 2 or 1
    lengths[side]=math.max(lengths[side],Font.measure(names[i],{small=true}))
   end
   local wheelX=width-3-lengths[2]-3-33;local top=3
-  s.moveHud={x=wheelX-3-lengths[1],y=top,w=lengths[1]+lengths[2]+39,h=count<=2 and 14 or 29,slots=states}
-  for i=1,count do
+  s.moveHud={x=wheelX-3-lengths[1],y=top,w=lengths[1]+lengths[2]+39,h=29,slots=states}
+  for i=1,4 do
    local right=i%2==0;local lower=i>2;local st=states[i]
    local qx,qy=wheelX+(right and 17 or 0),top+(lower and 15 or 0)
    s.hud:mark(qx,qy,16,14)
@@ -178,13 +177,11 @@ return function(K,Loadout,Items,Style,bindings,hold)
    local function key(id) return icons.action(id,s.keyboard,true) end
    local resume=icons.action("start",s.keyboard)
    first={"Paused  ",resume.w>32 and key("start") or resume," Resume"}
-   if not s.safari then
-    local actions={s.holdToUse and "Hold " or "",key("x")," Item  ",key("y")," Swap"}
-    if short then second=actions
-    else
-     first[#first+1]="   "
-     for _,part in ipairs(actions) do first[#first+1]=part end
-    end
+   local actions={s.holdToUse and "Hold " or "",key("x")," Item  ",key("y")," Swap"}
+   if short then second=actions
+   else
+    first[#first+1]="   "
+    for _,part in ipairs(actions) do first[#first+1]=part end
    end
   end
   local w=math.max(icons.width(first),second and icons.width(second) or 0)+8

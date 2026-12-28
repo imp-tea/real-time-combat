@@ -8,6 +8,7 @@ from move_batches import load_batches, FX_ROLES
 from rom import TYPES, ALIASES, SPECIAL, PHYSICAL, SPECIAL_ATTACK, SKETCH_IDS, TUTORS
 from shiny import REFERENCES
 from sprites import POSTGAME
+from hoenn import extend
 
 
 class Slots(dict):
@@ -51,4 +52,5 @@ def export():
                   loadouts=read(rules / "story-loadouts.json"), shiny=REFERENCES,
                   labels=read(rules / "animation-labels.json"), policy=read(rules / "policy.json"),
                   fit=read(rules / "overrides.json")["overrides"])
+    extend(result)
     return json.dumps(result, separators=(",", ":"), ensure_ascii=False, allow_nan=False)

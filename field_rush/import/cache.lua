@@ -6,16 +6,19 @@ local function digest(bytes)
   return love.data.encode("string","hex",love.data.hash("sha256",bytes))
 end
 local info=assert(mod.imports:info("pmd"))
-local prefix="firered/"
--- The engine has one supported FireRed revision. Pin the compiler and the
--- PMD digest as well as the rules, including for interrupted builds.
-local inputs={"rtc1",assert(info.md5)}
+local versionId=require("src.core.GameVersion").get()
+local prefix=versionId.."/"
+-- Portraits, tutors and move data vary by game. The engine stamps the ROM
+-- SHA-1 under md5 in older caches and romSha1 in newer ones.
+local meta=assert(require("src.import.CacheFs").readActive("data/generated/gba/meta.json"))
+local revision=meta:match('"romSha1"%s*:%s*"(%x+)"') or meta:match('"md5"%s*:%s*"(%x+)"')
+local inputs={"rtc2",versionId,assert(revision,"Missing game ROM identity"),assert(info.md5)}
 for _,file in ipairs({"rules.json","catalog_json.lua","import/encode.lua","import/rom.lua","import/shiny.lua","import/bodies.lua",
   "import/moves.lua","import/recipes.lua","import/fitting.lua","import/effects.lua","import/variants.lua"}) do
   inputs[#inputs+1]=digest(assert(mod:read(file)))
 end
 local version=digest(table.concat(inputs,"/"))
-local cache={rebuilt=0,reused=0}
+local cache={rebuilt=0,reused=0,revision=revision}
 local function write(name,bytes)
   local ok,err=store:write(prefix..name,bytes)
   assert(ok,err or "Could not save combat data. Check free disk space.")

@@ -70,7 +70,7 @@ return function(K,Stamina)
   local released=w.onAttackReleased
   w.onAttackReleased=function(a,c,r)
    if not c.mirrored then
-    a.lastReleasedMove=c.key
+    a.lastReleasedMove=c.slotKey or c.key
     if a.statuses.charged and r.move_type=='ELECTRIC' and B.config(r).damage>0 then
      c.chargeBoost=1.5;a.statuses.charged=nil
     end

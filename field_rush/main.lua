@@ -1,56 +1,41 @@
--- FireRed v0.4.20. Let the native bridge prepare its party and writeback
+-- Game3 v0.4.20. Let the native bridge prepare its party and writeback
 -- closure, then replace only the synchronous start of a supported encounter.
 return function(mod)
   local function load(name,...)
     return assert(loadstring(assert(mod:read(name)), "@"..name))(...)
   end
+  local gameProfile=require("src.core.game3.profile").active()
+  local kanto=gameProfile.family=="frlg"
   local data=load("data.lua",mod,load)
   local preparation=mod.exports.preparation
   mod.hooks:wrap("core.update",function(next,g,dt)
     if preparation.ready then return next(g,dt) end
     data.step()
   end)
-  load("safari_overworld.lua","text",mod)
-  -- Import only the two retired services and dialogue for field mechanics.
-  local lines,Text,Space,retire=load("field_dialogue.lua")
-  local stock={["0817e6f6"]=true,["0819214c"]=true,["0819f71f"]=true, -- party share
-    ["0819f8e0"]=true,["081a3e87"]=true,["0819f217"]=true} -- flight, trades, fishing
-  lines["0818d53b"]="It's a posted notice… Open KNOWN MOVES with M or LB to set your battle moves. Choose Options there to change your controls."
-  mod.events:on("game.ready",function()
-    local bundle=Space.ensureBundle(nil)
-    retire(bundle)
-    local text=bundle.text
-    for address,line in pairs(lines) do
-      local key="g3:"..address
-      if not stock[address] and text[key] then text[key]=Text.fromAscii(line) end
-    end
-    text.gText_RestoreWhichMove=Text.fromAscii("Restore PP to which move?")
-    local replace=Text.fromAscii("{STR_VAR_1} wants to learn\\n{STR_VAR_2}.\\pAll four PP move slots are full.\\nField moves use KNOWN MOVES.\\pReplace a PP move with\\n{STR_VAR_2}?")
-    text.gText_PkmnNeedsToReplaceMove,text.gText_MonIsTryingToLearnMove=replace,replace
-  end)
+  -- Only the original FireRed revision uses these exact script addresses.
+  local scriptAddresses=data.revision==require("src.core.GameVersion").info("firered").sha1
+  if scriptAddresses then
+    -- Import only the two retired services and dialogue for field mechanics.
+    local lines,Text,Space,retire=load("field_dialogue.lua")
+    local stock={["0817e6f6"]=true,["0819214c"]=true,["0819f71f"]=true, -- party share
+      ["0819f8e0"]=true,["081a3e87"]=true} -- flight, trades
+    lines["0818d53b"]="It's a posted notice… Open KNOWN MOVES with M or LB to set your battle moves. Choose Options there to change your controls."
+    mod.events:on("game.ready",function()
+      local bundle=Space.ensureBundle(nil)
+      retire(bundle)
+      local text=bundle.text
+      for address,line in pairs(lines) do
+        local key="g3:"..address
+        if not stock[address] and text[key] then text[key]=Text.fromAscii(line) end
+      end
+      text.gText_RestoreWhichMove=Text.fromAscii("Restore PP to which move?")
+      local replace=Text.fromAscii("{STR_VAR_1} wants to learn\\n{STR_VAR_2}.\\pAll four PP move slots are full.\\nField moves use KNOWN MOVES.\\pReplace a PP move with\\n{STR_VAR_2}?")
+      text.gText_PkmnNeedsToReplaceMove,text.gText_MonIsTryingToLearnMove=replace,replace
+    end)
+  end
   local screen = "FieldRushBattle"
   local profile=load("profile.lua",mod,load)
-  local engine, active, adapter, park
-  local balance=load("balance.lua")
-  mod.hooks:wrap("exp.gain",function(next,ctx)
-    local amount=next(ctx)
-    if active and ctx.battle and ctx.battle.fieldRush then return balance.experience(amount) end
-    return amount
-  end)
-  local function visiting(game)
-    local session=game.session
-    return session and (session.map or ""):match("^FR_SAFARI_ZONE_") and
-      require("src.core.game3.safari").isActive(session)
-  end
-  mod.hooks:wrap("movement.speed",function(next,frames,ctx)
-    local speed=next(frames,ctx)
-    if park then return park.speed(speed) end
-    return speed
-  end)
-  mod.hooks:wrap("encounter.roll",function(next,pool,ctx)
-    if park and mod.exports.wildlife and ctx.mapId==mod.exports.wildlife.map and visiting(mod.game) then return nil end
-    return next(pool,ctx)
-  end)
+  local engine, active, adapter
   local function runtime()
     engine=engine or load("field.lua",mod,load,profile,data)
     return engine
@@ -73,7 +58,8 @@ return function(mod)
   mod.events:on("pokemon.level_up",learned)
   local function eligible(o,f)
     if not f or not o or not (o.wild or o.trainerId or f.trainerId) then return false end
-    for _,k in ipairs({"link","multi","spectate","frontier","frontierFoeHalf","partner",
+    if not kanto and o.oldManTutorial then return false end
+    for _,k in ipairs({"safari","link","multi","spectate","frontier","frontierFoeHalf","partner",
       "ghostBattle","battleTower","eReader","secretBase",
       "firstBattleKind","tutorialKind",
       "headless","autoFight","pokedude","facility","unionRoom"}) do
@@ -99,7 +85,6 @@ return function(mod)
         elseif active.event(active,e) then return true end
       end
       if not active and adapter and g.session then
-        if park and park.event(g,e) then return true end
         if engine and engine.book.event(g,e) then return true end
         if e.phase=="pressed" and (e.key=="m" or e.button=="leftshoulder") then
           if runtime().book.open(g,e.key~=nil) then return true end
@@ -111,7 +96,6 @@ return function(mod)
   mod.hooks:wrap("render.hud",function(next,g,v)
     next(g,v)
     if not preparation.ready then return data.draw(v) end
-    if park and not active and not mod.exports.book then park.hud(g,v) end
     if engine then engine.book.hud(g,v) end
     local s=active
     if s and s.game==g and not s.failed then
@@ -128,18 +112,6 @@ return function(mod)
     profile.install()
     load("training.lua",mod,runtime)
     local Safari=require("src.core.game3.safari")
-    local enter=Safari.enter
-    function Safari.enter(session,...)
-      local result=enter(session,...)
-      -- EnterSafariMode calls enter() without arguments. Reset every paid
-      -- visit, including a second one after timing out in the same game.
-      session=session or require("src.core.game3.runtime").getSession()
-      if result and session and mod.game.session==session and mod.game.mods.exports.field_rush==mod.exports then
-        session.safari.secondsLeft=480
-        if session.modData then session.modData.fieldRushWildlife=nil end
-      end
-      return result
-    end
     local bridge=require("src.core.game3.battle_bridge")
     local battle=require("src.core.game3.battle")
     -- The bridge drops the encounter method. Follow the original table
@@ -153,7 +125,6 @@ return function(mod)
       return enc,reason
     end
     function rolls.rollFishing(id,rod,...)
-      if mod.exports.wildlife and id==mod.exports.wildlife.map and visiting(mod.game) then return nil end
       local enc,reason=fish(id,rod,...)
       if enc then origins[enc]="rod"..tostring(rod or 0) end
       return enc,reason
@@ -164,7 +135,10 @@ return function(mod)
         return original(owner,g,foe,opts)
       end
       if active and active.session==g.session then return nil,"field battle active" end
-      if not eligible(opts,foe) or not g.session or battle.isActive() then
+      -- The engine also infers Safari battles from a paid visit. Leave
+      -- the bridge, native transition and result callback intact in that case.
+      if not eligible(opts,foe) or not g.session or battle.isActive()
+          or (g.session.safari and (g.session.safari.active or Safari.isActive(g.session))) then
         return original(owner,g,foe,opts)
       end
       -- Retain the previous wrapper for other mods. If another mod defers
@@ -207,10 +181,6 @@ return function(mod)
             if s.roamer then s.writeRoamer(foe) end
             mod.exports.result=result
             o.onDone(result)
-            if result=="no_safari_balls" and g.session==o.session then
-              local safari=require("src.core.game3.safari")
-              if safari.isActive(o.session) then safari.outOfBallsMidBattle(o.session,g) end
-            end
           end
         end
         -- An update or drawing failure must not leave a suspended script.
@@ -266,8 +236,6 @@ return function(mod)
     if game.session then
       if active and active.session~=game.session then active:close();active,mod.exports.active=nil,nil end
       install()
-      if not park and visiting(game) then park=runtime().park() end
-      if park then park.tick(game,dt,active or mod.exports.book) end
     end
   end)
 end

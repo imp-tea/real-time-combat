@@ -15,5 +15,5 @@ ROMs/
 
 # Only this audited, source-only archive is part of the public checkout.
 dist/*
-!dist/field_rush-0.9.2.zip
-!dist/field_rush-0.9.2.zip.sha256
+!dist/field_rush-0.9.3.zip
+!dist/field_rush-0.9.3.zip.sha256

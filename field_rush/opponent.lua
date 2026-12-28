@@ -11,10 +11,14 @@ local trial=module("ai_trial")(false,false,lib.tacticalAI==true)
 local tactical=module("tactical_ai")(K,model,Stamina.dodgeCost,module("ai_behavior"),trial,module("ai_prediction"))
 local ai=module("wild_ai")(K.sim,Ground,Loadout.cost,K.behaviors,Stamina.dodgeCost,tactical)
 local stock=module("ai_items_runtime")(K,Items,module("ai_items")(K,model),trial)
-local leaders=module("leaders")
-leaders.movesets=module("gym_movesets")
-leaders.lateParties=module("late_boss_parties")
-leaders.validate(lib)
+-- Trainer and class numbers overlap between regions.
+local hoenn=require("src.core.game3.profile").active().family=="rse"
+local leaders=module("leaders",hoenn and require("src.core.game3.constants").active().trainer_classes.byName)
+if not hoenn then
+  leaders.movesets=module("gym_movesets")
+  leaders.lateParties=module("late_boss_parties")
+  leaders.validate(lib)
+end
 local Team=module("ai_team_runtime")(K,Flow,trial)
 local M={brain=ai}
 function M.roster(s,o,rows)
@@ -39,7 +43,7 @@ function M.moves(s,m,slot)
   if s.boss then return leaders.moves(lib,s.trainerId,Pokemon.national(m.species),slot) end
   if s.nativeRoster or s.wild and not s.towerGhost or s.exhibition then
     local owner=s.foeHalf and slot>s.foeHalf and s.trainerIdB or s.trainerId
-    local moves=Loadout.enemy(m,owner,s.exhibition)
+    local moves=Loadout.enemy(m,owner,s.exhibition,s.hoenn)
     if #moves>0 then return moves end
   end
 end

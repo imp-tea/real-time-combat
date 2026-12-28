@@ -1,22 +1,22 @@
-# Install Real Time Combat 0.9.2
+# Install Real Time Combat 0.9.3
 
-Use [gen1recomp v0.4.20](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.20) and your own uncompressed copies of **FireRed** (US English v1.0) and **Pokémon Mystery Dungeon Red Rescue Team** (USA/Australia, 32 MiB). Both game files stay on your device.
+Use [gen1recomp v0.4.20](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.20) and your own uncompressed copies of an English **FireRed, LeafGreen, Ruby, Sapphire or Emerald** ROM supported by the engine and **Pokémon Mystery Dungeon Red Rescue Team** (USA/Australia, 32 MiB). Both game files stay on your device.
 
-1. Import FireRed normally in the launcher. Skip this step if FireRed is already playable.
-2. Keep `field_rush-0.9.2.zip` intact. Choose **Mods → Import mod .zip** and select that file. If you already have Real Time Combat, replace the installed version.
+1. Import your game in the launcher. Skip this step if it is already playable.
+2. Keep `field_rush-0.9.3.zip` intact. Choose **Mods → Import mod .zip** and select that file. If you already have Real Time Combat, replace the installed version.
 3. Select **Real Time Combat → Imported files (1 required) → Choose file**. Select your **Red Rescue Team `.gba`**. The launcher checks the file and keeps a private copy for the mod.
-4. Enable the mod for FireRed. It needs `engine_internals` to run the encounter system. Keep the default flat renderer enabled.
-5. Launch FireRed. **Preparing combat assets** runs before the title screen. The first launch can take a few minutes. Completed work is saved and resumes if you close the game. Later launches load the local cache.
+4. Enable the mod for your chosen game. It needs `engine_internals` to run the encounter system. Keep the default flat renderer enabled.
+5. Launch your game. **Preparing combat assets** runs before the title screen. The first launch can take a few minutes. Completed work is saved and resumes if you close the game. Later launches load the local cache. Each game builds its own cache using the same Red Rescue Team import.
 6. Start with a separate save slot. Stand still and press **M** to choose moves. In battle, advance messages with **Z**, move with **WASD**, dodge with **Space** and attack with **1–4**.
 
 ## Updating or troubleshooting
 
-- **Upgrading from 0.9.1** — Replace the mod in step 2. Skip step 3 if Red Rescue Team is already listed as imported. Your controls and move assignments carry over.
+- **Upgrading from 0.9.1 or 0.9.2** — Replace the mod in step 2. Skip step 3 if Red Rescue Team is already listed as imported. Your controls and move assignments carry over.
 - **Upgrading from 0.9.0** — Keep your saves and choose the Red Rescue Team ROM in step 3. The mod ID stays `field_rush`. You can skip the old builder and `combat.rtc` entirely.
 - **Already imported PMD for another mod** — Select the ROM once for Real Time Combat too. The shared sprite pack omits attack effects and move data.
-- **The launcher asks for combat.rtc** — Verify that the installed mod says 0.9.2. Import the release ZIP above and accept replacement.
+- **The launcher asks for combat.rtc** — Verify that the installed mod says 0.9.3. Import the release ZIP above and accept replacement.
 - **File rejected** — Unzip the game file and check its version. Blue Rescue Team and other regional or modified dumps are unsupported.
-- **Setup paused** — Check free disk space, then press **R** or controller **A** to retry. If a FireRed file is missing, reimport FireRed from the launcher. Restarting the game repairs incomplete or damaged cache entries.
+- **Setup paused** — Check free disk space, then press **R** or controller **A** to retry. If a game file is missing, reimport the affected game from the launcher. Restarting the game repairs incomplete or damaged cache entries.
 
 Keep ROMs, imported files and generated assets private. See the [player guide](https://github.com/imp-tea/real-time-combat/blob/main/docs/guide.md) for controls and compatibility.
 

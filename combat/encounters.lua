@@ -136,7 +136,6 @@ E.habitats={
   FR_ROUTE_8           ={land={habitat(37,16,18,4)}},  -- Vulpix
   FR_POKEMON_MANSION_3F={land={habitat(38,32,36,2)}},  -- Ninetales
   FR_ROUTE_13          ={land={habitat(70,24,27,2)}},  -- Weepinbell
-  FR_SAFARI_ZONE_EAST  ={land={habitat(127,23,28,4),habitat(71,28,32,2)}}, -- Pinsir, Victreebel
   FR_ROUTE_23          ={land={habitat(28,38,42,2)}},  -- Sandslash
   FR_MT_EMBER_EXTERIOR ={land={habitat(126,34,38,4)}}, -- Magmar
   FR_FUCHSIA_CITY      ={rod1={habitat(79,15,20,4)}},  -- Slowpoke, Good Rod
@@ -178,9 +177,6 @@ add("FR_ROUTE_8", "land", {habitat(209,16,20,8), habitat(198,16,20,8)}) -- Snubb
 add("FR_ROUTE_11", "land", {habitat(214,13,16,6)}) -- Heracross
 add("FR_ROUTE_16", "land", {habitat(228,19,23,8)}) -- Houndour
 add("FR_ROUTE_13", "land", {habitat(241,23,27,8)}) -- Miltank
-add("FR_SAFARI_ZONE_EAST", "land", {habitat(203,24,28,8)}) -- Girafarig
-add("FR_SAFARI_ZONE_NORTH", "land", {habitat(234,24,29,8)}) -- Stantler
-add("FR_SAFARI_ZONE_WEST", "water", {habitat(158,20,25,6)}) -- Totodile
 add("FR_ROUTE_12", "rod2", {habitat(211,20,30,10)}) -- Qwilfish
 add("FR_POWER_PLANT", "land", {habitat(239,22,27,6)}) -- Elekid
 add("FR_ROUTE_19", "water", {habitat(222,15,25,10)}) -- Corsola
@@ -209,7 +205,7 @@ for map,methods in pairs(E.habitats) do
   end
 end
 
-local function addKantoHabitats(pool, plan)
+local function addKantoHabitats(pool)
   local methods=E.habitats[pool.map]
   local entries=methods and methods[pool.method=="grass" and "land" or pool.method=="rocks" and "rockSmash" or pool.method]
   if not entries then return end
@@ -222,9 +218,7 @@ local function addKantoHabitats(pool, plan)
   end
   if total~=100 then return end
   for _,entry in ipairs(entries) do
-    -- Older saves can reference this Safari slot by index.
-    local omit = entry.species==71 and plan and plan.omitWildVictreebel
-    if not omit and not present[entry.species] then
+    if not present[entry.species] then
       for point=1,entry.weight do
         local donor=1
         for i=2,#pool.slots do if weights[i]>weights[donor] then donor=i end end
@@ -267,8 +261,8 @@ for room=1,14 do
   sevii["FR_FIVE_ISLAND_LOST_CAVE_ROOM"..room]={land=room<=10 and outerCave or innerCave}
 end
 
-function E.addHabitats(pool, plan)
-  addKantoHabitats(pool, plan)
+function E.addHabitats(pool)
+  addKantoHabitats(pool)
   local methods=sevii[pool.map]
   local pair=methods and methods[pool.method=="grass" and "land" or pool.method=="rocks" and "rockSmash" or pool.method]
   if not pair then return end
@@ -353,6 +347,6 @@ function E.pairOwners(map,tid,objects,sight)
   if #owners==2 then table.sort(owners);return owners end
 end
 function E.wildAllowed(map,dex,session)
-  return type(map)=="string" and dex and dex>=1 and dex<=251
+  return type(map)=="string" and dex and dex>=1 and dex<=386
 end
 return E

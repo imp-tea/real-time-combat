@@ -1,10 +1,10 @@
--- Native FireRed art in compact mirrored corner panels. All crop work is
+-- Native trainer art in compact mirrored corner panels. All crop work is
 -- cached from the imported RGBA metadata; no GPU readback or new artwork.
 return function(Status,Style)
  local Pokemon=require('src.core.game3.pokemon')
  local TrainerPic=require('src.core.game3.trainer_pic')
  local Trainers=require('src.core.game3.scripting.trainers')
- local Constants=require('src.core.game3.constants.firered.trainer_classes').byName
+ local Constants=require('src.core.game3.constants').active().trainer_classes.byName
  local Dataset=require('src.core.game3.dataset')
  local Extract=require('src.import.gba.extract_island1')
  local Chrome=require('src.ui.game3.battle_chrome')
@@ -60,11 +60,18 @@ return function(Status,Style)
  function H:reveal(side)
   self.motion[side].hold=H.holdSeconds
  end
+ local function weatherForm(w,mon)
+  if w.weather and mon and Pokemon.national(mon.species)==351 then
+   return w.library.castform[w.weather.name]
+  end
+ end
  function H:update(dt)
   self.status:update();dt=math.max(0,dt or 0)
   local s=self.s;local lock=s.world.actors[1].lockTarget
-  if s.mon~=self.lastMon then self:reveal(1)end
-  if s.foe~=self.lastFoe or s.targetId~=self.lastTarget or(lock and lock~=self.lastLock)then self:reveal(2)end
+  local ally,foe=weatherForm(s.world,s.mon),weatherForm(s.world,s.foe)
+  if s.mon~=self.lastMon or ally~=self.allyForm then self:reveal(1)end
+  if s.foe~=self.lastFoe or foe~=self.foeForm or s.targetId~=self.lastTarget or(lock and lock~=self.lastLock)then self:reveal(2)end
+  self.allyForm,self.foeForm=ally,foe
   self.lastMon,self.lastFoe,self.lastTarget,self.lastLock=s.mon,s.foe,s.targetId,lock
   if s.transfer then self:reveal(s.transfer.actor.id==1 and 1 or 2)end
   -- Start the half-second hold only when the player actually has control,
@@ -87,13 +94,19 @@ return function(Status,Style)
   local s=self.s;local mon=side==1 and (s.watchedAlly and s.watchedAlly.labMon or s.mon) or s.foe
   local species=Pokemon.monPicSpecies(mon);local shiny=Pokemon.isShiny(mon)
   local trainerId
-  if side==1 then trainerId=s.game.session.gender==1 and Constants.TRAINER_PIC_LEAF or Constants.TRAINER_PIC_RED
+  if side==1 then
+   local female=s.game.session.gender==1
+   if s.hoenn then trainerId=female and Constants.TRAINER_PIC_MAY or Constants.TRAINER_PIC_BRENDAN
+   else trainerId=female and Constants.TRAINER_PIC_LEAF or Constants.TRAINER_PIC_RED end
   elseif s.trainerPic then trainerId=s.trainerPic
   elseif s.trainerId then local t=Trainers.get(s.trainerId);trainerId=t and t.pic end
-  local key=tostring(species)..':'..tostring(shiny)..':'..tostring(trainerId)
+  local body=weatherForm(s.world,mon)
+  local form=body and body.form or 0
+  local pic=species..(form>0 and '_'..form or '')
+  local key=pic..':'..tostring(shiny)..':'..tostring(trainerId)
   local art=self.art[side]
   if not art or art.key~=key then
-   art={key=key,species=species,pokemon=Pokemon.monFrontPic(mon),bounds=cropBounds('pokemon/front/'..species..'.rgba'),trainerId=trainerId}
+   art={key=key,species=species,weatherForm=form,pokemon=Pokemon.monFrontPic(mon,form),bounds=cropBounds('pokemon/front/'..pic..'.rgba'),trainerId=trainerId}
    if trainerId then art.trainer=TrainerPic.front(trainerId);art.trainerBounds=cropBounds('trainers/front/'..trainerId..'.rgba')end
    self.art[side]=art
   end
@@ -206,6 +219,9 @@ return function(Status,Style)
   -- off faces near an edge (notably Snorlax's reclining front portrait).
   local center=image.x+(art.trainer and art.bounds.w<image.w*.8 and math.floor(image.w*.68)or image.w/2)
   local drop=art.trainer and math.min(22,math.max(0,p.fullImageH-22))or 0
+  -- The weather forms have tall crests above a low face. Keep the
+  -- entire portrait above the passive label when the panel opens.
+  if art.weatherForm>0 then drop=math.max(0,p.fullImageH-art.bounds.h-9) end
   local top=artY+drop+math.max(0,math.floor((p.fullImageH-drop-math.min(p.fullImageH-drop,art.bounds.h))/2))
   cutArt(art.pokemon,art.bounds,center,top,image,side==2)
   if a.passiveName then

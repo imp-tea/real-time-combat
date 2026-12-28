@@ -13,7 +13,7 @@ local Stage={}
 for slot,room in ipairs({"LORELEIS","BRUNOS","AGATHAS","LANCES"}) do
   Policy.trainers["FR_POKEMON_LEAGUE_"..room.."_ROOM"]={[409+slot]=1,[734+slot]=1}
 end
-local function base(id)
+local function kantoBase(id)
   local row=Rematches.REMATCHES[Rematches.byAny[id]]
   return row and row[1] or id
 end
@@ -69,6 +69,7 @@ end
 function Stage.find(s)
   local id=s.session.map
   if s.exhibition then return tower(s) end
+  local function base(id) return s.hoenn and id or kantoBase(id) end
   local tid=base(s.trainerId)
   local ctx=Space.vm and Space.vm.ctx
   local speaker=ctx and (ctx.selectedLocalId or ctx.specialVars and ctx.specialVars[0x800F])
@@ -89,7 +90,9 @@ function Stage.find(s)
     first,second=find(tid,s.npcId),find(partner,s.npcIdB)
   elseif s.double then
     local owners=Policy.pairOwners(id,tid,Objects,Sight)
-    for _,rows in pairs(Policy.pairs) do if rows[tid] then partner=tid end end
+    if not s.hoenn then
+      for _,rows in pairs(Policy.pairs) do if rows[tid] then partner=tid end end
+    end
     if owners then
       partner=tid
       first,second=visible(owners[1]),visible(owners[2])

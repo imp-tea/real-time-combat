@@ -49,7 +49,7 @@ def verify(engine, archive, luajit):
             assert not (packed.getinfo(name).external_attr >> 16) & 0o111, name
         m = json.loads(packed.read("manifest.json"))
         assert m["entry"] in names and m["id"] == "field_rush" and m["api"] == 3
-        assert m["game_version"] == pack_field.ENGINE_VERSION and m["games"] == ["firered"]
+        assert m["game_version"] == pack_field.ENGINE_VERSION and m["games"] == ["firered", "leafgreen", "ruby", "sapphire", "emerald"]
         assert m["permissions"] == ["engine_internals"] and m["affects_link"]
         assert m["github"] == "imp-tea/real-time-combat"
         assert archive.name == f"{m['id']}-{m['version']}.zip"

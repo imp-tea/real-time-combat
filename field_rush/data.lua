@@ -6,6 +6,7 @@ local state={label="Reading game data",fraction=0}
 mod.exports.preparation=state
 local decode=load("catalog_json.lua")
 local cache=load("import/cache.lua",mod,decode,load("import/encode.lua"))
+Data.revision=cache.revision
 local library
 local phases={
   ["Preparing fighters"]={0,0.66},

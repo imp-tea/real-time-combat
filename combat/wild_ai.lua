@@ -326,6 +326,17 @@ return function(sim,ground,moveCost,behaviors,dodgeCost,tactical)
   elseif rev=='teleport'then
    if distance>65 or behaviors.blocked(a,'move')or a.statuses.bound or a.statuses.binding then return nil end
    return 1.45,'Teleport away to create space'
+  elseif rev=='assist' then
+   if #w.assistOptions(a)>0 then return 1.35,'Call a teammate move' end
+   return nil
+  elseif rev=='nature_power' then return 1.5,'Use the local terrain'
+  elseif rev=='bide' then
+   if a.hp/a.maxHP>.45 and distance<55 then return 1.25,'Store incoming damage' end
+   return nil
+  elseif rev=='magic_coat' then
+   local last=o.lastReleasedMove and w.library.moves[o.lastReleasedMove]
+   if last and w.coatable(last) then return 1.5,'Reflect a repeated status move' end
+   return nil
   elseif rev=='metronome'then return 1.4,'Prepare a surprise attack'
   elseif rev=='mimic'then
    if a.mimic or not o.lastReleasedMove or not w.copyableMove or not w.copyableMove(w.library.moves[o.lastReleasedMove])then return nil end
@@ -778,7 +789,7 @@ return function(sim,ground,moveCost,behaviors,dodgeCost,tactical)
     local upper=(t.revision=="flow_follow"and 96 or(w.oContactMoves and w.oContactMoves.reach(t)or t.range or 0))+o.hurtRadius-3
     local lower=t.min_range or 0
     if b.pressRange and long and damaging(t) then upper=math.min(upper,math.max(lower+6,b.pressRange+6)) end
-    local needsTarget=t.revision=='flow_follow'or t.revision=='metronome'or t.revision=='mimic'or t.revision=='curse'and w.ghostActor and w.ghostActor(a)
+    local needsTarget=t.revision=='flow_follow'or t.revision=='assist'or t.revision=='nature_power'or t.revision=='metronome'or t.revision=='mimic'or t.revision=='curse'and w.ghostActor and w.ghostActor(a)
     local clear=t.kind=='self'and not needsTarget or not sim.wallTime(w,a.x,a.y,o.x-a.x,o.y-a.y,0)
     if (t.kind=='self'and not needsTarget or distance<=upper and distance>=lower) and clear then
      -- Latency already elapsed in perception. A short deliberate preparation

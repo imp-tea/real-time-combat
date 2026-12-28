@@ -8,7 +8,7 @@ local OwSprites = require("src.core.game3.ow_sprites")
 local BattleUI = require("src.core.game3.battle.ui")
 local g = love.graphics
 
-return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndicator,vines,electric,emitters,attackIndicator,spriteFitting,setupMoves,zoneMoves,trickMoves,finisherMoves,combatControls,complexMoves,mistyStats,statusTiming,battleFlow,shotMoves,groundZones,water,highlight,vermilion,finale,confusionView,towerGhost,safariView,safariPilot,flames,steelMoves,dragonMoves,moveArt)
+return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndicator,vines,electric,emitters,attackIndicator,spriteFitting,setupMoves,zoneMoves,trickMoves,finisherMoves,combatControls,complexMoves,mistyStats,statusTiming,battleFlow,shotMoves,groundZones,water,highlight,vermilion,finale,confusionView,towerGhost,flames,steelMoves,dragonMoves,moveArt)
   local waterMoves=water.Moves
   local electricMoves=electric.Moves
   local clips, images, quads = {}, {}, {}
@@ -24,6 +24,19 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
   local function drawClip(clip,facing,age,x,y,loop,alpha,offsetScale,shiny,form,frost,steelCast)
     if not clip then return end
     if clip.id=='body.050.00' or clip.id=='body.051.00' then facing=2 end
+    if form and clip.native and clip.native.species_id==351 then
+      local body=lib.castform[form]
+      local variant=body and body.clips[clip.native.body_animation_id+1]
+      if variant then
+        -- Preserve attack timing while allowing idle and walk cycles to
+        -- run at the weather form's native speed.
+        if not loop then
+          local d=facing+1
+          age=age*variant.directions[d].duration_ticks/clip.directions[d].duration_ticks
+        end
+        clip=variant
+      end
+    end
     local frame=kernel.poses.frameAt(clip,facing,age,lib.timebase.seconds_per_tick,loop)
     local layout=form and lib.unownLayouts and lib.unownLayouts[form]
     if layout and clip.native and clip.native.species_id==201 then
@@ -173,48 +186,20 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         if list[i].eventObject==s.staticNpc then table.remove(list,i);break end
       end
     end
+    local function appearance(actor)
+      return actor.species==351 and w.weather and w.weather.name or actor.unownForm
+    end
     local ball=s.ball
     local throwAge=ball and s.age-ball.start
     local ballVisible=ball and (not s.page or ball.target)
     local captured=ballVisible and throwAge>=.36 and not ball.broken and (ball.actor or w.actors[2])
     local function visible(actor)
-      return actor~=captured and not actor.withdrawn and not actor.teleport and not (s.safari and actor.id==1)
+      return actor~=captured and not actor.withdrawn and not actor.teleport
     end
     local trainerProgress=math.min(1,s.age/(s.ground.retreatDuration or .82))*(1-cinematic.returnProgress(s.cut))
     local function trainerPosition(body)
       if not body.path then return body.x,body.y end
       return ground.pathPosition(body.path,trainerProgress)
-    end
-    if s.safari then
-      local red=w.actors[1]
-      for i,native in ipairs(list) do
-        if native.kind=="player" then
-          local sprite={}
-          for k,v in pairs(native) do sprite[k]=v end
-          sprite.x=s.ground.ox+red.x-8
-          sprite.y=s.ground.oy+red.y-8
-          sprite.sortY=sprite.y
-          sprite.facing=s.safari.facing or native.facing
-          local pilot=s.safari.pilot
-          local rate=pilot and pilot.dash and 24 or pilot and pilot.sneaking and 4 or 8
-          sprite.walkPhase=red.moving and math.floor(s.age*rate)%2 or 0
-          if pilot and pilot.knockedDown and sprite.graphicsId then
-            local lean=math.min(1,(.75-pilot.knockedDown)/.13,pilot.knockedDown/.13)
-            sprite.draw=function(body,cx,cy)
-              local x,y=body.x-cx+8,body.y-cy+13
-              g.push()
-              g.translate(x,y)
-              g.rotate((pilot.chargeX<0 and -1 or 1)*lean*math.pi*.47)
-              g.translate(-x,-y)
-              OwSprites.draw(body.graphicsId,body.x,body.y,cx,cy,body.facing,0,false)
-              g.pop()
-            end
-          end
-          if pilot and pilot.dash then sprite.y=sprite.y-3*math.sin(math.pi*pilot.dash.left/.20) end
-          list[i]=sprite
-          break
-        end
-      end
     end
     if s.wildIntro and s.wildIntro.phase=="fishing" then
       local ticks=math.floor(s.wildIntro.time*60)
@@ -289,7 +274,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       local runner=p.runner
       local clip=clips[string.format("body.%03d.%02d",a.species,runner.moving and 0 or 7)]
       add(runner.x,runner.y,function(x,y)
-        drawClip(clip,runner.facing,p.age*2,x,y,true,runner.alpha,1,a.shiny,a.unownForm)
+        drawClip(clip,runner.facing,p.age*2,x,y,true,runner.alpha,1,a.shiny,appearance(a))
       end)
       return
     end
@@ -341,7 +326,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             local fade=math.min(1,sub.remaining/.3)
             g.setColor(.15,.13,.18,.4*fade);g.ellipse('fill',x,y,sub.hurtRadius,3)
             kernel.combat_feedback.tintAmount({.43,.82,.69},.65)
-            drawClip(clips[string.format('body.%03d.07',sub.species)],sub.facing,0,x,y,false,.85*fade,nil,actor.shiny,actor.unownForm)
+            drawClip(clips[string.format('body.%03d.07',sub.species)],sub.facing,0,x,y,false,.85*fade,nil,actor.shiny,appearance(actor))
           end)
         end
         if actor.statuses.barrier then
@@ -368,7 +353,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
               y=y+water.dip(lib.bodies[tostring(p.species)],size,1,w.time,p.species,p.facing)
             end
             g.translate(x,y);g.scale(size,size);g.translate(-x,-y)
-            drawClip(clips[string.format('body.%03d.%02d',p.species,p.moving and 0 or 7)],p.facing,p.age,x,y,true,.47-i*.04,0,actor.shiny,actor.unownForm)
+            drawClip(clips[string.format('body.%03d.%02d',p.species,p.moving and 0 or 7)],p.facing,p.age,x,y,true,.47-i*.04,0,actor.shiny,appearance(actor))
             g.pop()
           end,p.y-.1)
         end
@@ -423,7 +408,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         floor.kind='combat_ground';floor.fixedPriority,floor.priority,floor.subpriority=true,2,math.huge
       end
     end
-    if not s.safari and aimIndicator.visible(s,player) then
+    if aimIndicator.visible(s,player) then
       local marker=add(player.x,player.y,function(x,y)
         aimIndicator.draw(s,player,lib.bodies[tostring(player.species)],x,y,kernel.sim)
       end)
@@ -466,7 +451,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             y=y+water.dip(lib.bodies[tostring(trail.species)],size,1,w.time-trail.age,trail.species,trail.facing)
           end
           g.translate(x,y);g.scale(size,size);g.translate(-x,-y)
-          drawClip(clips[trail.clip or string.format("body.%03d.00",trail.species)],trail.facing,trail.poseAge,x,y,true,.30*math.max(0,1-trail.age/w.rules.dodge.trail_lifetime),nil,trail.shiny,trail.unownForm)
+          drawClip(clips[trail.clip or string.format("body.%03d.00",trail.species)],trail.facing,trail.poseAge,x,y,true,.30*math.max(0,1-trail.age/w.rules.dodge.trail_lifetime),nil,trail.shiny,appearance(trail))
           g.pop()
         end)
       end
@@ -571,7 +556,6 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           alpha=alpha*(1-s.ghostOpacity)
           if alpha<=0 then return end
         end
-        if s.safari and s.safari.pilot and s.safari.pilot.escaped and actor.id==2 then return end
         if material then alpha=material.alpha end
         local body=lib.bodies[tostring(actor.species)]
         local height=body.idle_height
@@ -616,13 +600,6 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           y=y-lift
         elseif fx and w.tosses and #w.tosses>0 and not actor.attack and not actor.dodge then
           dir=moveArt.FIGHTING.pivot(w,actor,dir)
-        end
-        if s.safari and s.safari.pilot and actor.id==2 then
-          local p=s.safari.pilot
-          if p.phase=="pawing" then
-            local swipe=clips[string.format("body.%03d.01",actor.species)]
-            if swipe then clip,age,loop=swipe,(.85-p.remaining),false end
-          end
         end
         if fishingWet then age=s.wildIntro.time end
         local wake=body.wake_clip and clips[body.wake_clip]
@@ -737,8 +714,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           fitX,fitY=spriteFitting.offset(w,pose,clip,dir or actor.facing,age)
         end
         local fade=actor.tTrickFade;local fraction=fade and math.max(0,math.min(1,fade.remaining/.18))or 0
-        if fade then drawClip(clip,dir or actor.facing,age,x+fade.x-actor.x,y+fade.y-actor.y,loop,alpha*fraction,offsetScale,actor.shiny,actor.unownForm)end
-        local frame,px,py,drawnClip=drawClip(clip,dir or actor.facing,age,x+dx+fitX,y+dy+fitY,loop,(dodging and .35 or 1)*alpha*(1-phase)*(1-fraction),offsetScale,actor.shiny,actor.unownForm,actor.icePlate and not material and (1-tint),
+        if fade then drawClip(clip,dir or actor.facing,age,x+fade.x-actor.x,y+fade.y-actor.y,loop,alpha*fraction,offsetScale,actor.shiny,appearance(actor))end
+        local frame,px,py,drawnClip=drawClip(clip,dir or actor.facing,age,x+dx+fitX,y+dy+fitY,loop,(dodging and .35 or 1)*alpha*(1-phase)*(1-fraction),offsetScale,actor.shiny,appearance(actor),actor.icePlate and not material and (1-tint),
           fx and not material and tint==0 and actor.attack)
         s.hud:body(drawnClip,frame,px,py)
         if tint>0 then g.setShader(previousShader) end
@@ -794,15 +771,6 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             end
           end
         end
-        if s.lab and s.group and actor.hp>0 and kernel.behaviors.trackable(actor) then
-          local left,top=math.floor(x)-7,math.floor(y)+2
-          g.setColor(.04,.08,.13,.95)
-          g.rectangle("fill",left,top,14,4)
-          if actor.id==1 then g.setColor(1,.84,.24,1)
-          elseif actor.team==1 then g.setColor(.32,.94,1,1)
-          else g.setColor(1,.32,.28,1) end
-          g.rectangle("fill",left+1,top+1,math.ceil(12*actor.hp/actor.maxHP),2)
-        end
         if actor.id==s.unionSeat or s.lab and s.group and actor==(s.watchedAlly or player) and actor.hp>0 then
           local top=y-lib.bodies[tostring(actor.species)].idle_height-6
           g.setColor(.24,.15,.08,1)
@@ -835,18 +803,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         transfer.drawBeam(moving,ax,ay,bx,by)
       end,math.max(actor.y,moving.trainer.y)+1)
     end
-    if s.safari and s.safari.pilot and not ball and not s.returnPan then safariView.actors(s,add,lib) end
-    if s.safari and s.safari.toss then
-      local toss=s.safari.toss
-      local red,b=w.actors[1],w.actors[2]
-      local t=math.min(1,(s.age-toss.start)/.36)
-      add(red.x+(b.x-red.x)*t,red.y+(b.y-red.y)*t-9-15*math.sin(t*math.pi),function(x,y)
-        if toss.bait then g.setColor(.65,.39,.19) else g.setColor(.5,.52,.54) end
-        g.rectangle("fill",math.floor(x)-2,math.floor(y)-2,4,3)
-      end,math.max(red.y,b.y)+1)
-    end
     if ballVisible then
-      local red,b=s.safari and w.actors[1] or s.ground.trainer,ball.actor or w.actors[2]
+      local red,b=s.ground.trainer,ball.actor or w.actors[2]
       local t=math.min(1,throwAge/.36)
       local bx=red.x+(b.x-red.x)*t
       local by=red.y-12+(b.y-red.y+9)*t-16*math.sin(t*math.pi)
@@ -1253,23 +1211,12 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     local clip=kernel.poses.select(actor,lib,clips)
     return clip and clip.directions[actor.facing+1].duration_ticks*lib.timebase.seconds_per_tick or 0
   end
-  function view.fieldBody(id,facing,age,x,y,alpha,shiny)
-    return drawClip(clips[id],facing,age,x,y,true,alpha,nil,shiny)
-  end
   function view.field(s)
-    if s.safari and (s.returnPan and s.returnPan.atField or not s.returnPan and s.returnedToField) then return end
     return confusionView(s,{collectActors=function(list) actors(s,list) end})
   end
   function view.hud(s,viewport)
     local p=s.returnPan
     if s.practice and p then return end
-    if p and p.fade then
-      local alpha=math.min(1,p.age/.13,(p.duration-p.age)/.13)
-      g.push("all");g.origin()
-      g.setColor(0,0,0,alpha);g.rectangle("fill",0,0,viewport.width,viewport.height)
-      g.pop()
-      return
-    end
     if s.captureTransition or s.rewardUI or s.evolving then return end
     -- Anchor the HUD to the window. Changing the map scale never changes
     -- the text size. Desktop pixels stay aligned at integer display scales.
@@ -1318,7 +1265,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       -- Portraits stay visible for the introductions/send-outs that reveal
       -- them. Dialogue draws afterward so it keeps input/visual priority.
       s.hud:begin(width,height,viewport,pw,ph,scale)
-      if not s.safari then s.portraits:draw(width,height,0) end
+      s.portraits:draw(width,height,0)
       if s.lab and s.group and s.world.winner then
         local result=({[0]="Draw","Your team wins!","Enemy team wins!"})[s.world.winner]
         text(result,math.floor((width-Font.measure(result,{small=true}))/2),height-14)
@@ -1331,18 +1278,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     else
       s.hud:begin(width,height,viewport,pw,ph,scale)
       local outOfRange
-      if not s.safari then s.portraits:draw(width,height,math.min(combatControls.width,width-78)) end
-      if s.safari and s.safari.pilot then
-        safariView.hud(s,width,height,combatControls,safariPilot)
-      elseif s.safari then
-        local function hint(id) return icons.action(id,s.keyboard,true) end
-        local hints={hint("x")," Ball   ",hint("leftshoulder")," Bait   ",hint("rightshoulder")," Rock   Hold ",hint("back")," to leave"}
-        local label=s.enemyName.."   Safari Balls x"..s.safari.balls
-        if s.safari.reaction then label=label.."   "..s.safari.reaction end
-        if s.notice and s.age<(s.noticeUntil or 0) then label=s.notice end
-        g.setColor(.06,.11,.13,.86);g.rectangle("fill",2,height-34,math.max(Font.measure(label,{small=true}),icons.width(hints))+8,32,2)
-        text(label,6,height-34);icons.line(hints,6,height-19,nil,Font.COLOR.WHITE)
-      elseif s.towerGhost=='hidden' and s.itemHold then
+      s.portraits:draw(width,height,math.min(combatControls.width,width-78))
+      if s.towerGhost=='hidden' and s.itemHold then
         local label=items.label(s)
         local w=math.max(96,Font.measure(label,{small=true})+12)
         local left=math.floor((width-w)/2)

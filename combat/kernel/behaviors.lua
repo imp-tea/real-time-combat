@@ -45,6 +45,7 @@ function B.sleepMove(key)
 end
 function B.blocked(a,action,key)
  local s=a.statuses
+ if s.bide and (action=='move' or action=='attack' or action=='dodge') then return true end
  if s.recharging and action~="recovery" then return true end
  return (a.knockback and a.knockback.spinFacing~=nil) or a.toss or (a.sleep>0 and not B.sleepMove(key) and not (key and a.callingSleepMove==key)) or s.freeze or s.stun or (action=='move'and s.root)or(action~='move'and s.paralyze)or(action=='dodge'and (s.root or s.bound or s.binding))
 end
@@ -62,8 +63,9 @@ function B.interrupt(a)
  -- until their first paid pulse. An ended stream has no refundable startup.
  local winding=cast and (not cast.released or (cast.shots==0 and not cast.channelStopped))
  local interrupted=winding and cast or charge
- if interrupted and a.cooldowns[interrupted.key] then
-  a.cooldowns[interrupted.key]=math.min(1,a.cooldowns[interrupted.key])
+ local slot=interrupted and (interrupted.slotKey or interrupted.key)
+ if slot and a.cooldowns[slot] then
+  a.cooldowns[slot]=math.min(1,a.cooldowns[slot])
  end
  local paid=(winding and cast.staminaPaid or 0)+(charge and charge.staminaPaid or 0)
  if a.stamina and paid>0 then a.stamina=math.min(a.maxStamina,a.stamina+paid*.5) end
@@ -222,6 +224,7 @@ function B.tick(a,dt,world,S)
    end
    if s.remaining<=0 or (key=="recharging" and s.remaining<1e-8) then
     a.statuses[key]=nil
+    if valid and key=='bide' and world and world.releaseBide and not world.winner and a.hp>0 then world.releaseBide(a,s) end
     if key=="recharging" and world and world.onRecharged and not world.winner and a.hp>0 then world.onRecharged(a) end
     if valid and key=='yawn'and world and not world.winner then B.status(a,{status='sleep',status_duration=s.sleepDuration or 2},world,s.sourceActor or world.actors[s.source])end
    end

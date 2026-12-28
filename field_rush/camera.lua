@@ -28,24 +28,31 @@ local function opening(s,w,h)
   return fit(x,left-16,right+16,w),fit(y,top-32,bottom+12,h)
 end
 
+-- Ease only the battle's displacement from Red. Keep the scroll position
+-- for the reverse trip if a catch leaves other opponents on the field.
+local function battleWeight(s)
+  local p=s.returnPan
+  if not p then return s.returnedToField and 0 or 1 end
+  local t=p.age/p.duration
+  local progress=t*t*(3-2*t)
+  return p.toActor and progress or 1-progress
+end
+
 function Camera.frame(s,view)
   local w,h=Renderer:worldViewSize()
   local stage,a=s.ground,s.world.actors[1]
   local x,y=s.scrollX,s.scrollY
   if not x then x,y=opening(s,w,h) end
-  if s.safari then
-    x,y=a.x,a.y
-  elseif not s.lesson then
+  if not (s.lesson or s.returnPan or s.returnedToField) then
     local dx,dy=math.min(40,w/5),math.min(24,h/6)
     x,y=clamp(x,a.x-dx,a.x+dx),clamp(y,a.y-dy,a.y+dy)
   end
   s.scrollX,s.scrollY=x,y
   local px,py=math.floor(P.px+8-w/2),math.floor(P.py+8-h/2)
-  local ox,oy=s.basePanX,s.basePanY
-  if not (s.returnedToField or s.returnPan and s.returnPan.atField) then
-    ox=ox+math.floor(stage.ox+x-w/2)-px
-    oy=oy+math.floor(stage.oy+y-h/2)-py
-  end
+  local weight=battleWeight(s)
+  local dx,dy=math.floor(stage.ox+x-w/2)-px,math.floor(stage.oy+y-h/2)-py
+  local ox=s.basePanX+math.floor(dx*weight+.5)
+  local oy=s.basePanY+math.floor(dy*weight+.5)
   View.setCameraPanning(ox,oy)
   local bounds={x=px+ox,y=py+oy,width=w,height=h}
   s.lastCamera,s.fieldCanvas,s.audioCamera=bounds,bounds,bounds

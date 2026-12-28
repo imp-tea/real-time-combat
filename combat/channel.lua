@@ -31,6 +31,8 @@ return function(kernel,Stamina)
   local held=a.id~=1 and cast.age<cast.release+1.2 and a.stamina>=tune.pulse_cost*scale+(a.aiReserve or 0)
   if a.id~=1 and a.tacticalControlled then held=a.aiChannelHeld==true end
   if a.id==1 or a.unionHeld then held=C.held(s,a,cast.key) end
+  -- A called stream is a short burst paid for by the original slot.
+  if cast.slotKey then held=cast.shots<3 end
   local function stop()
    cast.channelStopped=true
    cast.channelStoppedAt=cast.age
@@ -44,7 +46,7 @@ return function(kernel,Stamina)
     end
    end
    cast.bodyEnd=cast.age+math.max(tune.recovery,remaining/(tune.post_release_speed or 1))
-   a.cooldowns[cast.key]=tune.cooldown+(cast.grudgeDelay or 0)
+   if not cast.slotKey then a.cooldowns[cast.key]=tune.cooldown+(cast.grudgeDelay or 0) end
   end
   -- An accepted tap commits to one paid shot. Holding extends the stream;
   -- releasing before the firing cue must not silently cancel the whole move.
@@ -54,7 +56,7 @@ return function(kernel,Stamina)
   cast.nextPulse=cast.nextPulse or cast.release
   while cast.age>=cast.nextPulse do
    local pulseCost=math.max(1,tune.pulse_cost-(cast.encorePulseDiscount or 0))*scale
-   if not Stamina.spend(a,pulseCost) then stop();return end
+   if not cast.slotKey and not Stamina.spend(a,pulseCost) then stop();return end
    cast.encorePulseDiscount=nil
    if cast.shots==0 and s.world.onAttackReleased then s.world.onAttackReleased(a,cast,recipe)end
    C.aim(s,a,cast)
@@ -63,7 +65,7 @@ return function(kernel,Stamina)
    else B.projectile(s.world,a,cast,recipe,Sim,cast.shots) end
    if s.world.onChannelPulse then s.world.onChannelPulse(a,cast,recipe) end
    cast.nextPulse=cast.nextPulse+tune.pulse_interval
-   if not held then stop();return end
+   if not held or cast.slotKey and cast.shots>=3 then stop();return end
   end
  end
  return C

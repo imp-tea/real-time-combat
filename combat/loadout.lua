@@ -133,10 +133,10 @@ return function(lib,nativeMove)
     local h=history(session,mon)
     return h and h.machines
   end
-  -- Counter and Mirror Coat deal their damage in response to a hit.
+  -- Reactive moves deal their damage in response to a hit.
   local function starterDamage(key)
     local tune=lib.moves[key].adaptation
-    return tune.status=="counter_ready" or tune.status=="mirror_coat"
+    return tune.status=="bide" or tune.status=="counter_ready" or tune.status=="mirror_coat"
       or (tune.kind~="self" and not tune.no_damage and (tune.damage or 0)>0)
   end
   local function starterAttack(mon,slots)
@@ -169,7 +169,7 @@ return function(lib,nativeMove)
   end
   -- Select from the same RRT level-up pools as the player. Never grant a wild
   -- Pokémon the playtest's free machine kit or moves from future levels.
-  function L.enemy(mon,trainerId,facility)
+  function L.enemy(mon,trainerId,facility,hoenn)
     local dex=Pokemon.national(mon.species)
     local slots,used={},{}
     if facility or trainerId and dex==235 then
@@ -240,6 +240,7 @@ return function(lib,nativeMove)
       end
       return out
     end
+    if hoenn then return out end
     -- Brock's authored signature is part of his native trainer party.
     if trainerId==414 and Pokemon.national(mon.species)==95 then
       local key='095:MOVE_ROCK_TOMB'

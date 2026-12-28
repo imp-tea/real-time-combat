@@ -83,6 +83,7 @@ local function calculateBudget(owner,target,moveId,power,ignorePhysicalBuffs,cas
   local hp,info=MistyStats.withNative(owner,target,bypass,function()
     if Held then user,foe=Held.damageBattler(owner,user),Held.damageBattler(target,foe) end
     return Damage.calc(user,foe,moveId,{noCrit=not direHit or (cast and cast.heldCritical~=nil),noRandom=true,power=power,
+      weatherKind=cast and cast.ballWeather,
       -- Sample confusion at contact, before the usual one-second reduction.
       psywaveRoll=moveId==moves.MOVE_PSYWAVE and target.statuses.confuse and 10 or nil,
       badgeState=owner.fieldBadges or target.fieldBadges,
@@ -105,6 +106,10 @@ function FieldDamage.contact(owner,target,recipe,cast,shot,count,contact)
   end
   local id=nativeMove(recipe)
   local tune=recipe.tuning
+  if cast.bideReply then
+    if not ignoresResistance(owner,target) and Types.effectiveness(Types.ID.NORMAL,target.battler.type1,target.battler.type2)==0 then return nil end
+    return cast.reflectedHP
+  end
   if cast.reflectedHP then
     local susceptible=budget(owner,target,cast.counterReply and moves.MOVE_KARATE_CHOP or moves.MOVE_PSYCHIC,1)
     return susceptible and math.min(cast.reflectedHP,math.max(1,math.floor(target.maxHP*.3)))
@@ -124,7 +129,10 @@ function FieldDamage.contact(owner,target,recipe,cast,shot,count,contact)
   if tune and tune.revision=='p_icicles' then return budget(owner,target,id,10)end
   if tune and tune.revision=='p_rock' then return budget(owner,target,id,25)end
   if tune and tune.revision=="stock_spit" then return budget(owner,target,id,({45,80,115})[cast.stockCount or 1])end
-  if tune and tune.revision=="future" then return budget(owner,target,id,80)end
+  if tune and tune.revision=="future" then return budget(owner,target,id,id==moves.MOVE_DOOM_DESIRE and 120 or 80)end
+  if id==moves.MOVE_SMELLING_SALT and (target.statuses.numb or target.statuses.paralyze) then
+    return budget(owner,target,id,120)
+  end
   if tune and (tune.revision=='dragon_fixed' or tune.revision=='super_fang' or tune.revision=='endeavor') then
     local hp=budget(owner,target,id);if not hp then return nil end
     local cap=tune.revision=='dragon_fixed' and math.ceil(target.maxHP*.4) or math.max(1,math.floor(target.maxHP*.35))

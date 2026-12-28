@@ -1,4 +1,4 @@
-"""Exercise the packaged Real Time Combat ZIP in fresh, isolated FireRed profiles on macOS."""
+"""Exercise the packaged Real Time Combat ZIP in fresh, isolated Gen 3 profiles on macOS."""
 import argparse
 import os
 from pathlib import Path
@@ -10,13 +10,13 @@ import uuid
 from pack_field import OUTPUT, check_engine
 
 ROOT = Path(__file__).resolve().parent
-CASES = ("control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
+CASES = ("gen3", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
-         "paired", "solo", "challenge", "safari", "safari-aim", "safari-last",
-         "tutorial", "ghost", "mother", "roamer", "park", "fish", "pack", "duo",
+         "paired", "solo", "challenge", "safari",
+         "tutorial", "ghost", "mother", "roamer", "fish", "pack", "duo",
          "boss", "league", "league-room", "tower-single", "bench", "rocket", "machine", "full-moves", "tm", "tm-reload", "tutor", "grant", "candy",
-         "nickname", "metapod", "services", "between", "stop", "twins", "route16", "owners", "rematch", "tower-pair", "safari-catch")
+         "nickname", "metapod", "services", "between", "stop", "twins", "route16", "owners", "rematch", "tower-pair")
 LOVE = Path.home() / "Library/Application Support/LOVE"
 
 
@@ -25,8 +25,8 @@ def verify(args):
     check_engine(engine)
     identity = "rtb-test-" + uuid.uuid4().hex
     temp = LOVE / identity
-    keep = args.demo or args.doubles_demo or args.safari_demo
-    suffix = "safari" if args.safari_demo else "doubles" if args.doubles_demo else "demo"
+    keep = args.demo or args.doubles_demo
+    suffix = "doubles" if args.doubles_demo else "demo"
     demo = LOVE / ("real-time-combat-firered-" + suffix)
     if temp.exists() or temp.is_symlink() or (keep and (demo.exists() or demo.is_symlink())):
         raise RuntimeError("Refusing to replace an existing profile")
@@ -36,7 +36,7 @@ def verify(args):
     out.mkdir(exist_ok=True, parents=True)
     if args.with_mew:
         env["RTB_WITH_MEW"] = "1"
-    env.update(POKEPORT_BACKGROUND="1", POKEPORT_IDENTITY=identity, POKEPORT_VERSION="firered", POKEPORT_SPEED="6",
+    env.update(POKEPORT_BACKGROUND="1", POKEPORT_IDENTITY=identity, POKEPORT_VERSION=args.game, POKEPORT_SPEED="6",
                RTB_MOD="field_rush", RTB_ZIP=str(args.zip.resolve(strict=True)),
                RTB_DATA=str(args.rescue_team.resolve(strict=True)),
                RTB_PREPARE=str(ROOT / "tests/prepare.lua"),
@@ -50,7 +50,7 @@ def verify(args):
         text = path.read_text(errors="replace")
         if (run.returncode or (name != "import" and "PASS " not in text)
                 or any(e in text for e in ("Field preparation:", "Field recovery:", "Moves page:", "hot-path pcall failed", "driver error:",
-                                           "field_rush failed:", "[field_rush] undeclared", "Combat setup failed", "render.hud:"))):
+                                           "field_rush failed:", "[error] [field_rush]", "[field_rush] undeclared", "Combat setup failed", "render.hud:"))):
             raise RuntimeError(f"{name} failed, see {path}\n{text[-600:]}")
         print("PASS", name, flush=True)
 
@@ -59,8 +59,6 @@ def verify(args):
         cases = ["demo", "continue"] if args.demo else list(args.cases)
         if args.doubles_demo:
             cases = ["doubles-demo", "doubles-continue"]
-        if args.safari_demo:
-            cases = ["park-demo", "park-continue"]
         if "control" in cases:
             cases.remove("control")
             launch("control", POKEPORT_DRIVER=str(ROOT/"tests/field.lua"), RTB_CASE="control")
@@ -73,7 +71,7 @@ def verify(args):
         prepare = env["RTB_PREPARE"]
         launch("interrupted", POKEPORT_DRIVER=prepare, RTB_STOP="1")
         launch("resume", POKEPORT_DRIVER=prepare, RTB_RESUME="1")
-        cache = temp / "mod_cache/field_rush/firered"
+        cache = temp / "mod_cache/field_rush" / args.game
         (cache / "assets/shiny/001.png").write_bytes(b"truncated")
         (cache / "moves/2.dat").unlink()
         launch("repair", POKEPORT_DRIVER=prepare, RTB_REPAIR="1")
@@ -91,7 +89,8 @@ def verify(args):
         failures = []
         for name in cases:
             try:
-                launch(name, POKEPORT_DRIVER=str(ROOT/"tests/field.lua"), RTB_CASE=name)
+                driver = "gen3.lua" if name == "gen3" else "field.lua"
+                launch(name, POKEPORT_DRIVER=str(ROOT/"tests"/driver), RTB_CASE=name)
             except (RuntimeError, subprocess.TimeoutExpired) as error:
                 if keep or not args.keep_going:
                     raise
@@ -124,15 +123,20 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, help="Folder for test logs and screenshots")
     parser.add_argument("--with-mew", action="store_true", help="Also enable the stock Mew Starter example")
     parser.add_argument("--keep-going", action="store_true", help="Run remaining cases after a test failure")
+    parser.add_argument("--game", choices=("firered", "leafgreen", "ruby", "sapphire", "emerald"), default="firered")
     parser.add_argument("--rom", type=Path, required=True)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--demo", action="store_true", help="Keep a new, separate Route 1 practice profile")
     selection.add_argument("--doubles-demo", action="store_true", help="Keep a separate Route 8 practice profile")
-    selection.add_argument("--safari-demo", action="store_true", help="Keep a separate Safari gate practice profile")
+
     selection.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
     if sys.platform != "darwin":
         parser.error("The temporary profile paths are specific to macOS.")
     args = parser.parse_args()
     if args.upgrade_from and not args.reference:
         parser.error("--upgrade-from requires --reference with v0.9.0 data")
+    if args.game != "firered":
+        if args.demo or args.doubles_demo or args.reference or args.cases not in (CASES, ["gen3"]):
+            parser.error("Use the gen3 case for other games. The practice profiles and legacy tests use FireRed maps.")
+        args.cases = ["gen3"]
     verify(args)

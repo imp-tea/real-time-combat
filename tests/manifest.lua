@@ -26,4 +26,16 @@ local compiled=decode(rules:read("*a"))
 rules:close()
 assert(compiled.templates.MOVE_TACKLE and compiled.batches.MOVE_ROCK_SLIDE)
 assert(compiled.templates.MOVE_DIG.impact.move=="MOVE_DIG_2ND_TURN")
+local native=dofile(dir.."/native_move.lua")
+for _,name in ipairs({"LEAF_BLADE","BLAZE_KICK","MUDDY_WATER","WHIRLPOOL","PSYCHO_BOOST",
+  "GRASSWHISTLE","SMELLINGSALT","WEATHER_BALL","DOOM_DESIRE","NATURE_POWER","BIDE","ASSIST","MAGIC_COAT"}) do
+  local key="MOVE_"..name
+  assert(compiled.templates[key].kind and compiled.batches[key].cost>0)
+  assert(native({id="000:"..key})>0)
+end
+assert(compiled.templates.MOVE_BIDE.status_duration==2)
+assert(compiled.templates.MOVE_MAGIC_COAT.status_duration==5)
+local policy=dofile(dir.."/encounters.lua")
+assert(policy.wildAllowed("RU_ROUTE101",252) and policy.wildAllowed("EM_ROUTE101",386))
+assert(not policy.wildAllowed("FR_ROUTE_1",387))
 print("PASS direct ROM contract and compiled rules")

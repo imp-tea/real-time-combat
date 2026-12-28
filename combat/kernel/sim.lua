@@ -259,6 +259,9 @@ function M.faceTarget(world,a)
  end
  return target
 end
+function M.canLock(world,a,target)
+ return M.hostile(a,target) and present(world,target) and B.trackable(target) and not temporarilyHidden(world,target)
+end
 function M.toggleLock(world,a)
  -- An explicit toggle owns the choice from now on; never undo it when the
  -- phase finishes. Normal toggle/acquisition behavior remains unchanged.
@@ -266,7 +269,7 @@ function M.toggleLock(world,a)
  if a.lockTarget or a.suspendedLock then a.lockTarget=nil;a.suspendedLock=nil;return false end
  if a.hp<=0 or world.winner then return false end
  local target=M.target(world,a)
- if target and not target.withdrawn and B.trackable(target) and not temporarilyHidden(world,target) then
+ if M.canLock(world,a,target) then
   a.lockTarget=target.id;a.selectedTarget=target.id;M.faceTarget(world,a);return true
  end
  return false
@@ -430,6 +433,13 @@ function M.attack(world,a,key,aimx,aimy,input)
  if world.beforeAttack and world.beforeAttack(a,key,aimx,aimy) then return true end
  local staminaBefore=a.stamina
  if world.payAction and not world.payAction(a,key) then return false end
+ -- A called move uses its own delivery and the caller's action slot. Only
+ -- roll it once payment has succeeded, so a rejected cast consumes no RNG.
+ local slotKey,slotRecipe=key,recipe
+ if world.calledMove then
+  key=world.calledMove(a,recipe) or key
+  recipe=world.library.moves[key]
+ end
  local priorLock=a.lockTarget and world.actors[a.lockTarget]
  local target=M.faceTarget(world,a);local d=M.dirs[a.facing+1];local dx,dy=d[1],d[2]
  if target and not a.manualAim then local aim=target.substitute or target;aimx,aimy=aim.x+aim.hurtX,aim.y+aim.hurtY end
@@ -467,6 +477,7 @@ function M.attack(world,a,key,aimx,aimy,input)
   end
  end
  a.attack={id=world.nextAttack,key=key,staminaPaid=staminaBefore and math.max(0,staminaBefore-a.stamina) or 0,age=0,facing=a.facing,dx=dx,dy=dy,release=release,bodyEnd=bodyEnd,released=false,hit={},hadHit=false}
+ if slotKey~=key then a.attack.slotKey=slotKey end
  if tune.revision=="teleport" then
   a.attack.blinkDX,a.attack.blinkDY=M.normalize(input and input.mx or 0,input and input.my or 0)
  end
@@ -494,13 +505,13 @@ function M.attack(world,a,key,aimx,aimy,input)
   a.phaseLock=priorLock and priorLock~=a and priorLock.hp>0 and not priorLock.withdrawn
     and {cast=a.attack,target=priorLock} or nil
  end
- world.nextAttack=world.nextAttack+1;a.cooldowns[key]=B.config(recipe).cooldown;a.age=0
+ world.nextAttack=world.nextAttack+1;a.cooldowns[slotKey]=B.config(slotRecipe).cooldown;a.age=0
  local precast=M.effect(world,tune.precast,a.x+a.emitterX,a.y+a.emitterY,a.facing,nil,tune.precast_speed)
  if precast then precast.precastKey=key end
  local chargeEffect=M.effect(world,tune.charge_effect,tune.ground_fx and a.x or a.x+a.emitterX,
   tune.ground_fx and a.y or a.y+a.emitterY,a.facing,nil,tune.release_speed)
  if chargeEffect then chargeEffect.chargeKey=key end
- M.event(world,'cast',a,recipe.name)
+ M.event(world,'cast',a,slotKey~=key and slotRecipe.name..' / '..recipe.name or recipe.name)
  if world.onAttackStarted then world.onAttackStarted(a,a.attack,recipe)end
  return true
 end
@@ -594,6 +605,7 @@ end
 function M.hit(world,owner,target,recipe,x,y,attack,shot,hitDX,hitDY,contact)
  local connected,distance=M.hitConnects(world,owner,target,recipe,attack,shot,contact)
  if not connected then return false end
+ if world.reflectStatus and world.reflectStatus(owner,target,recipe,attack,shot) then return true end
  local tune=B.config(recipe)
  local hitIndex=tune.kind=='projectile'and(shot or 1)or((attack.pulse or 0)+1)
  if attack.nearMisses then attack.nearMisses[target]=false end
@@ -604,7 +616,7 @@ function M.hit(world,owner,target,recipe,x,y,attack,shot,hitDX,hitDY,contact)
  contact.lineX=tune.kind=='projectile' and x or owner.x+owner.emitterX
  contact.lineY=tune.kind=='projectile' and y or owner.y+owner.emitterY
  contact.lineDX,contact.lineDY=hitDX or attack.dx,hitDY or attack.dy
- local heldScale=world.heldHitScale and world.heldHitScale(owner,recipe,attack) or 1
+ local heldScale=not attack.bideReply and world.heldHitScale and world.heldHitScale(owner,recipe,attack) or 1
  if world.contactDamage then
   amount=world.contactDamage(owner,target,recipe,attack,shot or 1,tune.hit_count or 1,contact)
   if amount==nil then

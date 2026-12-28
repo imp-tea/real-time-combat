@@ -15,6 +15,9 @@ love={data={
   compress=function(_,_,s) return s end,
   decompress=function(_,_,s) return s end
 }}
+local game,revision="firered","aa"
+package.loaded["src.core.GameVersion"]={get=function()return game end}
+package.loaded["src.import.CacheFs"]={readActive=function() return '{"md5":"'..revision..'"}' end}
 local source="first"
 local mod={
   imports={info=function(_,id) assert(id=="pmd");return {md5=source} end},
@@ -62,6 +65,17 @@ assert(cache.rebuilt==2)
 files["firered/sprites/other.dat"]=files["firered/sprites/test.dat"]
 cache.record("sprites/other",build)
 assert(cache.rebuilt==3)
+cache.finish()
+game="ruby"
+cache=open()
+assert(not cache.previous)
+cache.record("sprites/test",build)
+cache.finish()
+assert(files["ruby/sprites/test.dat"] and files["firered/sprites/test.dat"])
+revision="bb"
+assert(not open().previous)
+game,revision="firered","aa"
+assert(open().previous)
 source="second"
 cache=open()
 assert(not cache.previous)

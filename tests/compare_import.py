@@ -1,4 +1,4 @@
-"""Compare a disposable v0.9.1 game install to the private v0.9.0 reference."""
+"""Compare the shared FireRed roster to the private v0.9.0 reference."""
 import argparse
 from hashlib import sha256
 from io import BytesIO
@@ -41,8 +41,15 @@ def compare(cache, reference, summary):
     actual = json.loads(summary.read_bytes())
     with Path(str(summary) + ".bodies").open("rb") as data:
         bodies = {str(i): json.loads(line) for i, line in enumerate(data, 1)}
+    # The runtime compiler now includes Hoenn and additional techniques
+    # for older species. Retain exact comparisons on every original entry.
     for key, value in actual.items():
-        assert without_nulls(legacy[key]) == value, key
+        old = without_nulls(legacy[key])
+        if key in {"moveCosts", "rescueScales", "evolutionParents", "learnsetHistory"}:
+            value = {k: value[k] for k in old}
+        if key == "learnsetHistory":
+            value = {dex: {k: value[dex][k] for k in rows} for dex, rows in old.items()}
+        assert old == value, key
 
     checked = set()
 
@@ -64,16 +71,26 @@ def compare(cache, reference, summary):
     moves = set()
     for dex, old in legacy["bodies"].items():
         body = bodies[dex]
+        rows = record("moves/" + dex)
+        # New moves and inheritance from Azurill and Wynaut can retain
+        # additional poses. Only allow extra clips used by these new moves.
+        original_ids = {clip["id"] for clip in old["clips"]}
+        additions = {r.get(field) for key, r in rows["moves"].items() if key not in legacy["moves"]
+                     for field in ("body_clip", "charge_body_clip")}
+        assert all(c["id"] in original_ids | additions for c in body["clips"]), dex
+        body["clips"] = [c for c in body["clips"] if c["id"] in original_ids]
         # The engine JSON writer encodes an empty Lua table as an array.
         for clip in body["clips"]:
             if clip.get("label") == []:
                 clip["label"] = {}
         for key in ("species_id", "name", "image", "idle_width", "idle_height", "water_idle", "wake_clip", "clips"):
             assert without_nulls(old.get(key)) == body.get(key), (dex, key)
-        rows = record("moves/" + dex)
-        assert rows["pool"] == legacy["fieldMoves"][dex], dex
-        assert rows["preferred"] == legacy["defaultFieldMoves"][dex], dex
+        pool = [r for r in rows["pool"] if r["key"] in legacy["moves"]]
+        assert pool == legacy["fieldMoves"][dex], dex
+        assert [m for m in rows["preferred"] if m in legacy["moves"]] == legacy["defaultFieldMoves"][dex], dex
         for name, recipe in rows["moves"].items():
+            if name not in legacy["moves"]:
+                continue
             moves.add(name)
             original = legacy["moves"][name]
             for field in fields:

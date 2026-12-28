@@ -38,13 +38,29 @@ return function(Sim,bindings,hold,controls)
       if not s.keys[key] and not e.isrepeat then
         if hold.interrupts[action] then s.itemHold=nil end
         if type(key)=="number" then controls.pressed(s,key) end
-        if key=="use" and s.holdToUse and not (s.safari or s.lesson or s.cut or s.tutorial or s.transfer or s.ball or s.introPrompt) then
+        if key=="use" and s.holdToUse and not (s.lesson or s.cut or s.tutorial or s.transfer or s.ball or s.introPrompt) then
           hold.begin(s,s.game,s.item,s.slot,not e.key)
         else s.edges[key]=true end
       end
       s.keys[key]=true
     end
     return true
+  end
+  -- Both B and a knockout advance in actor order, skipping allies and
+  -- opponents that cannot currently be tracked.
+  local function cycle(s)
+    local w,a=s.world,s.world.actors[1]
+    if w.winner or a.hp<=0 or a.withdrawn then return end
+    local start=a.lockTarget or a.selectedTarget or 1
+    for j=1,#w.actors do
+      local b=w.actors[(start+j-1)%#w.actors+1]
+      if Sim.canLock(w,a,b) then
+        a.suspendedLock,a.phaseLock,s.reacquireTarget=nil,nil,nil
+        a.selectedTarget,a.lockTarget=b.id,b.id
+        Sim.faceTarget(w,a)
+        return
+      end
+    end
   end
   local function read(s,i,dt)
     local w,a=s.world,s.world.actors[1]
@@ -67,17 +83,8 @@ return function(Sim,bindings,hold,controls)
       if not (next(e) or i:wasPressed("a") or i:wasPressed("b")) then return {paused=true} end
       s.clock:set("selector",nil)
     end
-    if e.lock then Sim.toggleLock(w,a) end
-    if e.cycle then
-      local start=a.lockTarget or a.selectedTarget or 1
-      for j=1,#w.actors do
-        local b=w.actors[(start+j-1)%#w.actors+1]
-        if b.hp>0 and Sim.hostile(a,b) and Sim.trackable(b) then
-          a.selectedTarget,a.lockTarget=b.id,b.id
-          break
-        end
-      end
-    end
+    if e.lock then s.reacquireTarget=nil;Sim.toggleLock(w,a) end
+    if e.cycle or s.reacquireTarget then cycle(s) end
     local function down(b)return i:isDown(b) and 1 or 0 end
     local mx=k.leftx or 0
     local my=k.lefty or 0
@@ -106,5 +113,5 @@ return function(Sim,bindings,hold,controls)
       party=e.prev and -1 or e.next and 1,switch=e.switch,
       item=e.upItem and -1 or e.downItem and 1,use=e.use}
   end
-  return {read=read,event=event}
+  return {read=read,event=event,cycle=cycle}
 end

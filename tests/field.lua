@@ -19,8 +19,7 @@ return function(game)
   local staged=mode=="owners" or mode=="tower-pair" or mode=="rematch"
   local trainer=mode=="between" or mode=="stop" or mode=="rocket" or mode=="boss" or doublesDemo or mode=="trainer" or street
   local tower=mode=="ghost" or mode=="mother"
-  local safari=mode=="safari-catch" or mode=="safari" or mode=="safari-aim" or mode=="safari-last"
-  local scripted=staged or mode=="bench" or mode=="tower-single" or mode=="solo" or safari or mode=="tutorial" or mode=="paired" or mode=="challenge"
+  local scripted=staged or mode=="bench" or mode=="tower-single" or mode=="solo" or mode=="tutorial" or mode=="paired" or mode=="challenge"
   local special=scripted or tower or mode=="roamer" or mode=="legend" or mode=="scripted" or mode=="rival"
   local enabled = mode ~= "control"
   local loaded, mew = false, false
@@ -34,7 +33,7 @@ return function(game)
   local renderer=require("src.render.Renderer")
   local originalSize,originalPass=renderer.worldViewSize,renderer.endWorldPass
   local route = "FR_ROUTE_1"
-  game:_handleBootAction({action=(mode=="reload" or mode=="tm-reload" or mode=="continue" or mode=="doubles-continue" or mode=="park-continue") and "continue" or "new_game", name="RED"})
+  game:_handleBootAction({action=(mode=="reload" or mode=="tm-reload" or mode=="continue" or mode=="doubles-continue") and "continue" or "new_game", name="RED"})
   U.wait(240)
   local session = assert(game.session)
   local out=game.mods.exports.field_rush
@@ -49,32 +48,6 @@ return function(game)
     game:keypressed("m");U.wait(4);game:keyreleased("m")
     assert(out.book.page.moves[1]=="004:MOVE_FLAMETHROWER")
     print("PASS tm-reload");return
-  end
-  if mode=="park-continue" then
-    assert(session.map=="FR_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE" and session.x==4 and session.y==4)
-    -- A previous visit must not leave the new one with an expired timer.
-    session.safari={steps=0,balls=0,secondsLeft=0}
-    local startMoney=session.money
-    U.hold(game,"up",22)
-    for _=1,650 do
-      if out.wildlife then break end
-      U.tap(game,"a");U.wait(5)
-    end
-    for _=1,300 do if not Field.locked then break end;U.wait(1) end
-    U.wait(24)
-    print("Admission",session.map,session.money,session.safari and session.safari.balls)
-    assert(session.map=="FR_SAFARI_ZONE_CENTER" and session.safari.balls==30)
-    assert(startMoney-session.money==500)
-    local s=assert(out.wildlife,"missing park on reload")
-    assert(#s.population.animals>0 and s.camera and not Field.locked)
-    assert(session.safari.secondsLeft>460 and session.safari.secondsLeft<480)
-    local before=session.safari.secondsLeft
-    U.wait(25)
-    assert(session.safari.secondsLeft<before)
-    game:keypressed("3");U.wait(4);game:keyreleased("3")
-    assert(s.sneak)
-    assert(U.shot(game,os.getenv("RTB_OUT").."/wildlife.png"))
-    print("PASS park-continue");return
   end
   if mode=="doubles-continue" then
     assert(session.map=="FR_ROUTE_8" and session.x==40 and session.y==4 and #session.party==2)
@@ -162,7 +135,7 @@ return function(game)
     end
     assert(not (s.transfer or s.introPrompt or s.wildIntro or s.tutorial),"stuck opening")
     if not os.getenv("RTB_LEGACY") then
-      if s.lesson or s.safari then
+      if s.lesson then
         assert(not next(sends),"unexpected player send-out")
       else
         for _,a in ipairs(s.world.actors) do
@@ -209,72 +182,11 @@ return function(game)
     end
     print("PASS services");return
   end
-  if mode=="park-demo" then
-    route="FR_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE"
-    place(4,4)
-    Player.facing,session.facing="up","up"
-    assert(not Field.locked and session.money>=500)
-    assert(game:saveGame()~=false)
-    print("PASS park-demo");return
-  end
-  if mode=="park" then
-    local park=require("src.core.game3.safari")
-    place(9,18);place(10,6);assert(not Field.locked)
+  if mode=="safari" then
     route="FR_SAFARI_ZONE_CENTER"
-    assert(park.enter(session))
     place(15,15)
-    for _=1,300 do if not Field.locked then break end; U.wait(1) end
-    U.wait(16)
-    local s=assert(out.wildlife,"no population")
-    assert(#s.population.animals>0 and s.camera and not screen())
-    local time=session.safari.secondsLeft
-    print("Park",#s.population.animals,#s.habitat.land,#s.habitat.water,time)
-    assert(time>477 and time<480)
-    local steps=park.steps(session)
-    assert(not park.takeStep(session,game) and park.steps(session)==steps)
-    local function press(k,n)
-      game:keypressed(k);U.wait(n or 3);game:keyreleased(k);U.wait(3)
-    end
-    press("3");assert(s.sneak)
-    local c=s.habitat.land[1]
-    Player.cellX,Player.cellY=math.floor(c.x/16),math.floor(c.y/16)
-    Player.px,Player.py=c.x-8,c.y-8
-    Player.targetX,Player.targetY=Player.cellX,Player.cellY
-    U.wait(6)
-    game:keypressed("1");U.wait(3)
-    assert(s.aim)
-    s.aim.x,s.aim.y=c.x,c.y
-    game:keyreleased("1");U.wait(30)
-    assert(#s.population.baits==1)
-    game:keypressed("4");U.wait(6)
-    assert(s.aim and s.aim.kind=="ball")
-    assert(U.shot(game,os.getenv("RTB_OUT").."/park.png"))
-    -- Put a calm animal under the reticle and use a favorable roll.
-    local animal=s.population.animals[1]
-    animal.x,animal.y,animal.heading=s.aim.x,s.aim.y,0
-    animal.phase,animal.timer,animal.alert,animal.spotted="stand",3,0,false
-    local random=Rng.Random
-    Rng.Random=function()return 1 end
-    game:keyreleased("4");U.wait(42)
-    Rng.Random=random
-    assert(s.capture and s.capture.caught)
-    for _=1,190 do
-      if not s.capture then break end
-      U.tap(game,s.captureFlow and s.captureFlow.phase=="nickname" and "b" or "a");U.wait(6)
-    end
-    assert(#session.party==2 and session.party[2].species==animal.mon.species and not s.capture)
-    assert(session.safari.balls==29 and session.safari.secondsLeft<time)
-    assert(not Battle.isActive() and not screen() and lead.hp==hp)
-    assert(not Encounters.onStep(route,"land",{x=Player.cellX,y=Player.cellY}))
-    assert(not Encounters.rollFishing(route,0))
-    session.safari.secondsLeft=.03
-    U.wait(8)
-    for _=1,140 do
-      if not park.isActive(session) and session.map~=route then break end
-      U.tap(game,"a");U.wait(5)
-    end
-    assert(not out.wildlife and not park.isActive(session) and session.map~=route)
-    print("PASS park");return
+    dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","native_safari.lua"))(game,U)
+    return
   end
   local money=session.money
   if mode=="fish" then
@@ -707,10 +619,6 @@ return function(game)
       U.tap(game,"b");U.wait(3)
       local t=require("src.core.game3.scripting.trainers").foeFromId(484)
       assert(bridge.start(nil,game,t,{trainerId=484,double=true,done=complete}))
-    elseif safari then
-      require("src.core.game3.safari").enter(session)
-      if mode=="safari-last" then session.safari.balls=1 end
-      assert(bridge.startWild(nil,game,{species=(mode=="safari" or mode=="safari-catch") and 111 or 128,level=25},{done=complete}))
     elseif mode=="tutorial" then
       assert(bridge.startWild(nil,game,{species=13,level=5,oldManTutorial=true},{oldManTutorial=true,done=complete}))
     elseif mode=="rematch" then
@@ -811,7 +719,7 @@ return function(game)
   assert(s.paintCamera and not s.failed,"native actor pass missing")
   if not os.getenv("RTB_LEGACY") then
     assert(renderer.worldViewSize==originalSize and renderer.endWorldPass==originalPass)
-    if not s.lesson and not s.safari then assert(s.world.actors[1].withdrawn,"lead appeared early") end
+    if not s.lesson then assert(s.world.actors[1].withdrawn,"lead appeared early") end
   end
   local Audio=require("src.core.game3.audio")
   if mode=="legend" or mode=="scripted" then
@@ -952,7 +860,7 @@ return function(game)
     local time=s.world.time
     local caught=s.ball and s.ball.caught
     for _=1,220 do
-      if not screen() or (mode=="pack" or safari) and not s.ball and not s.returnPan then
+      if not screen() or mode=="pack" and not s.ball and not s.returnPan then
         if caught then
           assert(pan and previous,"missing capture handoff")
           if resumed then assert(held and ducked);resumed() end
@@ -963,7 +871,7 @@ return function(game)
       if s.returnPan then
         assert(not s.captureFlow and s.captureTransition)
         if s.returnPan.toActor then back=true else pan=true end
-        assert(s.returnPan.duration==(safari and .32 or .8))
+        assert(s.returnPan.duration==.8)
       end
       if resumed and not s.musicHold and s.ball and s.audio.musicGain<.5 then
         local volume=Audio._bgmSource:getVolume()
@@ -1051,42 +959,7 @@ return function(game)
     local function key(k,n)
       game:keypressed(k);U.wait(n or 2);game:keyreleased(k);U.wait(2)
     end
-    if safari then
-      local sf=assert(s.safari)
-      if mode=="safari-last" then
-        local park=require("src.core.game3.safari")
-        assert(sf.balls==1)
-        key("4",6)
-        finishCatch();U.wait(90)
-        assert(out.result=="no_safari_balls" and done() and not screen())
-        assert(not park.isActive(session) and session.map==park.EXIT_MAP)
-        assert(lead.hp==hp and lead.exp==exp and lead.pp[1]==pp)
-        print("PASS safari-last");return
-      end
-      assert(sf.balls==30)
-      if mode=="safari-aim" then
-        game:keypressed("3");U.wait(8);assert(sf.pilot.sneaking);game:keyreleased("3");U.wait(3);assert(not sf.pilot.sneaking)
-        game:keypressed("4");U.wait(6)
-        assert(sf.pilot.aim and sf.pilot.aim.kind=="ball")
-        assert(U.shot(game,os.getenv("RTB_OUT").."/aim.png"))
-        game:keyreleased("4");U.wait(45)
-        assert(#sf.pilot.throws==0)
-      else
-        local random=Rng.Random
-        if mode=="safari-catch" then Rng.Random=function()return 0 end end
-        key("4");assert(s.ball)
-        Rng.Random=random
-        if mode=="safari-catch" then assert(s.ball.caught) end
-        U.wait(340)
-      end
-      assert(sf.balls==29 and session.safari.balls==29)
-      if s.ball or s.captureFlow then finishCatch() end
-      if screen() then key("r",70) end
-      U.wait(50)
-      assert(out.result=="run" or out.result=="catch")
-      if mode=="safari-catch" then assert(out.result=="catch" and #session.party==2) end
-      assert(lead.hp==hp and lead.exp==exp and lead.pp[1]==pp)
-    elseif mode=="tutorial" then
+    if mode=="tutorial" then
       U.wait(20);key("z");key("c");assert(s.lesson==3)
       key("x");U.wait(475);key("z")
       assert(s.returnPan and s.returnPan.duration==.8 and not out.result)
@@ -1122,6 +995,9 @@ return function(game)
         -- policy select, wait out its reaction delay and spend it unaided.
         local injured=math.max(1,math.floor(a[2].maxHP*.2))
         a[2].hp,a[4].hp=injured,1
+        -- Keep a stray hit on the 1 HP opponent from starting a second
+        -- knockout while the test is checking the first trainer's reserve.
+        a[4].statuses.endure={remaining=2}
         a[3].sleep=2
         U.wait(20)
         local stock=s.aiItems.first
@@ -1287,8 +1163,10 @@ return function(game)
   if mode=="duo" then
     local a=s.world.actors
     assert(s.pack and #a==3 and a[3].team==2)
+    assert(a[1].lockTarget==2)
     a[2].hp=0
     resolveKO()
+    assert(a[1].lockTarget==3 and a[1].selectedTarget==3,"lost lock after wild knockout")
     -- The bridge copies EXP out of the battle party at completion.
     local afterKO=s.party[1].exp
     assert(screen() and s.targetId==3 and afterKO>exp and lead.exp==exp)
@@ -1343,8 +1221,15 @@ return function(game)
   if mode=="twins" or mode=="route16" then
     local a=s.world.actors
     local other=mode=="twins" and 3 or 4
+    game:gamepadpressed(nil,"b");U.wait(1);game:gamepadreleased(nil,"b")
+    assert(a[1].lockTarget==other)
+    if mode=="route16" then
+      game:keypressed("q");U.wait(1);game:keyreleased("q")
+      assert(not a[1].lockTarget)
+    end
     a[other].hp=0;resolveKO()
     assert(a[other].withdrawn and s.recalls[2] and not s.recalls[1])
+    assert(s.targetId==2 and a[1].lockTarget==(mode=="twins" and 2 or nil))
     a[2].hp=0;resolveKO()
     for _=1,110 do if done() then break end;U.tap(game,"a");U.wait(5) end
     assert(done() and s.recalls[1] and s.prizeRead and out.result=="win")
@@ -1571,7 +1456,32 @@ return function(game)
       grid:heat(x,y,10,a,902,1);assert(grid:wetAt(x,y) and not grid:iceAt(x,y))
       print("Wet, steam, ignition, switch, douse, freeze, melt",grid.steamCount)
     end
-    key("r",70);U.wait(55)
+    if mode=="scroll" then
+      game:keypressed("r")
+      for _=1,90 do if s.returnPan then break end;U.wait(1) end
+      game:keyreleased("r")
+      assert(s.returnPan)
+      local clock=w.time
+      local function distance()
+        return math.abs(pan.cameraPanX-s.basePanX)+math.abs(pan.cameraPanY-s.basePanY)
+      end
+      local start=distance()
+      local previous,midway=start,false
+      for _=1,55 do
+        if not s.returnPan then break end
+        assert(screen()==s and not out.result and w.time==clock)
+        local d=distance()
+        assert(d<=previous,"camera moved away from Red")
+        if d>start*.4 and d<start*.6 then midway=true end
+        previous=d
+        U.wait(1)
+      end
+      assert(midway and distance()==0,"expected a pan to Red before leaving combat")
+      assert(s.lastCamera.x==math.floor(Player.px+8-s.lastCamera.width/2)+s.basePanX)
+      assert(s.lastCamera.y==math.floor(Player.py+8-s.lastCamera.height/2)+s.basePanY)
+    else
+      key("r",70);U.wait(55)
+    end
     assert(out.result=="run" and not screen() and not Field.locked)
     assert(pan.cameraPanX==s.basePanX and pan.cameraPanY==s.basePanY)
     assert(Player.cellX==ox and Player.cellY==oy)
@@ -1795,6 +1705,16 @@ return function(game)
     assert(lead.level>level and require("src.core.game3.pokemon").knowsMove(lead,52),"no Ember")
   elseif mode=="evolve" then assert(lead.species==5,"no Charmeleon") end
   assert(out.result==(mode=="run" and "run" or "win") and not Field.locked and not Stack.busy())
+  if mode=="win" or mode=="trainer" then
+    -- Both fixtures have one participant and no held item or trade bonus.
+    local Experience=require("src.core.game3.battle.experience")
+    local expected=0
+    for _,foe in ipairs(s.foes) do
+      expected=expected+Experience.gainFor(foe.species,foe.level,{trainer=trainer})
+    end
+    print("EXP earned / native",lead.exp-exp,expected)
+    assert(lead.exp-exp==expected,"unexpected EXP modifier")
+  end
   if mode=="win" then
     assert(lead.exp>exp and lead.pp[1]==pp and lead.ability==originalAbility)
     assert(s.world.actors[1].stamina<s.world.actors[1].maxStamina and s.shot)

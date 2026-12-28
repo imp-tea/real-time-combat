@@ -64,13 +64,11 @@ end
 function E.start(s)
   if s.lesson then return end
   local actors=s.world.actors
-  if not s.safari then
-    s.intro=1
-    for _,a in ipairs(actors) do
-      if a.team==1 or s.ground.rival then a.withdrawn=true end
-    end
-    if s.ground.rival then sendTeam(s,2,s.ground.retreatDuration) end
+  s.intro=1
+  for _,a in ipairs(actors) do
+    if a.team==1 or s.ground.rival then a.withdrawn=true end
   end
+  if s.ground.rival then sendTeam(s,2,s.ground.retreatDuration) end
   s.firstBattle=s.encounter.firstBattle
   s.introPrompt=not s.wildIntro
   if s.wild then
@@ -80,7 +78,6 @@ function E.start(s)
     end
     s.introText="A wild "..actors[2].label.." attacks!"
     if s.pack then s.introText="A group of "..#s.foes.." wild Pokemon attacks!" end
-    if s.safari then s.introText="You spotted a wild "..actors[2].label.."!" end
     if s.towerGhost then Ghost.intro(s) end
   else
     s.trainerName=s.encounter.trainerName or s.encounter.foe.trainerName or "Trainer"

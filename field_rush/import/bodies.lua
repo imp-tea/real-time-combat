@@ -1,7 +1,7 @@
 local db,rules,shiny,cache=...
 local pmd=require("src.import.pmd.PmdImport")
 local states={[0]="Walk",[5]="Sleep",[6]="Hurt",[7]="Idle"}
-local function sheet(dex,index,key,save)
+local function sheet(dex,index,key,save,form)
   local sprite=pmd.readPokemon(db.rom,index)
   assert(sprite.dexNumber==dex)
   local w,h,cols=sprite.frameWidth,sprite.frameHeight,math.min(8,#sprite.poses)
@@ -11,7 +11,7 @@ local function sheet(dex,index,key,save)
   -- Decode the tile fragments only once for both palettes. The anchor and
   -- cell packing follow gen1recomp's PmdImport.image.
   local draw=require("src.import.pmd.AxSprites").drawPose
-  local recolor,alternate=shiny(dex),{}
+  local recolor,alternate=shiny(dex,form),{}
   for bank,palette in pairs(sprite.palettes) do
     alternate[bank]={}
     for i,color in pairs(palette) do alternate[bank][i]=recolor(color) end
@@ -95,6 +95,9 @@ end
 
 return function(lib,progress)
   local sizes,sorted={},{}
+  -- PMD stores snowy, sunny, rainy. The GBA portraits use sun, rain, hail.
+  local castform={{"sun",378},{"rain",379},{"hail",377}}
+  local total=#db.species+#db.forms+#castform
   for dex,row in ipairs(db.species) do
     local key=string.format("%03d",dex)
     local record=cache.record("sprites/"..key,function(save) return sheet(dex,row.index,key,save) end)
@@ -102,13 +105,25 @@ return function(lib,progress)
     lib.bodies[id]=hydrate(dex,key,record)
     sizes[dex]=record.side
     if dex<=151 then sorted[dex]=record.side end
-    progress("Preparing fighters",dex,278)
+    progress("Preparing fighters",dex,total)
   end
   for i,row in ipairs(db.forms) do
     lib.unownLayouts[row.key]=cache.record("sprites/"..row.key,function(save)
       return sheet(201,row.index,row.key,save)
     end)
-    progress("Preparing fighters",251+i,278)
+    progress("Preparing fighters",#db.species+i,total)
+  end
+  -- Each weather form has its own pose numbering and animation tracks.
+  lib.castform={}
+  for form,row in ipairs(castform) do
+    local key="castform_"..row[1]
+    local record=cache.record("sprites/"..key,function(save)
+      return sheet(351,row[2],key,save,form)
+    end)
+    local body=hydrate(351,key,record)
+    body.form=form
+    lib.castform[row[1]]=body
+    progress("Preparing fighters",#db.species+#db.forms+form,total)
   end
   table.sort(sorted)
   local function round(x) return tonumber(string.format("%.6f",x)) end

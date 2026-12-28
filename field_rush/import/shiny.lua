@@ -1,4 +1,4 @@
--- Match PMD colours to the most common regular/shiny FireRed portrait
+-- Match PMD colours to the most common regular/shiny game portrait
 -- pairs, in perceptual OKLab space. Keep their relative shading.
 local db,rules=...
 local function channel(n)
@@ -17,10 +17,10 @@ local function lab(rgb)
   colors[rgb]=v
   return v
 end
-return function(dex)
+return function(dex,form)
   local counts,ordered={},{}
   for _,view in ipairs({"front","back"}) do
-    local a,b=db.portrait(dex,view),db.portrait(dex,view.."_shiny")
+    local a,b=db.portrait(dex,view,form),db.portrait(dex,view.."_shiny",form)
     for i=1,#a,4 do
       if a:byte(i+3)>0 then
         local key=a:sub(i,i+2)..b:sub(i,i+2)

@@ -100,8 +100,8 @@ local function generate(lib,dex,body)
 end
 return function(lib,progress)
   history(lib)
-  local effects,count={[187]=true},0
-  for dex=1,251 do
+  local effects={[187]=true}
+  for dex=1,#db.species do
     local id=tostring(dex)
     local body=lib.bodies[id]
     local result=cache.record("moves/"..id,function() return generate(lib,dex,body) end)
@@ -109,7 +109,6 @@ return function(lib,progress)
     local keep={[0]=true,[5]=true,[6]=true,[7]=true}
     for key,r in pairs(result.moves) do
       lib.moves[key]=r
-      count=count+1
       keep[r.body_clip]=true
       if r.charge_body_clip then keep[r.charge_body_clip]=true end
       for _,fx in ipairs(r.required_effects) do effects[fx]=true end
@@ -121,8 +120,8 @@ return function(lib,progress)
       end
       body.clips=clips
     end
-    progress("Fitting attacks",dex,251)
+    assert(#result.pool>0,"Empty field moves for "..id)
+    progress("Fitting attacks",dex,#db.species)
   end
-  assert(count==9716,"Incomplete combat moves ("..count..")")
   return sorted(effects)
 end

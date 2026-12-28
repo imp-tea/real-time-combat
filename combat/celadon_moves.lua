@@ -143,7 +143,7 @@ return function(K,loadout,damaging)
       if c.sharpenTarget==b then a.statuses.sharpen=nil;c.sharpenTarget=nil end
       if not S.hostile(a,b) then return end
       if b.statuses.grudge then
-        local key=c.key
+        local key=c.slotKey or c.key
         a.cooldowns[key]=(a.cooldowns[key] or 0)+3
         if a.attack==c and B.config(r).channel and not c.channelStopped then c.grudgeDelay=(c.grudgeDelay or 0)+3 end
         b.statuses.grudge=nil

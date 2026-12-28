@@ -14,6 +14,13 @@ return function(K,M)
    local active,count,interval=K.combat_shapes.contactTiming(w,{release=d.startup},t)
    d.recovery=math.max(d.recovery,(count-1)*interval+math.max(active,t.lunge_seconds or 0)+(t.recovery or .25))
   end
+  if id=='MOVE_ERUPTION' or id=='MOVE_WATER_SPOUT' then
+   d.damage=math.max(1,d.damage*a.hp/a.maxHP)
+  elseif t.revision=='weather_ball' and w.weather then
+   d.damage=d.damage*2
+  elseif t.revision=='ice_ball' and a.iceBall and a.iceBall.mon==a.battler and w.time-a.iceBall.time<=3 then
+   d.damage=d.damage*math.min(120,2*a.iceBall.power)/30
+  end
   if t.revision=='o_flail' or id=='MOVE_REVERSAL' then
    d.hpPower=true;d.damage=d.damage*Damage.flailPower(a.hp,a.maxHP)/80
   end

@@ -19,7 +19,7 @@ function R.config(s)
  if permit and permit.config==s[permit.key] and (not permit.check or permit.check(s,permit.encounter))then return permit.config end
 end
 function R.attach(s,enc)
- if s.dojo or s.safari or s.towerGhost=='hidden' then return end
+ if s.dojo or s.towerGhost=='hidden' then return end
  local skill=s.aiSkill or (s.trainerId and 'trainer' or 'wild')
  local boss=skill=='gym'
  if production then

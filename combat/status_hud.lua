@@ -59,7 +59,9 @@ function S:updateActor(a)
  add('weaken',a.weaken or 0,'weaken','ATK -'..(a.weakenStages or 1))
  for key,status in pairs(a.statuses or{})do
   local label=names[key]
-  if key=='white_ward' then label='Stat ward'
+  if key=='bide' then label='Bide +'..2*(status.lost or 0)
+  elseif key=='magic_coat' then label='Magic Coat'
+  elseif key=='white_ward' then label='Stat ward'
   elseif key=='mental_ward' then label='Mental ward'
   elseif key=='berry_speed' then label=('Speed +%d%%'):format(math.floor((status.multiplier-1)*100+.5))
   elseif key=='berry_focus' then label='Critical up'

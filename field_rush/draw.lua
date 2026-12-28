@@ -14,15 +14,13 @@ function Visibility.frameBounds(_,_,frame)
   return {x=0,y=0,w=frame.rect[3],h=frame.rect[4]}
 end
 local Attack=module("attack_indicator")(K,fx.vines,fx.rock,fx.zones,fx.finisher,fx.fields)
-local Safari=module("safari_view")
-local Pilot=module("safari_pilot")
 local Cinema=module("cinematic")
 local view=module("view")(mod,lib,K,fx.ground,fx.items,Cinema,fx.impact,module("transfer"),
   module("aim_indicator"),fx.vines,fx.electric,fx.emitters,Attack,module("sprite_fitting")(K),fx.setup,
   fx.zones,fx.tricks,fx.finisher,Controls,fx.complex,fx.stats,fx.status,fx.flow,fx.shots,fx.fields,
   fx.water,module("tutorial_highlight"),fx.vermilion,fx.finale,module("confusion_view"),module("tower_ghost"),
-  Safari,Pilot,fx.flames,fx.art.SteelMoves,fx.art.DragonMoves,fx.art.MoveArt)
-local UI={attack=Attack,bindings=fx.bindings,body=view.fieldBody,controls=Controls,props=Safari.props}
+  fx.flames,fx.art.SteelMoves,fx.art.DragonMoves,fx.art.MoveArt)
+local UI={attack=Attack,bindings=fx.bindings,controls=Controls}
 function UI.update(s,dt)
   local a=s.world.actors[1]
   local b=K.sim.target(s.world,a) or s.world.actors[2]
@@ -71,7 +69,6 @@ local function menu(s,w,h)
   label((s.keyboard and "Z  Choose" or "A  Choose")..(s.keyboard and "      X  Back" or "      B  Back"),x+12,y+height-22)
 end
 function UI.hud(s,v)
-  if s.returnPan and s.returnPan.fade then return view.hud(s,v) end
   if s.cut and s.cut.result or not s.frame or s.evolving or s.choosingReplacement or s.itemPartyOpen or s.captureFlow then return end
   if not (s.menu or s.learn[1] and not s.cut or s.lesson) then
     s.running,s.runElapsed=s.runTime>0,s.runTime
@@ -100,7 +97,7 @@ function UI.hud(s,v)
         Font.draw(value,x+left,y+top,{small=true,colors=bright and Font.COLOR.WHITE or Font.COLOR.NORMAL})
       end
       label(pokemon.displayMonName(q.mon).." learned "..q.name,11,4)
-      label(q.key and "Choose a field move slot" or "Replace a FireRed move with PP?",11,20)
+      label(q.key and "Choose a field move slot" or "Replace a native move with PP?",11,20)
       for slot=1,5 do
         local top=40+(slot-1)*17
         local active=slot==q.slot

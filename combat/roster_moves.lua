@@ -97,7 +97,15 @@ return function(K, stats)
     w.releaseRevision=function(a,c,r)
       local t=B.config(r)
       local rev=t.revision
-      if rev=='amnesia' then
+      if rev=='howl' then
+        stats.set(a,rev,t.status_duration,{stages={attack=1},label=r.name})
+      elseif rev=='tail_glow' then
+        stats.set(a,rev,t.status_duration,{stages={spAtk=2},label=r.name})
+      elseif rev=='heal_bell' then
+        for _,ally in ipairs(w.actors) do
+          if ally~=a and ally.team==a.team and ally.hp>0 then B.cleanse(ally,t.cleanse_statuses) end
+        end
+      elseif rev=='amnesia' then
         stats.set(a,rev,8,{stages={spDef=2},label='Amnesia'})
       elseif rev=='bulk_up' then
         stats.set(a,rev,8,{stages={attack=1,defense=1},label='Bulk Up'})
@@ -146,7 +154,11 @@ return function(K, stats)
     w.afterHit=function(a,b,r,c,amount,shot)
       if hit then hit(a,b,r,c,amount,shot) end
       local rev=B.config(r).revision
-      if rev=='ancient_ward' and amount>0 then B.status(a,{status='ancient_ward',status_duration=5},w,a)
+      if rev=='smellingsalt' and amount>0 then
+        b.statuses.numb,b.statuses.paralyze=nil,nil
+      elseif rev=='mist_ball' and amount>0 and not b.statuses.mist and B.roll(w,0.5) then
+        stats.set(b,rev,5,{stages={spAtk=-1},label=r.name})
+      elseif rev=='ancient_ward' and amount>0 then B.status(a,{status='ancient_ward',status_duration=5},w,a)
       elseif rev=='pain_split' then
         local mean=(a.hp+b.hp)/2
         setHP(a,mean);setHP(b,mean)
@@ -181,7 +193,22 @@ return function(K, stats)
     local released=w.onAttackReleased
     w.onAttackReleased=function(a,c,r)
       if released then released(a,c,r) end
-      if B.config(r).revision=='special_overload' then
+      local rev=B.config(r).revision
+      if rev=='weather_ball' then
+        c.ballWeather=w.weather and w.weather.name:upper()
+        if not c.ballWeather then
+          for _,field in ipairs(w.sGroundFields or {}) do
+            if field.kind=='sandstorm' and (field.x-a.x)^2+(field.y-a.y)^2<=field.radius^2 then
+              c.ballWeather='SAND'
+            end
+          end
+        end
+      elseif rev=='ice_ball' then
+        local chain=a.iceBall
+        local power=chain and chain.mon==a.battler and w.time-chain.time<=3 and math.min(120,chain.power*2) or 30
+        a.iceBall={time=w.time,power=power,mon=a.battler}
+        c.mistyNativePower=power
+      elseif rev=='special_overload' then
         -- Snapshot the caster's pre-release stages for the whole burst, including late projectile hits.
         c.overloadStage=stats.stage(a,'spAtk')
         stats.set(a,'special_overload',7,{stages={spAtk=-2},label=r.name})

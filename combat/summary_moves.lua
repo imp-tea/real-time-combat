@@ -8,8 +8,35 @@ local detailHeight=7
 local arrowX,upY,downY=223,19,103
 
 return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
-  local text,fill=UI.text,UI.fill
+  local fill=UI.fill
   local icons=bindings.icons
+  local profile=require("src.core.game3.profile").active()
+  local hoenn=profile.family=="rse"
+  local rs=profile.font.nativeLayout=="rs"
+  -- Ruby and Sapphire draw small glyphs four pixels lower in each line.
+  local offset=rs and 4 or 0
+  local function text(str,x,y,color,large)
+    return UI.text(str,x,y-(large and 0 or offset),color,large)
+  end
+  local function right(str,x,y,color) return UI.right(str,x,y-offset,color) end
+  local function center(str,x,y,w,color) return UI.center(str,x,y-offset,w,color) end
+  local quads={}
+  local function typeBadge(element,x,y)
+    if not hoenn then return Chrome.drawTypeBadge(element,x,y) end
+    -- The native 32x16 icons live in a vertical strip, with transparent
+    -- space above and below. Ruby and Sapphire nest the sprite manifest.
+    local kit=require("src.ui.game3.rse.scene_kit")
+    local manifest=kit.manifest("rse/summary")
+    local sheet=rs and manifest.sprites.moveTypes or manifest.moveTypes
+    local image=kit.image(sheet.png)
+    local id=tonumber(element) or require("src.core.game3.battle.types").ID[element] or 9
+    local g=love.graphics
+    if not quads[id] then
+      quads[id]=g.newQuad(0,id*sheet.h,sheet.w,sheet.h,image:getDimensions())
+    end
+    g.setColor(1,1,1,1)
+    g.draw(image,quads[id],x,y-2)
+  end
   local function slotIcon(i) return icons.action(bindings.slots[i],usingKeys(),true) end
   return function(session,mon,access)
     if not mon.personality then return end
@@ -35,7 +62,7 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
       page.cursor=math.max(1,math.min(#page.rows,index))
       page.first=math.max(page.cursor-3,math.min(page.first,page.cursor,math.max(1,#page.rows-3)))
       local recipe=selected()
-      local desc=recipe and summaries[recipe.id:match(":MOVE_(.+)$")]
+      local desc=recipe and (summaries[recipe.id:match(":MOVE_(.+)$")] or recipe.field_description)
       page.brief=UI.wrap(desc or (#known==0 and "No known field moves." or "Choose a known move below to fill this slot."),105)
     end
     selectRow(1)
@@ -177,8 +204,8 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
     local function drawDetails(recipe)
       UI.frame(1,3,28,16)
       text(recipe.name,13,23,UI.blue,true)
-      UI.right(category[recipe.category],186,24)
-      Chrome.drawTypeBadge(info.element(recipe,mon),192,25)
+      right(category[recipe.category],186,24)
+      typeBadge(info.element(recipe,mon),192,25)
       fill(13,40,213,1,181,206,222)
       for i=0,detailHeight-1 do
         local index=page.detailFirst+i
@@ -198,7 +225,7 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
         BagChrome.drawArrow("left",13,135)
         BagChrome.drawArrow("right",211,135)
       end
-      UI.center("Move "..page.detailIndex.." / "..page.detailCount,0,135,240,UI.blue)
+      center("Move "..page.detailIndex.." / "..page.detailCount,0,135,240,UI.blue)
     end
     local function drawRow(i,y)
       local recipe=lib.moves[page.rows[i]]
@@ -207,8 +234,8 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
       end
       local x=i<=4 and 147 or 129
       if not recipe then text("Empty",x,y+6);return end
-      text(recipe.name,x,y-1,nil,true)
-      Chrome.drawTypeBadge(info.element(recipe,mon),x,y+14)
+      text(recipe.name,x,y-(rs and 2 or 1),nil,not rs)
+      typeBadge(info.element(recipe,mon),x,y+(hoenn and 12 or 14))
       text(category[recipe.category],x+35,y+12)
     end
     local function drawPreview(recipe,assign)
@@ -228,7 +255,7 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
         if recipe then
           local cost=loadout.costLabel(recipe.id)
           text(cost:find("/pulse") and cost or "STA "..cost,8,100,UI.blue)
-          UI.right("CD "..info.number(recipe.adaptation.cooldown).." s",112,100,UI.blue)
+          right("CD "..info.number(recipe.adaptation.cooldown).." s",112,100,UI.blue)
         else text("Empty slot",8,100,UI.blue) end
         for i,line in ipairs(page.brief) do text(line,8,114+(i-1)*13) end
       end
@@ -244,14 +271,23 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
         if not top or (row<=2)==(top==88) then drawRow(first+row-1,19+(row-1)*28) end
       end
       local cursor=assign and page.slot or page.cursor
-      Chrome.drawMoveSelectionCursor(120,18+(cursor-first)*28,assign)
+      if hoenn then
+        local y=17+(cursor-first)*28
+        local color=assign and {50,100,218} or {223,64,18}
+        fill(120,y,120,1,unpack(color))
+        fill(120,y+28,120,1,unpack(color))
+        fill(120,y,1,29,unpack(color))
+        fill(239,y,1,29,unpack(color))
+      else
+        Chrome.drawMoveSelectionCursor(120,18+(cursor-first)*28,assign)
+      end
       if page.mode=="list" then
         if canScrollUp() then BagChrome.drawArrow("up",arrowX,upY) end
         if canScrollDown() then BagChrome.drawArrow("down",arrowX,downY) end
       end
       drawPreview(recipe,assign)
       if assign then
-        UI.center("Choose a slot",121,131,116,UI.blue)
+        center("Choose a slot",121,131,116,UI.blue)
         icons.line({slotIcon(1),"  ",slotIcon(2),"  ",slotIcon(3),"  ",slotIcon(4)},121,143,116)
       elseif top then
         UI.frame(16,top/8,13,5)
@@ -265,8 +301,8 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
           text("{DPAD_RIGHT} Details",125,130,UI.blue)
         end
         text("Max STA "..capacity,125,143,UI.blue)
-        UI.right(("+%.1f/s"):format(regen),235,143,UI.blue)
-        UI.right(page.cursor.."/"..#page.rows,235,130)
+        right(("+%.1f/s"):format(regen),235,143,UI.blue)
+        right(page.cursor.."/"..#page.rows,235,130)
       end
     end
     return page

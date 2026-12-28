@@ -17,19 +17,19 @@ return function(Bank)
  local cues={capture_throw=SE.SE_BALL_THROW,capture_open=SE.SE_BALL_OPEN,
   capture_absorb=SE.SE_BALL_TRADE,capture_land=SE.SE_BALL_BOUNCE_1,
   capture_shake=SE.SE_BALL,capture_click=SE.SE_BALL_CLICK,
-  capture_success=Song.MUS_CAUGHT_INTRO,safari_rock_hit=SE.SE_M_ROCK_THROW,safari_ball_hit=SE.SE_BALL_BOUNCE_2}
+  capture_success=Song.MUS_CAUGHT_INTRO}
  local names,defs={},{}
  for name,id in pairs(cues)do names[#names+1]=name;defs[name]={id=assert(id,name)}end
  Bank.configure(defs)
  function C.prewarm()Bank.prewarm(names)end
- function C.begin(s,caught,shakes,target,ballId,atContact)
+ function C.begin(s,caught,shakes,target,ballId)
   local count=caught and 3 or math.max(0,math.min(3,shakes))
   local resultAt=C.firstShake+count*(C.shakeTime+C.shakePause)
-  local start=s.age-(atContact and C.throwTime or 0)
+  local start=s.age
   local ball={itemId=ballId or 4,start=start,caught=caught,target=caught and target,shakes=count,
    resultAt=resultAt,revealAt=start+resultAt+(caught and .35 or .22),events={},played={},event=1,angle=0,frame=0}
   local function cue(at,name)ball.events[#ball.events+1]={at=at,name=name}end
-  if not atContact then cue(0,'capture_throw') end
+  cue(0,'capture_throw')
   cue(.36,'capture_open');cue(.49,'capture_absorb');cue(.68,'capture_land')
   for i=1,count do cue(C.firstShake+(i-1)*(C.shakeTime+C.shakePause),'capture_shake')end
   cue(resultAt,caught and 'capture_click' or 'capture_open')

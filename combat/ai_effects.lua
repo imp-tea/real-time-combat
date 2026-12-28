@@ -3,13 +3,15 @@
 return function(K,M)
  local E={};local B=K.behaviors
  local function set(words)local t={};for word in words:gmatch('%S+')do t[word]=true end;return t end
- local direct=set('volley bubbles poison sleep_powder spore leech_seed screech feather drain aurora p_air p_ray p_water p_icicles p_rock shock_wave bonemerang pay_day karate drill slam comet hyperfang extreme_speed knock_off fury_cutter fake_out slash pursuit o_body o_megahorn o_meteor tri_attack silver snore ancient_ward psychic_pulse o_thief q_fang')
+ local direct=set('volley bubbles poison sleep_powder spore leech_seed screech feather drain aurora p_air p_ray p_water p_icicles p_rock shock_wave bonemerang pay_day karate drill slam comet hyperfang extreme_speed knock_off fury_cutter fake_out slash pursuit o_body o_megahorn o_meteor tri_attack silver snore ancient_ward psychic_pulse o_thief q_fang smellingsalt mist_ball ice_ball weather_ball heal_bell')
  local statuses=set('exposed special_exposed weaken inaccurate mud_blind slow numb sleep poison toxic burn seed root confuse freeze stun recovery_lock defense_up light_screen safeguard protect haste growth focus power regenerate acid_armor charged item_suppressed')
  local debuffs=set('exposed special_exposed weaken inaccurate mud_blind slow q_kinesis p_acid s_psychic sticky_contact frostbite sand_wake')
  local controls=set('slow numb sleep root freeze stun confuse recovery_lock')
  local dots=set('poison toxic burn seed')
  local shapes=set('melee projectile self ground vines beam electric strike area')
  local setups={
+  howl={source='howl',category='physical',duration=8},
+  tail_glow={source='tail_glow',category='special',duration=8},
   amnesia={source='amnesia',defense='special',duration=8},
   bulk_up={source='bulk_up',category='physical',defense='physical',duration=8},
   belly_drum={source='belly_drum',category='physical',duration=7},

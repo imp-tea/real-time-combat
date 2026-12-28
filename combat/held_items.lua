@@ -238,7 +238,7 @@ function H.attach(s,kernel,nativeMove,conditions)
     local item=H.item(a)
     local scale=item==I.CHOICE_BAND and 1.5 or 1
     local species=a.battler and a.battler.species
-    if item==I.SCOPE_LENS or (item==I.LUCKY_PUNCH and species==113)
+    if B.config(r).high_crit or item==I.SCOPE_LENS or (item==I.LUCKY_PUNCH and species==113)
         or (item==I.STICK and species==83) or a.statuses.berry_focus then
       if c.heldCritical==nil then
         local row=Moves.get(nativeMove(r))

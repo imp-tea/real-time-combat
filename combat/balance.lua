@@ -1,5 +1,5 @@
 -- Field-only pacing knobs. Keep native HP, stats, EVs and move data intact.
-local Balance={damageMultiplier=.50,experienceMultiplier=1.15}
+local Balance={damageMultiplier=.50}
 
 function Balance.damage(amount,recipe,cast,target)
   if amount==nil or amount<=0 then return amount end
@@ -16,11 +16,6 @@ function Balance.damage(amount,recipe,cast,target)
   end
   -- Integer HP: round to nearest, retaining the existing one-HP minimum.
   return math.max(1,math.floor(amount*Balance.damageMultiplier+.5))
-end
-
-function Balance.experience(amount)
-  if amount<=0 then return amount end
-  return math.max(1,math.floor(amount*Balance.experienceMultiplier+1e-9))
 end
 
 return Balance

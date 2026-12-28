@@ -25,7 +25,10 @@ return function(game)
     if os.getenv("RTB_STOP") and state.fraction>=0.035 then print("PASS interrupted"); return end
     assert(love.timer.getTime()-start<400,"setup timeout")
   end
-  assert(state.rebuilt+state.reused==765)
+  local kanto=require("src.core.game3.profile").active().family=="frlg"
+  -- Each base species has a sprite and move record, plus 27 Unown
+  -- layouts and three Castform weather forms. Only Kanto has the two extra Cape Brink effects.
+  assert(state.rebuilt+state.reused==386*2+27+3+(kanto and 255 or 253),state.rebuilt+state.reused)
   if os.getenv("RTB_RESUME") then assert(state.reused>0 and state.rebuilt>0) end
   if os.getenv("RTB_REPAIR") then assert(state.rebuilt==2) end
   print("Prepared combat",state.rebuilt,state.reused,love.timer.getTime()-start)

@@ -47,11 +47,6 @@ local lines = {
   ["08185e9c"] = "Know a handy HM move? You can take it off your battle buttons and still use it on the map.",
   ["0819f71f"] = "With PARTY EXP SHARE off, give EXP. SHARE to a Pokémon to let it earn experience from the bench. With party sharing on, it already gets a share.",
   ["081a3e87"] = "KADABRA, MACHOKE, GRAVELER and HAUNTER can evolve in a trade, or by leveling up from Lv. 40 onward. Other Pokémon can evolve from Lv. 40 by leveling up with the right item. Try a KING’S ROCK on SLOWPOKE!",
-  ["0819f217"] = "Been fishing, {PLAYER}? Try the SUPER ROD in different waters. In the SAFARI ZONE, watch for Pokémon swimming by instead. And keep an eye out for a gigantic MAGIKARP!",
-  -- Safari Zone
-  ["08177846"] = "TRAINER TIPS\\pStanding still won't stop the Safari clock. Open the menu to check your time and SAFARI BALLS!",
-  ["081778dd"] = "TRAINER TIPS\\pLook for Pokémon wandering in the grass and water. Sneak up from behind for a better catch!",
-  ["08177d39"] = "Toss bait beside a Pokémon and it may stop to eat. Be careful where you aim! A direct hit scares it off.",
 }
 
 local function retire(bundle, script, message, verb)

@@ -6,6 +6,7 @@ local Font=require("src.ui.game3.frlg_font")
 local g=love.graphics
 local I={}
 local small={small=true}
+local textOffset=require("src.core.game3.profile").active().font.nativeLayout=="rs" and -6 or -2
 local ink={.10,.20,.29}
 local white={.99,1,1}
 local faces={a={.12,.55,.32},b={.80,.24,.22},x={.07,.42,.76},y={1,.79,.22}}
@@ -114,12 +115,12 @@ function I.draw(icon,x,y,cell,alpha)
       if icon.tw>w-1 then
         -- Keep three-digit button numbers inside the small move slots.
         g.push()
-        g.translate(x+1,y-2)
+        g.translate(x+1,y+textOffset)
         g.scale((w-2)/icon.tw,1)
         Font.draw(icon.label,0,0,style)
         g.pop()
       else
-        Font.draw(icon.label,x+math.floor((w-icon.tw+1)/2),y-2,style)
+        Font.draw(icon.label,x+math.floor((w-icon.tw+1)/2),y+textOffset,style)
       end
     end
   end

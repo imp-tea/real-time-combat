@@ -3,7 +3,7 @@
 return function(K,M)
  local C={};local S=K.sim;local Types=require('src.core.game3.battle.types')
  local restrictions={disabled=true,encore=true,taunt=true,torment=true,imprison=true}
- local counters={counter_ready='physical',mirror_coat='special',vital_throw='physical'}
+ local counters={bide='direct',magic_coat='status',counter_ready='physical',mirror_coat='special',vital_throw='physical'}
  local targeting={identified=true,odor_sleuth=true,missile_lock=true,sure_shot=true}
  function C.describe(d)
   if restrictions[d.status] and not d.tune.revision then d.control=d.status end
@@ -152,12 +152,21 @@ return function(K,M)
   if not active and M.remaining(a,d.status)>0 then return nil,'Counter stance already active' end
   local throwing=d.status=='vital_throw'
   if a.hp/a.maxHP<(throwing and .3 or d.counter=='physical' and .4 or .2)then return nil,'Too little HP to invite a hit' end
-  if M.matchup(d,o,a,travel+d.startup,w.time)==0 then return nil,'Observed immunity to the return' end
+  if d.counter~='status' and M.matchup(d,o,a,travel+d.startup,w.time)==0 then return nil,'Observed immunity to the return' end
   local start=travel+d.startup
   local duration=active or d.duration
   local _,contacts=M.risk(s,a,o,x,y,travel,d.startup+duration)
   for _,hit in ipairs(contacts)do
-   if not hit.friendly and hit.weight>.05 and hit.category==d.counter and hit.damaging and hit.at>=start+(active and 0 or .03) and hit.at<start+duration-.04
+   local timely=hit.at>=start+(active and 0 or .03) and hit.at<start+duration-.04
+   if timely and not hit.friendly and hit.weight>.05 then
+    if d.counter=='direct' and hit.damaging and a.hp/a.maxHP>.45 then return hit.weight*1.45 end
+    if d.counter=='status' and hit.category=='status' then
+     local snap=hit.snapshot
+     local key=snap.key or snap.threat and snap.threat.key
+     if key and w.library.moves[key] and w.coatable(w.library.moves[key]) then return hit.weight*1.8 end
+    end
+   end
+   if not hit.friendly and hit.weight>.05 and hit.category==d.counter and hit.damaging and timely
     and hit.x and hit.y and M.remaining(o,'protect',w.time-o.at+hit.at)<=0 and M.matchup(d,o,a,hit.at,w.time)>0 then
     local distance=M.distance(x,y,hit.x,hit.y)
     local reach=throwing and 24 or d.counter=='physical' and 30+a.r+(o.r or 8)+2 or d.tune.range

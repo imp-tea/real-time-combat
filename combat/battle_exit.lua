@@ -18,7 +18,7 @@ return function(flow)
  end
  function E.returnToField(s,done)
   E.cancelRun(s)
-  s.returnPan={age=0,duration=s.safari and .32 or .8,fade=s.safari~=nil,done=done}
+  s.returnPan={age=0,duration=.8,done=done}
   s.attack,s.dodge,s.pendingChannel=nil,nil,nil;s.held,s.keys={},{}
   s.clock:set('selector',nil);s.clock:set('pause',nil)
   s.game.input:reset()
@@ -29,17 +29,11 @@ return function(flow)
    done()
   end)
   s.returnPan.toActor=true
-  s.returnPan.atField=true
  end
- function E.stepReturn(s,dt)
+ function E.stepReturn(s,dt,updateView)
   local p=s.returnPan;p.age=math.min(p.duration,p.age+dt)
-  if p.fade and not p.switched and p.age>=p.duration/2 then
-   p.switched=true
-   p.atField=not p.toActor
-   if s.ground.follower then
-    if p.atField then s.ground.follower.hidden=s.followerHidden else s.ground.follower.hidden=true end
-   end
-  end
+  -- Land on the exact endpoint before handing off to the field or a scene.
+  updateView(s,dt)
   if p.age>=p.duration then
    s.returnPan=nil;s.returnedToField=true;p.done()
   end

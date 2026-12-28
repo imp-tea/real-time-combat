@@ -1,5 +1,5 @@
 -- Only the Red Rescue Team import declared in the manifest is accessible.
--- FireRed inputs come from the engine's active, versioned game cache.
+-- Game inputs come from the engine's active, versioned game cache.
 local mod,rules = ...
 local Pmd = require("src.import.pmd.PmdImport")
 local fs = require("src.import.CacheFs")
@@ -13,7 +13,7 @@ local function stringAt(p)
   return rom:sub(p+1,assert(rom:find("\0",p+1,true))-1)
 end
 local function game(file)
-  return assert(fs.loadActive(path..file..".lua"), "Reimport FireRed to restore "..file)
+  return assert(fs.loadActive(path..file..".lua"), "Reimport the game to restore "..file)
 end
 local function set(list)
   local seen={}
@@ -64,16 +64,20 @@ local function learnset(index)
   end
   return learned
 end
+local version=require("src.core.GameVersion").get()
 local species,forms={},{}
+-- PMD stores the alternate Deoxys sprites after Unown ! and ?. Its
+-- learnset is on the normal record, even when using an alternate pose.
+local deoxys=({firered=417,leafgreen=418,emerald=419})[version] or 414
 local names={[29]="Nidoran_F",[32]="Nidoran_M",[83]="Farfetch",[122]="MrMime"}
-for i=1,419 do
+for i=1,416 do
   local p=Pmd.MONSTER_DATA+i*72
   local dex=word(p+60)
-  if dex>=1 and dex<=251 then
+  if dex>=1 and dex<=386 then
     if dex==201 and i~=201 then
       forms[#forms+1]={index=i,key="unown_"..(i==415 and "emark" or i==416 and "qmark" or string.char(97+i-201))}
-    else
-      species[dex]={index=i,name=names[dex] or stringAt(ptr(p)),learned=learnset(i),teach={}}
+    elseif not species[dex] then -- use Castform's normal record
+      species[dex]={index=dex==386 and deoxys or i,name=names[dex] or stringAt(ptr(p)),learned=learnset(i),teach={}}
     end
   end
 end
@@ -88,28 +92,40 @@ for i=1,354 do
   categories[i]=category
 end
 for _,id in ipairs(rules.sketch) do sketch[assert(normalized[labels[id]:gsub("[^A-Z0-9]","")])]=id end
-local parents,national={},game("national").toNational
-local tutors,tm,evolution=game("tutor").learnsets,game("tmhm").learnsets,game("evolutions")
-local function has(n,i) return math.floor(n/2^i)%2==1 end
-for i=1,411 do
-  local dex=national[i]
-  if dex and dex<=251 and (i<252 or i>276) then
-    local row=species[dex]
-    for j,name in ipairs(rules.tutors) do
-      if has(tutors[i] or 0,j-1) then row.teach["MOVE_"..name]=true end
-    end
-    for j,name in pairs({[11]="TAUNT",[20]="FRUSTRATION",[29]="SHADOW_BALL"}) do
-      if has(tm[i] and tm[i].lo or 0,j) then row.teach["MOVE_"..name]=true end
-    end
-    for _,e in ipairs(evolution[i] or {}) do
-      local child=national[e.target]
-      if child and child<=251 and (child>151 or dex<=151) then parents[tostring(child)]=dex end
-    end
+local parents,national={},game("national")
+local tm,evolution=game("tmhm").learnsets,game("evolutions")
+-- Ruby and Sapphire have no tutor table. Emerald has extra tutor slots.
+local tutor=(version~="ruby" and version~="sapphire") and game("tutor")
+local tutors={}
+if tutor then
+  for slot,id in pairs(tutor.moves) do
+    local key=normalized[labels[id]:gsub("[^A-Z0-9]","")]
+    if key and (rules.tutorDonors[key] or key=="MOVE_ROCK_SLIDE") then tutors[slot]=key end
   end
 end
-for key,dex in pairs(rules.cape) do species[dex].teach[key]=true end
-local function portrait(dex,view)
-  local bytes=assert(fs.readActive(path..view.."/"..dex..".rgba"),"Reimport FireRed to restore portraits")
+local function has(n,i) return math.floor(n/2^i)%2==1 end
+-- PMD index, National Dex number and internal GBA species are distinct.
+-- In particular GBA IDs 252..276 are reserved for old Unown forms.
+for dex=1,386 do
+  local i=assert(national.toSpecies[dex],"Missing native species "..dex)
+  local row=assert(species[dex],"Missing Rescue Team species "..dex)
+  for slot,key in pairs(tutors) do
+    if has(tutor.learnsets[i] or 0,slot) then row.teach[key]=true end
+  end
+  for j,name in pairs({[11]="TAUNT",[20]="FRUSTRATION",[29]="SHADOW_BALL"}) do
+    if has(tm[i] and tm[i].lo or 0,j) then row.teach["MOVE_"..name]=true end
+  end
+  for _,e in ipairs(evolution[i] or {}) do
+    local child=national.toNational[e.target]
+    if species[child] and (child>151 or dex<=151) then parents[tostring(child)]=dex end
+  end
+end
+if version=="firered" or version=="leafgreen" then
+  for key,dex in pairs(rules.cape) do species[dex].teach[key]=true end
+end
+local function portrait(dex,view,form)
+  local suffix=form and "_"..form or ""
+  local bytes=assert(fs.readActive(path..view.."/"..national.toSpecies[dex]..suffix..".rgba"),"Reimport the game to restore portraits")
   if #bytes==16384 then return bytes end
   return love.data.decompress("string","zlib",bytes)
 end

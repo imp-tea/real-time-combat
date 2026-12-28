@@ -331,7 +331,7 @@ return function(K,Model,dodgeCost,Behavior,Trial,Prediction)
   w.onAttackStarted=function(a,c,r)
    if started then started(a,c,r)end
    local plan=a.aiPendingPlan or a.aiChargePlan
-   if a.tacticalControlled and plan and plan.key==c.key then
+   if a.tacticalControlled and plan and plan.key==(c.slotKey or c.key) then
     plan.acceptedCast=c;a.aiPendingPlan=nil
    end
   end
@@ -361,7 +361,7 @@ return function(K,Model,dodgeCost,Behavior,Trial,Prediction)
   Model.reactive.feedback(s,a,b)
   -- Resolve receipts even if sight was lost during the accepted action.
   if t.pending then
-   local plan=t.pending;local accepted=plan.acceptedCast or (a.attack and a.attack.key==plan.key and a.attack)
+   local plan=t.pending;local accepted=plan.acceptedCast or (a.attack and (a.attack.slotKey or a.attack.key)==plan.key and a.attack)
    if accepted or plan.acceptedCharge then
     t.accepted=t.accepted+1
     if accepted then b.casts=b.casts+1;t.cast=accepted;a.aiChargePlan=nil

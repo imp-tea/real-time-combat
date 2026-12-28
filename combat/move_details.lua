@@ -4,6 +4,8 @@ local Damage=require("src.core.game3.battle.damage")
 local UI,loadout,nativeMove,B,balance=...
 local M={}
 local power={
+  ICE_BALL="30 / 60 / 120", WEATHER_BALL="50 or 100", SMELLINGSALT="60 or 120",
+  ERUPTION="1 to 150", WATER_SPOUT="1 to 150", DOOM_DESIRE=120,
   TRIPLE_KICK="10 / 20 / 30", BEAT_UP="15 per hit", SELFDESTRUCT=160, VITAL_THROW=70,
   SPIT_UP="45 / 80 / 115", MAGNITUDE="45 to 95", FISSURE=110, HORN_DRILL=105,
   ICICLE_SPEAR=10, ROCK_BLAST=25, SAND_TOMB=15, FUTURE_SIGHT=80, THRASH=35,
@@ -110,7 +112,26 @@ function M.rows(recipe,mon)
     stat("Full hit stop",number(t.min_hit_stop*1000+75).." ms minimum")
     if t.revision=="mega_punch" then stat("Stun","0.2 to 1.5 s") end
   end
-  if t.revision=="s_secret" then
+  if t.revision=="nature_power" then
+    stat("Grass","Stun Spore")
+    stat("Long grass","Razor Leaf")
+    stat("Sand","Earthquake")
+    stat("Underwater","Hydro Pump")
+    stat("Open water","Surf")
+    stat("Pond","BubbleBeam")
+    stat("Mountain","Rock Slide")
+    stat("Cave","Shadow Ball")
+    stat("Other","Swift")
+  elseif t.revision=="assist" then
+    stat("Source","All other non-egg party members")
+    stat("Cost","Only Assist consumes stamina and starts a cooldown")
+  elseif t.revision=="bide" then
+    stat("While storing","Cannot move, dodge or attack")
+    stat("Excludes","Poison, burns and other indirect damage")
+  elseif t.revision=="magic_coat" then
+    stat("Reflects","One eligible status move, such as Growl")
+    stat("Excludes","Secondary effects of damaging attacks")
+  elseif t.revision=="s_secret" then
     stat("Grass","-30% speed for 4 s")
     stat("Water","Push "..number(B.pushDistance(12)).." px")
     stat("Other ground","+250 ms stagger")

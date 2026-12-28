@@ -85,3 +85,65 @@ for _,x in ipairs({40,64,88}) do
   assert(not s.transfer and a.withdrawn and cries==1)
 end
 print("PASS arcing send-out, delayed reveal, single cry and recall")
+
+-- A capture can take the camera to Red and back to the same battle.
+-- A pre-existing field offset belongs to the map, even at the midpoint.
+local panX,panY
+package.loaded["src.render.Renderer"]={worldViewSize=function()return 240,160 end}
+package.loaded[prefix.."field_view"]={setCameraPanning=function(x,y)panX,panY=x,y end}
+local camera=dofile(dir.."camera.lua")
+local exit=dofile(dir.."battle_exit.lua")({})
+local view={field=function()end}
+local function frame(s)camera.frame(s,view)end
+local s={
+  basePanX=7,basePanY=-5,ground={ox=-80,oy=-80},
+  scrollX=216,scrollY=72,world={actors={{x=230,y=60}}},
+  clock={set=function()end},game={input={reset=function()end}},
+}
+frame(s)
+assert(panX==103 and panY==-53)
+local landed=false
+exit.returnToField(s,function()
+  assert(panX==7 and panY==-5 and not s.returnPan)
+  landed=true
+end)
+exit.stepReturn(s,.2,frame)
+assert(panX==88 and panY==-45 and not landed)
+exit.stepReturn(s,.2,frame)
+assert(panX==55 and panY==-29 and not landed)
+exit.stepReturn(s,.4,frame)
+assert(landed and s.returnedToField)
+frame(s)
+assert(panX==7 and panY==-5)
+exit.resumeCapture(s,function()
+  assert(panX==103 and panY==-53 and not s.returnedToField)
+end)
+exit.stepReturn(s,.4,frame)
+assert(panX==55 and panY==-29)
+exit.stepReturn(s,.4,frame)
+assert(not s.returnPan and not s.returnedToField)
+print("PASS eased camera return, preserved field offset and reverse capture pan")
+
+-- Check the same cycle used by the controller and by knockout recovery.
+local sim=dofile(dir.."kernel.lua").sim
+local controls=dofile(dir.."controls.lua")(sim,{slots={}})
+local actors={}
+for i=1,5 do
+  actors[i]={id=i,team=(i==1 or i==3) and 1 or 2,hp=10,statuses={},
+    x=i*16,y=16,hurtX=0,hurtY=0,emitterX=0,emitterY=0,sleep=0}
+end
+local group={world={actors=actors,time=1},reacquireTarget=true}
+local player=actors[1]
+player.selectedTarget=2
+actors[2].hp=0
+actors[4].withdrawn=true
+actors[5].teleportLockUntil=2
+controls.cycle(group)
+assert(not player.lockTarget and group.reacquireTarget)
+group.world.time=2
+controls.cycle(group)
+assert(player.lockTarget==5 and player.selectedTarget==5 and not group.reacquireTarget)
+actors[4].withdrawn=nil
+controls.cycle(group)
+assert(player.lockTarget==4 and player.selectedTarget==4)
+print("PASS target cycling skips allies, fainted, withdrawn and hidden opponents")

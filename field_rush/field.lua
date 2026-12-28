@@ -3,6 +3,7 @@ local function module(name,...)return load(name..".lua",...)end
 local K=module("kernel")
 local Sim=K.sim
 local lib=data.library()
+local kanto=require("src.core.game3.profile").active().family=="frlg"
 for id,t in pairs(lib.scales) do K["data.species_scales"][tonumber(id)]=t end
 for id,t in pairs(lib.rescueScales or {}) do K["data.species_scales"][tonumber(id)]=t end
 local Pokemon=require("src.core.game3.pokemon")
@@ -88,7 +89,7 @@ local Clock=module("battle_clock")
 local Transfer=module("transfer")
 local Shiny=module("shiny_appearance")(data)
 local Pad=module("controls")(Sim,Rules.bindings,Rules.hold,UI.controls)
-local Special=module("special",module,Sim,Ground,Sound,Pad)
+local Lesson=module("special",Sound)
 local Entrance=module("entrance",module,lib,Cinema,Groups,Ghost,Vfx,Rules.bindings,Transfer)
 local ids={}
 for key,r in pairs(lib.moves) do
@@ -99,6 +100,7 @@ for key,r in pairs(lib.moves) do
     if not ids[index] or not r.rescueTechnique then ids[index]=key end
   end
 end
+local Hoenn=module("hoenn_moves")(K,native,Terrain,ids)
 local function moves(m)
   local keys={}
   for _,id in ipairs(m.moves or {}) do
@@ -197,7 +199,7 @@ local function build(s)
   local w=Sim.new(lib)
   local flags=require("src.core.game3.scripting.flags")
   local space=require("src.core.game3.scripting.space")
-  s.fieldBadges={badges={}}
+  s.fieldBadges={badges={},session=s.session}
   for _,n in ipairs({1,3,5,7}) do
     s.fieldBadges.badges[n]=flags.hasBadge(space.active and space.store or s.session,n)
   end
@@ -247,7 +249,7 @@ local function build(s)
   Items.select(s,0)
   Rock.bind(w,Sim)
   w.contactDamage,w.residualDamage,w.scaleDamage=Damage.contact,Damage.residual,Balance.damage
-  if s.trainerId==416 then w.moveMatchup=Damage.surgeMatchup end
+  if kanto and s.trainerId==416 then w.moveMatchup=Damage.surgeMatchup end
   w.emission=emitters.capture
   s.flameFields=nil
 
@@ -302,6 +304,7 @@ local function build(s)
       end
     end
   end)
+  Hoenn.attach(s,book.slots)
   Shots.attach(s)
   Rules.fields.attach(s)
   Water.attach(s,Ground)
@@ -378,6 +381,7 @@ local function replace(s,old,slot)
   Stats.leave(old)
   Flow.leave(s,old)
   Rules.fields.leave(w,old)
+  Hoenn.leave(old)
   Rules.complex.leave(old)
   Status.leave(w,old)
   Shots.leave(w,old)
@@ -525,6 +529,8 @@ local function resume(s)
     end
   end
   w.winner,s.lossRead,s.finishPlayed=nil,nil,nil
+  -- A reserve may have just filled the last empty opponent slot.
+  if s.reacquireTarget then Pad.cycle(s) end
   for _,a in ipairs(w.actors) do
     if a.hp>0 and a.lockTarget and w.actors[a.lockTarget].hp<=0 then
       a.lockTarget=nil
@@ -636,11 +642,11 @@ local function balls(s)
   end
   return list
 end
-local function throw(s,id,chance,confirmed)
+local function throw(s,id,confirmed)
   local row=balls(s)[s.ballIndex]
   if id then row={id=id} end
   if s.towerGhost then return notice(s,"Cannot catch a ghost") end
-  if not s.safari and Flow.outOfTrainerRange(s,s.world.actors[1]) then return notice(s,Flow.rangeMessage) end
+  if Flow.outOfTrainerRange(s,s.world.actors[1]) then return notice(s,Flow.rangeMessage) end
   if not row then return notice(s,"No balls") end
   local Storage=require("src.core.game3.storage")
   local session,b=s.session,Groups.selected(s)
@@ -649,29 +655,16 @@ local function throw(s,id,chance,confirmed)
     return notice(s,"Storage full")
   end
   if row.id==1 and not confirmed then
-    return Sound.capture.confirmMasterBall(s,function()throw(s,1,nil,true)end)
+    return Sound.capture.confirmMasterBall(s,function()throw(s,1,true)end)
   end
-  if not s.safari then sync(s) end
+  sync(s)
   local t={mon=b.battler.mon,species=b.battler.species,type1=b.battler.type1,type2=b.battler.type2,status=Conditions.fieldStatus(b)}
   local st={wild=true,session=session,turn=1+math.floor(s.world.time/5),terrain=s.terrain or "land"}
-  if s.safari then
-    st.safari,st.safariState=true,s.safari
-    if not chance then
-      if not Special.spend(s) then Special.react(s);return end
-      if s.safari.pilot then return true end
-      s.safari.ready=s.age+1
-    end
-  elseif not Bag.remove(session.bag,row.id,1) then return notice(s,"No balls") end
+  if not Bag.remove(session.bag,row.id,1) then return notice(s,"No balls") end
   s.ballIndex=1
-  local caught,shakes
-  if chance then caught,shakes=Special.pilot.roll(chance,Rng.Random)
-  else caught,shakes=Catch.tryCatch(row.id,t,st,session,Rng.Random) end
+  local caught,shakes=Catch.tryCatch(row.id,t,st,session,Rng.Random)
   s.pages=Entrance.capture(s,b,caught,shakes)
-  if not caught then
-    Sound.capture.begin(s,false,shakes,b,row.id,chance)
-  else
-    Sound.capture.begin(s,true,shakes,t,row.id,chance)
-  end
+  Sound.capture.begin(s,caught,shakes,caught and t or b,row.id)
   s.ball.actor=b
 end
 local function captured(s)
@@ -777,7 +770,7 @@ local function update(s,dt)
     end
     return
   end
-  if s.lesson then return Special.step(s,dt,throw) end
+  if s.lesson then return Lesson.step(s,dt) end
   if s.ball then
     s.age=s.age+dt
     Sound.capture.step(s)
@@ -793,19 +786,9 @@ local function update(s,dt)
         end)
       else
         s.page,s.pages,s.ball=nil,nil,nil
-        if s.safari then Special.react(s) end
       end
     end
     return
-  end
-  if s.safari then
-    if s.edges and s.edges.pause then
-      s.clock:set("pause",not s.clock.rates.pause and 0 or nil)
-      s.edges={}
-      return
-    end
-    if s.clock.rates.pause then s.edges={};return end
-    return Special.step(s,dt,throw)
   end
   if s.roamer and w.time>=8 and not w.winner and b.hp>0 and not b.attack and not b.dodge
       and b.hurt<=0 and b.sleep<=0 and not (b.statuses.freeze or b.statuses.stun or b.statuses.root)
@@ -953,7 +936,14 @@ local function update(s,dt)
     for j=2,#w.actors do inputs[j]=AI.input(s,w.actors[j]) end
     inputs=Surface.steerAI(s,inputs)
     if s.aiTeam and s.aiTeam.apply(inputs) then break end
+    -- The simulation clears dead locks before returning. Remember an
+    -- active lock, but leave a player who switched it off in free aim.
+    local locked=w.actors[a.lockTarget] or a.suspendedLock and a.suspendedLock.target
     Sim.step(w,tick,inputs)
+    if locked and locked.hp<=0 and a.hp>0 then
+      s.reacquireTarget=true
+      Pad.cycle(s)
+    end
     s.audio:sync()
     Vfx.update(s,tick)
     if not w.winner then Rock.step(w,Sim) end
@@ -976,7 +966,7 @@ local function update(s,dt)
 end
 local function prepare(g,o,method,opts)
   require("src.core.game3.battle.moves").loadRomPack(o.cache)
-  local s={game=g,learnChoice=book.choice,method=method,kits={},identities={},encounter=o,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
+  local s={game=g,hoenn=not kanto,learnChoice=book.choice,method=method,kits={},identities={},encounter=o,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
     npcId=opts.npcId,npcIdB=opts.npcIdB,foeHalf=o.foeHalf,trainerIdB=o.trainerIdB,exhibition=o.trainerTower,
     wild=o.wild,trainerId=o.trainerId,clock=Clock.new(),blackout=0,accumulator=0,age=0,hitLag=0,healthNumbers={},intro=0,
     runTime=0,switchReady=0,ax=1,ay=0,keyboard=true,double=o.double,trainerPic=o.trainerPicId,
@@ -1003,7 +993,7 @@ local function prepare(g,o,method,opts)
   local policy=not o.wild and require("src.core.game3.battle.profile").get(o.session).trainerParty
   local rows=o.foe.party or {o.foe}
   if s.towerGhost=="hidden" then rows={{species=92,level=1,personality=0,item=0}} end
-  if method=="step" and o.wild and not (s.special or o.safari or o.roamer or o.tutorial or o.double) then
+  if method=="step" and o.wild and not (s.special or o.roamer or o.tutorial or o.double) then
     rows=Groups.rows(g,o,s.party[s.index])
     s.pack=#rows>1
   elseif not o.wild then
@@ -1024,13 +1014,13 @@ local function prepare(g,o,method,opts)
     s.foes[#s.foes+1]=m
   end
   if not s.foes[1] or not build(s) then return end
-  if not Special.prepare(s,o) then return end
+  if not Lesson.prepare(s,o) then return end
   s.writeRoamer=function(row)
     local actor=s.world.actors[2]
     row.hp,row.status=actor.hp,Conditions.fieldStatus(actor)
     row.sleep=row.status=="SLP" and math.max(1,math.ceil(actor.sleep)) or 0
   end
-  if s.ground.rival and not s.double and not s.exhibition and Rockets.eligible(s) then
+  if kanto and s.ground.rival and not s.double and not s.exhibition and Rockets.eligible(s) then
     Rockets.attach(s,bind)
     s.world.actors[2].credits={[s.index]=true}
   end
@@ -1065,6 +1055,7 @@ local function prepare(g,o,method,opts)
   end
   s.drawHud,s.event=UI.hud,Pad.event
   s.close=function(self)
+    Rules.complex.clear(self)
     Cinema.closeStats(self)
     if self.releaseSummary then self.releaseSummary() end
     if self.releaseEvolution then self.releaseEvolution() end
@@ -1092,8 +1083,7 @@ local function prepare(g,o,method,opts)
   s.update=function(self,dt)
     if self.returnPan then
       if self.cut then self.cut.time=self.cut.time+dt end
-      Exit.stepReturn(self,dt)
-      if not self.closed and not self.evolving then UI.update(self,dt) end
+      Exit.stepReturn(self,dt,UI.update)
       return
     end
     if not self.started then
@@ -1111,6 +1101,4 @@ local function prepare(g,o,method,opts)
   end
   return s
 end
-return {prepare=prepare,book=book,park=function()
-  return module("park",mod,module,lib,K,Water,UI,Sound,foe)
-end}
+return {prepare=prepare,book=book}

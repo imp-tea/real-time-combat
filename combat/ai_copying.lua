@@ -2,7 +2,8 @@
 -- remembered visible releases; native combat alone selects or copies a move.
 return function(K,M)
  local D={}
- local kinds={mirror=true,mimic=true,metronome=true,transform=true,sleep_talk=true}
+ local kinds={assist=true,nature_power=true,mirror=true,mimic=true,metronome=true,transform=true,sleep_talk=true}
+ local calls={assist=true,nature_power=true,sleep_talk=true}
  local function copy(t)local out={};for k,v in pairs(t)do out[k]=v end;return out end
  function D.describe(d,w,a,r)
   if r.borrowedFrom then d.borrowScale=.8;d.damage=d.damage*d.borrowScale end
@@ -41,28 +42,30 @@ return function(K,M)
     local p=payload(w,a,d,seen.key,.7)
     if p then p.copyExpires=seen.releaseAt+5;return p end
    end
-  elseif d.dynamic=='metronome' or d.dynamic=='sleep_talk' then
+  elseif d.dynamic=='metronome' or calls[d.dynamic] then
    d=copy(d);d.options={};d.damage=0;d.reach=0
    -- Use the public pool or own ready attacks, never the next RNG result.
-   local pool=d.dynamic=='sleep_talk' and w.sleepTalkOptions(a,true) or w.metronomePool or {}
+   local pool=d.dynamic=='assist' and w.assistOptions(a)
+    or d.dynamic=='nature_power' and {w.natureMove(a)}
+    or d.dynamic=='sleep_talk' and w.sleepTalkOptions(a,true) or w.metronomePool or {}
    local count=#pool;d.optionCount=count;local startup=d.startup
    local own=copy(a);own.quickChargeReady=false
    for _,key in ipairs(pool)do
     local p
-    if d.dynamic=='sleep_talk' then
+    if calls[d.dynamic] then
      p=M.describe(w,own,key)
      if p.supported then
-      p.key=d.key;p.name=d.name;p.cost=d.cost;p.startup=d.startup+p.startup;p.resolved=true;p.dynamic=d.dynamic
+      p.key=d.key;p.name=d.name;p.cost=d.cost;p.startup=d.startup+(d.dynamic=='sleep_talk' and p.startup or 0);p.resolved=true;p.dynamic=d.dynamic
      else p=nil end
     else p=payload(w,a,d,key,1)end
     if p then
-     if d.dynamic=='sleep_talk' then d.recovery=math.max(d.recovery,p.startup+p.recovery-d.startup)end
+     if calls[d.dynamic] then d.recovery=math.max(d.recovery,p.startup+p.recovery-d.startup)end
      startup=math.max(startup,p.startup)
      d.options[#d.options+1]=p;d.damage=d.damage+p.damage/math.max(1,count);d.reach=math.max(d.reach,p.reach)
     end
    end
    if d.dynamic=='metronome' then d.startup=startup end
-   if d.dynamic=='sleep_talk' then d.self=false;d.kind='strike';d.ranged=false end
+   if calls[d.dynamic] then d.self=false;d.kind='strike';d.ranged=false end
   end
   return d
  end
@@ -80,7 +83,7 @@ return function(K,M)
  function D.value(w,a,o,d,descs,travel,reserve,settings,distance,site)
   site=site or {x=a.x,y=a.y}
   if d.dynamic=='mirror' then return nil,'No recent observed attack to mirror' end
-  if d.dynamic=='metronome' or d.dynamic=='sleep_talk' then
+  if d.dynamic=='metronome' or calls[d.dynamic] then
    if not d.options or d.optionCount==0 then return nil,'No callable attacks' end
    local total=0
    for _,p in ipairs(d.options)do

@@ -1,4 +1,5 @@
 local mod,load=...
+local kanto=require("src.core.game3.profile").active().family=="frlg"
 local Passive=load("type_passives.lua")
 local function identity(m)
   local ot=m.otId or 0
@@ -30,11 +31,14 @@ mod.exports.setPassive=function(m,id)
   data.passives[identity(m)]=id
   return true
 end
-load("ability_capsule.lua")(mod,{
-  resolve=function(m)return passive(mod.game.session,m)end,
-  pool=Passive.pool,
-})
+if kanto then
+  load("ability_capsule.lua")(mod,{
+    resolve=function(m)return passive(mod.game.session,m)end,
+    pool=Passive.pool,
+  })
+end
 local function install()
+  if not kanto then return end
   local Summary=require("src.ui.game3.summary_menu")
   local Data=require("src.core.game3.summary_data")
   local Chrome=require("src.ui.game3.bag_chrome")

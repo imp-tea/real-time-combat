@@ -33,23 +33,6 @@ function Arena.attach(s)
       return
     end
     s.paintCamera={x=cx,y=cy}
-    if s.group and not s.cut then
-      for _,a in ipairs(s.world.actors) do
-        if a.hp>0 and not a.withdrawn and not (s.transfer and s.transfer.actor==a) then
-          local x,y=a.x+s.ground.ox,a.y+s.ground.oy
-          list[#list+1]={kind="fighter",x=x,y=y,i=#list+1,fixedPriority=true,priority=1,subpriority=0,
-            draw=function(_,camX,camY)
-              local g=love.graphics
-              local left,top=math.floor(x-camX)-10,math.floor(y-camY)+3
-              g.push("all")
-              g.setColor(.05,.12,.14,.95);g.rectangle("fill",left,top,20,4)
-              if a.team==1 then g.setColor(.32,1,.77) else g.setColor(1,.49,.31) end
-              g.rectangle("fill",left+1,top+1,math.ceil(18*a.hp/a.maxHP),2)
-              g.pop()
-            end}
-        end
-      end
-    end
     -- Apply Confusion in the last actor pass on the stock flat canvas.
     -- Leave other mods' render targets and the HUD alone.
     if s.frame.fieldEffect then
@@ -118,7 +101,7 @@ function Arena.build(s,sim,region,ground,o)
   local id=s.session.map
   local root=s.game.data.maps[id]
   local m=root.midLayout
-  local bounds=not o.safari and region.new(s.game)
+  local bounds=region.new(s.game)
   local tiles=bounds and bounds.maps or {{def=root,id=id,ox=0,oy=0,w=m.trueWidth or m.width,h=m.trueHeight or m.height}}
   local left,top=bounds and bounds.left or 0,bounds and bounds.top or 0
   local cols,rows=bounds and bounds.right-left or tiles[1].w,bounds and bounds.bottom-top or tiles[1].h
@@ -182,7 +165,7 @@ function Arena.build(s,sim,region,ground,o)
       stage.dry[math.floor(y/16)*cols+math.floor(x/16)]=nil
     end
     local floor=ground.leagueFloors[id]
-    local fixed=partner or Policy.holdsPosition(s.trainerClass or o.trainerClass)
+    local fixed=partner or not s.hoenn and Policy.holdsPosition(s.trainerClass or o.trainerClass)
     ground.planTrainers(stage.dry,world,red,rival,cols,rows,sim,{
       fixedOpponent=fixed,
       redRetreat=fixed and id=="FR_PEWTER_CITY_GYM" and {x=0,y=1} or nil,
