@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "batch": "AB",
+  "moves": {
+    "MOVE_TAUNT": {
+      "cost": 18,
+      "description": "Prevent a foe from starting Status moves for 5 s. It can still use physical and special attacks. Follow with Thief to steal twice as much stamina.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 48,
+        "radius": 7,
+        "no_damage": true,
+        "status": "taunt",
+        "status_duration": 5,
+        "cooldown": 7,
+        "preview_only": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FRUSTRATION": {
+      "cost": 20,
+      "description": "Lunge up to 12 px. Lower friendship gives more power, up to 102. Unused travel adds to the shove. A collision with a wall or solid cover adds 0.2 s of stagger.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.13,
+        "hit_stun": 0.345,
+        "wall_stun": 0.2,
+        "range": 29,
+        "radius": 6,
+        "lunge_distance": 12,
+        "lunge_seconds": 0.12,
+        "knockback": 14,
+        "knockback_seconds": 0.14,
+        "cooldown": 2.1
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BONEMERANG": {
+      "cost": 22,
+      "description": "Throw a bone that retraces its path. It can hit each foe once on the way out and once on the way back. Solid terrain stops the throw.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "min_hit_stop": 0.085,
+        "hit_stun": 0.255,
+        "revision": "bonemerang",
+        "range": 80,
+        "radius": 4,
+        "speed": 154,
+        "hit_count": 1,
+        "hit_interval": null,
+        "fork_degrees": null,
+        "turn_degrees": null,
+        "cooldown": 2
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BONE_RUSH": {
+      "cost": 21,
+      "description": "Throw three bones down one lane, 0.18 s apart. Each hits separately. The third deals longer hit stun even if the first two miss.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "min_hit_stop": 0.05,
+        "hit_stun": 0.19,
+        "finisher_hit_stop": 0.105,
+        "finisher_hit_stun": 0.3,
+        "range": 74,
+        "speed": 170,
+        "radius": 3,
+        "hit_count": 3,
+        "hit_interval": 0.18,
+        "cooldown": 1.85
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SPITE": {
+      "cost": 18,
+      "description": "Delay the foe's last released move by 3 s, even if it was ready again. Fails if the foe hasn't used a move yet or has Safeguard.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 46,
+        "radius": 8,
+        "revision": "spite",
+        "no_damage": true,
+        "preview_only": null,
+        "cooldown": 5.5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_NIGHT_SHADE": {
+      "cost": 22,
+      "description": "Send a shadow pulse around you. Base damage equals your level before battle scaling. Normal types are immune.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "min_hit_stop": 0.11,
+        "hit_stun": 0.32,
+        "range": 40,
+        "radius": 0,
+        "cooldown": 2.4
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_DREAM_EATER": {
+      "cost": 23,
+      "description": "Strike a sleeping foe to heal for half the HP it loses, rounded down. This usually wakes it. The move fails against an awake foe.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.13,
+        "hit_stun": 0.32,
+        "range": 37,
+        "radius": 7,
+        "requires_sleep": true,
+        "drain_fraction": 0.5,
+        "cooldown": 3
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SHADOW_PUNCH": {
+      "cost": 16,
+      "description": "Lunge 8 px and punch through accuracy penalties and evasion bonuses. A foe can still dodge or move out of reach.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.1,
+        "hit_stun": 0.3,
+        "range": 27,
+        "radius": 6,
+        "lunge_distance": 8,
+        "lunge_seconds": 0.09,
+        "sure_hit": true,
+        "knockback": 6,
+        "knockback_seconds": 0.1,
+        "cooldown": 1.35
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

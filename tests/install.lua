@@ -8,6 +8,23 @@ return function()
   assert(result == id)
   -- The source release also ships example mods. Isolate this test.
   assert(launcher.setAllEnabled({"example_lttp_overhaul", "mystery_dungeon_follower", "example_mew_starter"}, false, version))
+  if os.getenv("RTB_WITH_MEW") then assert(launcher.setEnabled("example_mew_starter",true,version)) end
   assert(launcher.setEnabled(id, true, version))
+  local function installed()
+    for _,row in ipairs(launcher.list(version)) do
+      if row.id==id then return row end
+    end
+    error("Missing mod in launcher")
+  end
+  local row=installed()
+  assert(row.missingRequiredImports==1 and row.status=="needs_import",row.status)
+  local file=assert(io.open(assert(os.getenv("RTB_DATA")),"rb"))
+  local bytes=file:read("*a")
+  file:close()
+  assert(require("src.mods.RequiredImports").importData(row.manifest,"combat",bytes))
+  -- An update must preserve the player's separately imported data.
+  assert(launcher.installZip(os.getenv("RTB_ZIP"), {expectId=id, replace=true}))
+  row=installed()
+  assert(row.status=="ok" and row.enabled and row.missingRequiredImports==0,row.status)
   print("PASS installed and enabled " .. id)
 end

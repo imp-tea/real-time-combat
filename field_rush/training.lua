@@ -1,4 +1,4 @@
--- v0.4.18 has separate paths for item use, party selection, tutor scripts
+-- v0.4.20 has separate paths for item use, party selection, tutor scripts
 -- and the TM Case. Keep the host in charge of inventory and script lifetimes.
 local mod,runtime=...
 local Pokemon=require("src.core.game3.pokemon")
@@ -139,7 +139,7 @@ function Party.handleInput(i)
   end
   return input(i)
 end
--- Preserve any existing provider's choice. On a miss, v0.4.18 needs
+-- Preserve any existing provider's choice. On a miss, v0.4.20 needs
 -- the native party object and a zero-based slot for field scripts.
 local FieldMoves=require("src.core.game3.field_moves")
 local findUser=FieldMoves.partyMoveUser

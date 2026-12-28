@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "batch": "U",
+  "moves": {
+    "MOVE_SHOCK_WAVE": {
+      "cost": 21,
+      "description": "The pulse homes for 0.35 s, then flies straight at 180 px/s. It ignores accuracy and evasion, but a foe can still dodge.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "knockback": 6,
+        "range": 145,
+        "radius": 3.5,
+        "speed": 125,
+        "cooldown": 2.2,
+        "recovery": 0.25,
+        "turn_degrees": 65,
+        "sure_hit": true,
+        "hit_stun": 0.32,
+        "knockback_seconds": 0.09,
+        "revision": "shock_wave"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SONICBOOM": {
+      "cost": 18,
+      "description": "Launch a narrow pressure wave that pushes the foe back. Base damage is 20 HP, capped at 40% of the foe's max HP before battle scaling.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "min_hit_stop": 0.095,
+        "hit_stun": 0.26,
+        "knockback": 8,
+        "cooldown": 2.4,
+        "recovery": 0.25,
+        "damage": 20,
+        "knockback_seconds": 0.1,
+        "revision": "sonic_boom"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SPARK": {
+      "cost": 18,
+      "description": "Rush up to 16 px and strike. A hit has a 25% chance to numb for 4 s, slowing movement by 30% and halving stamina recovery.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "knockback": 6,
+        "cooldown": 1.35,
+        "recovery": 0.22,
+        "status": "numb",
+        "status_multiplier": 0.7,
+        "status_chance": 0.25,
+        "status_duration": 4,
+        "hit_stun": 0.32,
+        "lunge_distance": 16,
+        "lunge_seconds": 0.14,
+        "knockback_seconds": 0.1
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_ROAR": {
+      "cost": 19,
+      "description": "Roar at a foe to push it up to 100 px without dealing damage. Stun it for 1 s when it stops, even if a wall cuts the slide short.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "knockback": 100,
+        "fixed_knockback": true,
+        "knockback_seconds": 0.27,
+        "cooldown": 2.6,
+        "recovery": 0.22,
+        "status": null,
+        "status_duration": null,
+        "no_damage": true,
+        "end_stun": 1
+      },
+      "presentation": {
+        "impact_follow": true
+      },
+      "assistance": {
+        "approach_step": 0
+      },
+      "deferred": []
+    },
+    "MOVE_CONSTRICT": {
+      "cost": 10,
+      "description": "Strike at close range to halve the foe's walking speed for 3.5 s. The hit keeps the foe close for a follow-up.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.075,
+        "hit_stun": 0.24,
+        "knockback": 0,
+        "cooldown": 1.1,
+        "recovery": 0.22,
+        "status": "slow",
+        "status_duration": 3.5,
+        "status_chance": 1,
+        "status_multiplier": 0.5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_MUD_SLAP": {
+      "cost": 12,
+      "description": "Fling mud that slows anyone walking through it except Ground types. The foe's next projectile volley within 6 s has a 40% chance to miss.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "min_hit_stop": 0.065,
+        "hit_stun": 0.245,
+        "knockback": 0,
+        "cooldown": 1.2,
+        "recovery": 0.25,
+        "status": "mud_blind",
+        "status_duration": 6,
+        "status_multiplier": 0.6
+      },
+      "presentation": {
+        "body_policy": null
+      },
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SAND_TOMB": {
+      "cost": 24,
+      "description": "Raise a sand pit for 5 s. It hits each foe once and pulls those it hurts toward the center. Foes there take extra damage every 0.5 s. Dodging escapes the pull.",
+      "behavior": {
+        "kind": "ground"
+      },
+      "tuning": {
+        "min_hit_stop": 0.075,
+        "hit_stun": 0.25,
+        "knockback": 0,
+        "range": 64,
+        "radius": 32,
+        "cooldown": 4.5,
+        "recovery": 0.22,
+        "status": null,
+        "status_chance": null,
+        "status_multiplier": null,
+        "status_duration": 5,
+        "revision": "sand_tomb",
+        "fixed_range": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_TRI_ATTACK": {
+      "cost": 26,
+      "description": "Split one attack across three bolts. Each bolt has a 20% chance to cause its own effect. The first burns for 5 s, the second freezes for 1 s and the last numbs for 4 s.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "finisher_hit_stun": 0.31,
+        "finisher_hit_stop": 0.105,
+        "hit_stun": 0.25,
+        "min_hit_stop": 0.05,
+        "knockback": 0,
+        "cooldown": 2.8,
+        "recovery": 0.25,
+        "range": 120,
+        "radius": 3.5,
+        "hit_count": 3,
+        "hit_interval": 0.14,
+        "revision": "tri_attack"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

@@ -1,8 +1,10 @@
-# Real Time Combat 0.8 for FireRed
+# Real Time Combat 0.9.0 for FireRed
 
-This local prototype runs Kanto Rush combat in a stock gen1recomp v0.4.18 checkout. Fresh practice saves skip story setup. Continue always loads your latest save, including a new story you started in a practice profile. Use those saves for testing and keep the mod ZIP in `build/` private. It contains graphics and data derived from local game files.
+[Install the mod](../INSTALL.md) with gen1recomp v0.4.20. Use a separate save slot. The public ZIP includes the mod and its data builder. Only the locally generated `combat.rtc` contains extracted graphics and combat records.
 
-## Play on this Mac
+## Optional macOS practice profiles
+
+These shortcuts are for a [configured development checkout](#build-and-verify-locally). Fresh practice saves skip story setup. Continue always loads your most recent save in that profile.
 
 | Shortcut | Where to start |
 | --- | --- |
@@ -12,7 +14,7 @@ This local prototype runs Kanto Rush combat in a stock gen1recomp v0.4.18 checko
 
 The table describes the starting practice saves. If you saved in Oak’s lab, finish the recap and choose a starter. The rival battle starts as you head for the exit.
 
-The shortcuts use separate LÖVE profiles named `real-time-combat-firered-demo`, `real-time-combat-firered-doubles` and `real-time-combat-firered-safari`. Their saves, settings and installed mods are separate from each other and from Kanto Rush. To repeat the twins battle, quit without saving and choose Continue again. An older save may log a mod version warning on first load. The verification procedure uses isolated copies when checking an existing save.
+The shortcuts use separate LÖVE profiles named `real-time-combat-firered-demo`, `real-time-combat-firered-doubles` and `real-time-combat-firered-safari`. Their saves, settings and installed mods are separate from each other and from Kanto Rush. To repeat the twins battle, quit without saving and choose Continue again. An older save may log a mod version warning on first load. The verifier creates separate temporary profiles and refuses to overwrite existing practice saves.
 
 ## Advancing a battle
 
@@ -162,11 +164,11 @@ The mod requests `engine_internals`. [main.lua](../field_rush/main.lua) wraps th
 
 [Encounter staging](../field_rush/staging.lua) checks script and map IDs, the original trainer before a VS Seeker rematch, and Trainer Tower floor assignments. League rooms use the fighting floor as the center of the retreat. If a trainer is absent, the mod can draw a temporary trainer from an unambiguous matching map event or Tower entry. The sprite exists only for this fight. It never enters the map’s NPC list. A stationary wild encounter hides its own object while the fighter uses a reachable landing near it.
 
-[Music](../field_rush/music.lua) pauses FireRed’s live playback queue and uses the stock synchronous player for the intervening scene. It returns the same queue and worker to FireRed on resume or teardown. No song data is saved or added to the mod. [Known Moves](../field_rush/book.lua) temporarily supplies a read-only Moves tab during mandatory replacement. Both integrations rely on private v0.4.18 behavior.
+[Music](../field_rush/music.lua) pauses FireRed’s live playback queue and uses the stock synchronous player for the intervening scene. It returns the same queue and worker to FireRed on resume or teardown. No song data is saved or added to the mod. [Known Moves](../field_rush/book.lua) temporarily supplies a read-only Moves tab during mandatory replacement. Both integrations rely on private v0.4.20 behavior.
 
 [Teaching](../field_rush/training.lua) adapts the generated machine rules to the native item, party, field-move and script paths. The script still checks tutor availability and records the result. The adapter uses temporary views for party actions, HM queries and the TM Case. A field assignment never appends extra native move slots to a save.
 
-[Evolution](../field_rush/evolve.lua) runs FireRed’s native scene against the bridge party. During that scene the mod temporarily filters the native learn queue for just the evolving party member. It restores the previous function when the scene finishes, is cancelled or the battle closes. The [packer](../pack_field.py) imports the two retirement scripts and the capture and return sequences from the local Kanto Rush build.
+[Evolution](../field_rush/evolve.lua) runs FireRed’s native scene against the bridge party. During that scene the mod temporarily filters the native learn queue for just the evolving party member. It restores the previous function when the scene finishes, is cancelled or the battle closes. The standalone [combat modules](../combat/) include the retirement scripts and the capture and return sequences.
 
 The adapter depends on private functions and the bridge's pending completion state. A different engine revision, a mod that defers battle startup or another wrapper on the same functions could change the result. The mod blocks saving during field combat. Runtime recovery attempts a native battle with surviving enemies. It cannot undo an inventory or reward operation already performed.
 
@@ -210,35 +212,40 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 
 ### Remaining gaps
 
-* This is a FireRed-only experiment. Link battles, external partner battles, Poké Dude demonstrations and unsupported battle types stay native. Unsupported parties or maps without room can fall back too.
+* This release supports FireRed only. Link battles, external partner battles, Poké Dude demonstrations and unsupported battle types stay native. Unsupported parties or maps without room can fall back too.
 * FireRed owns quest progression, native prizes and the fishing bite sequence. Selected NPC lines, tips, badge explanations, PP prompts and Safari guidance match the field rules. The mod excludes conversion-specific dialogue about flight, party-wide EXP sharing, altered trade evolutions and randomized teams.
 * FireRed controls the outer story timing, Pokédex registration, naming and evolution scenes. A fight with no reliable sprite match can use a roster announcement without a visible thrower. Kanto Rush’s custom map layouts and story edits are outside this mod. The camera targets the default flat renderer. With Papermon HD-2D 1.13.2 enabled, all three views clip the fighters and bypass the combat zoom. Use **F7** while exploring to select **OFF** before an encounter.
 * Playback continuity depends on FireRed’s native music source. An alternate soundtrack without a compatible player can restart the track. Other mods that replace the audio player or Summary screen could conflict with these temporary changes.
 * The map graph comes from stock connections. The tests cover a small sample of routes, interiors, elevations and scripted trainer positions. The original trainer remains on the encounter map even if combat scrolls far away.
 * The mod cannot reconstruct old moves already deleted before installation. Turn-based ball bonuses use elapsed combat time. The AI tests cover specific decisions and do not establish equivalent difficulty across matchups.
-* The tests cover selected interactions. Full quest playthroughs, physical gamepads, a real shop purchase, all move combinations and coexistence with other mods still need playtesting. Item ID 500 and the wrapped functions can conflict with other mods.
+* The tests cover selected interactions. Wild and trainer victories passed with the stock Mew Starter example enabled. Full quest playthroughs, physical gamepads, a real shop purchase, all move combinations and other mod pairings still need playtesting. Item ID 500 and the wrapped functions can conflict with other mods.
 
 ## Build and verify locally
 
-Use Python 3.11 or newer. The integration tests and shortcuts target macOS. On a fresh checkout, prepare the following local dependencies.
-
-1. Place a clean Git checkout of gen1recomp v0.4.18 at `.local/engine`. The packer checks revision `ef5998e416fdba9b3c2dd0e881c074df22596ca7` and reads the stock foe constructor.
-2. Place LÖVE 11.5 at `.local/love.app` for the shortcuts and integration tests. The verifier also accepts `--love` with the path to the executable. Use a local US FireRed v1.0 ROM for the tests.
-3. Supply a generated Kanto Field Battles 0.34.0 library and its matching damage module. The [Kanto Rush development setup](https://github.com/imp-tea/kanto-rush/blob/main/docs/development.md#set-up-a-development-profile) creates these from your own game files. Use the matching build for this release. A different source revision can require packer changes even at the same version number.
-
-The packer and package check first look for a local snapshot at `.local/inputs/mods/kanto_field` with the corresponding `.local/inputs/kanto-engine/src/core/game3/battle/damage.lua`. Without a snapshot, they read the same paths under `~/Library/Application Support/LOVE/kanto-rush-dev`. To choose a different library, pass `--assets "/path/to/profile/mods/kanto_field"` to both scripts. Keep the library and damage module together. The packaged mod needs no Kanto Rush installation at runtime.
+Python 3.11 or newer and Git are sufficient to package the mod. The pinned checkout supplies the stock opponent constructor. The packer verifies its revision and a clean working tree. It reads no private game files.
 
 ```sh
+git clone --depth 1 --branch v0.4.20 https://github.com/bryanthaboi/gen1recomp.git .local/engine
 python3 pack_field.py
 python3 tests/field_package.py
-python3 verify_field.py --rom /path/to/FireRed.gba
 ```
 
-The version string alone does not identify this library. The package check compares the kernel, generated data, image sheets and adapted modules to the local build byte for byte. Run `luajit tests/field_rules.lua "/path/to/profile/mods/field_rush"` to check the catalog, stamina bounds, training history, recovery, hit stop and clock composition.
+For local gameplay tests, generate your own data. This step installs Pillow in `data_builder/.venv` and verifies both ROMs by SHA-1. The [installer guide](../INSTALL.md) also covers the file picker.
 
-Run `luajit tests/field_music.lua "/path/to/profile/mods/field_rush"` to check the music adapter in isolation. Run `luajit tests/field_staging.lua "/path/to/profile/mods/field_rush" .local/engine` for trainer identity, rematch and knockout floor checks. For the replacement, staging and real playback checks, use `--cases forced solo bench paired league league-room tower-single tower-pair scripted legend pack duo between stop`.
+```sh
+python3 data_builder/setup_data.py --firered "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --output build/combat.rtc
+python3 tests/field_package.py --data build/combat.rtc --luajit /path/to/luajit
+```
 
-Use `--cases camera settings moves tm tm-reload tutor grant candy double scroll terrain` for a shorter run. The verifier imports the ROM, installs the ZIP and launches each test separately. A requested reload test automatically creates its preceding save. Logs and screenshots go to `build/field/`. To prepare the shortcuts, create the corresponding profiles once. Each command refuses to replace an existing profile. Rebuilding the ZIP alone leaves installed copies unchanged.
+The integration driver uses macOS LÖVE profiles. Place LÖVE 11.5 at `.local/love.app` or pass `--love` with the executable path. Without `--cases` the verifier runs all 63 cases. It imports FireRed, checks the missing-data prompt, supplies the private file, reinstalls the ZIP to test preservation, and starts a separate process per case. Logs and screenshots go to `build/field/` unless you set `--out`. A reload case runs its prerequisite save first.
+
+```sh
+python3 verify_field.py --rom "/path/to/FireRed.gba" --cases control win trainer camera
+python3 verify_field.py --rom "/path/to/FireRed.gba" --with-mew --cases win trainer
+python3 verify_field.py --rom "/path/to/FireRed.gba" --keep-going
+```
+
+For the practice shortcuts, create each profile once. Rebuilding a ZIP leaves an installed copy unchanged. Do not remove an existing practice profile without backing up its saves.
 
 ```sh
 python3 verify_field.py --rom "/path/to/FireRed.gba" --demo
@@ -246,10 +253,22 @@ python3 verify_field.py --rom "/path/to/FireRed.gba" --doubles-demo
 python3 verify_field.py --rom "/path/to/FireRed.gba" --safari-demo
 ```
 
-With a local profile installed, `luajit tests/field_rosters.lua "/path/to/profile"` checks every authored boss slot against its extracted FireRed trainer record. It verifies move mappings, original party order and ace placement. This check runs without playing the encounters.
+### Compare with Kanto Rush
 
-To compare every teaching pairing against the generated Kanto Rush library, pass the FireRed profile, engine checkout and generated mod directory. Both audits read local files without starting a game.
+The following checks run with LuaJIT from the project root. Extract the public ZIP into an empty directory. Use a FireRed test profile containing an imported game for the roster, teaching and audio checks. The optional reference is a trusted, locally generated Kanto Field Battles 0.34.0 library. It is needed only for comparison.
 
 ```sh
-luajit tests/field_teaching.lua "/path/to/profile" .local/engine "/path/to/inputs/mods/kanto_field"
+mod=build/check
+profile="/path/to/FireRed-profile"
+reference="/path/to/kanto-rush-dev/mods/kanto_field"
+unzip -o build/field_rush-0.9.0.zip -d "$mod"
+luajit tests/field_rules.lua "$mod" .local/engine build/combat.rtc
+luajit tests/field_music.lua "$mod"
+luajit tests/field_staging.lua "$mod" .local/engine
+luajit tests/field_rosters.lua "$profile" "$mod" .local/engine build/combat.rtc
+luajit tests/field_teaching.lua "$profile" .local/engine "$reference" "$mod" build/combat.rtc
+luajit tests/field_parity.lua "$mod" .local/engine build/combat.rtc "$profile" "$reference"
+python3 tests/field_package.py --data build/combat.rtc --assets "$reference"
 ```
+
+The parity test compares every body, effect, move, learnset, scale and audio profile. The package test verifies the file index, SHA-256 of every section and, with the reference present, the exact PNG bytes. A full story playthrough and physical controller testing remain separate tasks.

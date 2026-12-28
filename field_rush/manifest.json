@@ -1,13 +1,24 @@
 {
   "id": "field_rush",
   "name": "Real Time Combat",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "api": 3,
+  "github": "imp-tea/real-time-combat",
+  "game_version": "0.4.20",
   "games": ["firered"],
   "entry": "main.lua",
   "category": "MECHANIC",
   "profile": "overhaul",
   "permissions": ["engine_internals"],
   "affects_link": true,
-  "description": "Fight in real time on the FireRed overworld with Kanto Rush combat. Use a separate save. Requires gen1recomp v0.4.18."
+  "required_imports": [{
+    "id": "combat",
+    "name": "Combat data (combat.rtc)",
+    "file": "combat.rtc",
+    "description": "Use the included data builder with FireRed and Red Rescue Team (US v1.0), then select combat.rtc.",
+    "verify": "mod",
+    "extensions": [".rtc"],
+    "max_size": 134217728
+  }],
+  "description": "Fight in real time on the FireRed overworld with Kanto Rush combat. Use a separate save. Requires gen1recomp v0.4.20."
 }

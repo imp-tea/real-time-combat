@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "batch": "V",
+  "moves": {
+    "MOVE_PAY_DAY": {
+      "cost": 14,
+      "description": "Land a hit and grab the coin within 3 s. Each coin is worth twice your level if you win. Your side can drop up to three coins per battle.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "hit_stun": 0.24,
+        "min_hit_stop": 0.075,
+        "range": 72,
+        "radius": 3,
+        "speed": 130,
+        "cooldown": 1.4,
+        "knockback": 4,
+        "revision": "pay_day",
+        "projectile_art": "coin"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FAINT_ATTACK": {
+      "cost": 19,
+      "description": "Step 12 px sideways and strike. Lock-on turns you back toward the foe after the step. The blow ignores accuracy loss and evasion but can still be dodged.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.095,
+        "hit_stun": 0.28,
+        "range": 22,
+        "radius": 6,
+        "cooldown": 1.6,
+        "knockback": 4,
+        "sure_hit": true,
+        "revision": "faint_attack"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FAKE_OUT": {
+      "cost": 15,
+      "description": "Start the move within 0.25 s of finishing a dodge to stagger an unarmored foe for 0.5 s. Outside this window it still hits normally.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.085,
+        "hit_stun": 0.24,
+        "range": 22,
+        "radius": 6,
+        "cooldown": 3,
+        "knockback": 0,
+        "status": null,
+        "status_chance": null,
+        "status_duration": null,
+        "status_multiplier": null,
+        "revision": "fake_out"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_KNOCK_OFF": {
+      "cost": 18,
+      "description": "Land a damaging strike to stop the foe's held item from working for 7 s. The foe keeps the item and can end the effect by switching out.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.105,
+        "hit_stun": 0.305,
+        "range": 22,
+        "radius": 6,
+        "cooldown": 2.5,
+        "knockback": 4,
+        "revision": "knock_off"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FURY_CUTTER": {
+      "cost": 13,
+      "description": "Cut webs and strike for 10 power. Use it again within 4 s of a damaging hit to double power, up to 80. A miss, interruption or different move resets the chain.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.075,
+        "hit_stun": 0.275,
+        "range": 22,
+        "radius": 6,
+        "cooldown": 1.2,
+        "knockback": 4,
+        "hit_count": 1,
+        "hit_interval": null,
+        "revision": "fury_cutter"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SWORDS_DANCE": {
+      "cost": 25,
+      "description": "Finish a 0.5 s dance to raise Attack by two stages for 8 s. Follow with physical moves to use the boost.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "cooldown": 11,
+        "revision": "swords_dance",
+        "status": null,
+        "status_multiplier": null,
+        "status_duration": 8,
+        "status_stages": 2
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_MEDITATE": {
+      "cost": 18,
+      "description": "Focus to raise Attack by one stage for 8 s. Follow up with physical attacks before the boost fades.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "cooldown": 6,
+        "revision": "meditate",
+        "status": null,
+        "status_multiplier": null,
+        "status_duration": 8,
+        "status_stages": 1
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FLASH": {
+      "cost": 18,
+      "description": "After 0.1 s, stun every foe on screen for 1 s. The flash reaches through cover and catches foes mid-dodge.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "radius": 0,
+        "cooldown": 10,
+        "status": null,
+        "status_multiplier": null,
+        "damage_multiplier": null,
+        "status_duration": 1,
+        "knockback": 0,
+        "revision": "flash"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

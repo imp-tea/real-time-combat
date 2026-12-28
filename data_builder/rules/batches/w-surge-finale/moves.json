@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "batch": "W",
+  "moves": {
+    "MOVE_FALSE_SWIPE": {
+      "cost": 12,
+      "description": "Weaken a foe for capture without knocking it out, waking it or thawing it. Other damage, such as poison, can still take its last HP.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.085,
+        "hit_stun": 0.25,
+        "revision": "false_swipe",
+        "cooldown": 0.9,
+        "knockback": 2,
+        "nonlethal": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FISSURE": {
+      "cost": 39,
+      "description": "After 0.75 s, leave a crack up to 96 px long. It erupts once when a foe touches it, hitting all foes on the crack at that moment. Walls cut it short.",
+      "behavior": {
+        "kind": "ground"
+      },
+      "tuning": {
+        "min_hit_stop": 0.165,
+        "hit_stun": 0.41,
+        "revision": "fissure",
+        "cooldown": 7,
+        "range": 96,
+        "radius": 6,
+        "charge_seconds": null,
+        "knockback": 12,
+        "fixed_range": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_PSYCH_UP": {
+      "cost": 20,
+      "description": "Lock onto a foe within 80 px. Match its higher attack and defense stages, including special stats. Copied boosts last for their remaining time, up to 7 s.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "revision": "psych_up",
+        "cooldown": 6,
+        "range": 80,
+        "preview_only": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_NIGHTMARE": {
+      "cost": 20,
+      "description": "Keep a sleeping foe asleep for 4 s. It loses about 2.5% of its max HP per second and stays asleep through damaging hits.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "revision": "nightmare",
+        "cooldown": 4,
+        "status": "nightmare",
+        "status_duration": 4,
+        "status_multiplier": null,
+        "requires_sleep": true,
+        "knockback": 0
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BARRIER": {
+      "cost": 26,
+      "description": "Raise a shield for 7 s. Each of its two layers reduces one physical hit by 45%. Special hits pass through without spending a layer.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "revision": "barrier",
+        "cooldown": 9,
+        "status": "barrier",
+        "status_duration": 7,
+        "status_multiplier": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SUBSTITUTE": {
+      "cost": 23,
+      "description": "Spend a fifth of your max HP to leave a decoy with that much HP. It draws lock-on toward your old spot for up to 7 s or until destroyed.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "revision": "substitute",
+        "cooldown": 10,
+        "range": 0,
+        "radius": 0,
+        "preview_only": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_RECYCLE": {
+      "cost": 18,
+      "description": "After a Potion heals you, recover half the HP it restored, up to 15% of your max HP. You can do this once per heal.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "revision": "recycle",
+        "cooldown": 8,
+        "preview_only": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BATON_PASS": {
+      "cost": 22,
+      "description": "Select a healthy reserve and stay near your trainer. Switch to pass the boost with the most positive stat stages for its remaining time, up to 6 s.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "revision": "baton_pass",
+        "cooldown": 7,
+        "preview_only": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

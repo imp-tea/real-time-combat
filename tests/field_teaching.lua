@@ -5,13 +5,15 @@ package.path=assert(arg[2],"Expected an engine checkout").."/?.lua;"..package.pa
 local source=assert(arg[3],"Expected the generated Kanto Field Battles directory")
 local function stock(name)return dofile(profile.."/firered/data/generated/gba/pokemon/"..name)end
 local machines,tutors=stock("tmhm.lua"),stock("tutor.lua")
-local function catalog(root)
+local function catalog(root,lib)
   local function read(name)return dofile(root.."/"..name)end
   local native=read("native_move.lua")
-  local lib=read("library.lua")
-  for _,part in ipairs(lib.parts) do
-    for group,rows in pairs(read(part)) do
-      for key,row in pairs(rows) do lib[group][key]=row end
+  if not lib then
+    lib=read("library.lua")
+    for _,part in ipairs(lib.parts) do
+      for group,rows in pairs(read(part)) do
+        for key,row in pairs(rows) do lib[group][key]=row end
+      end
     end
   end
   local result={}
@@ -31,7 +33,8 @@ local function catalog(root)
 end
 local original=catalog(source)
 collectgarbage()
-local packaged=catalog(profile.."/mods/field_rush")
+local dir=arg[4] or profile.."/mods/field_rush"
+local packaged=catalog(dir,dofile("tests/library.lua")(dir,arg[2],arg[5]))
 local function has(bits,j)return math.floor(bits/2^j)%2==1 end
 local names=require("src.core.game3.constants.firered.moves").byId.MOVE_
 local counts={TM=0,HM=0,tutor=0}

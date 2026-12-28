@@ -11,3 +11,9 @@ ROMs/
 *.zip
 *.srm
 *.sav.*
+*.rtc
+
+# Only this audited, source-only archive is part of the public checkout.
+dist/*
+!dist/field_rush-0.9.0.zip
+!dist/field_rush-0.9.0.zip.sha256

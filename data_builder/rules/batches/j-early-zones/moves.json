@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "batch": "J",
+  "moves": {
+    "MOVE_DRAGON_RAGE": {
+      "cost": 28,
+      "description": "Fire a homing shot that knocks a foe back. It deals 40 HP or 40% of the foe's max HP, whichever is lower, before battle damage scaling.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "min_hit_stop": 0.15,
+        "hit_stun": 0.375,
+        "damage": 40,
+        "range": 145,
+        "speed": 125,
+        "turn_degrees": 70,
+        "cooldown": 3.8,
+        "revision": "dragon_fixed",
+        "projectile_fit_lifetime": true,
+        "knockback": 8,
+        "knockback_seconds": 0.12
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FIRE_SPIN": {
+      "cost": 22,
+      "description": "Place a ring of fire for 5 s. Foes can take damage each time they cross the rim, at most once per second. The center is safe.",
+      "behavior": {
+        "kind": "strike"
+      },
+      "tuning": {
+        "range": 60,
+        "min_range": 0,
+        "radius": 22,
+        "fixed_range": true,
+        "damage": 12,
+        "cooldown": 4,
+        "recovery": 0.22,
+        "status": null,
+        "status_duration": 5,
+        "status_chance": null,
+        "status_multiplier": null,
+        "revision": "fire_ring",
+        "body_stationary": true
+      },
+      "presentation": {
+        "impact": null
+      },
+      "assistance": {},
+      "deferred": [
+        "Native full-field fire impact is replaced by a hollow procedural pixel-flame ring."
+      ]
+    },
+    "MOVE_HEAT_WAVE": {
+      "cost": 32,
+      "description": "Send an expanding ring of heat out to 90 px. The wave pushes foes away and has a 25% chance to burn each foe it hits for 6 s.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "range": 90,
+        "radius": 4,
+        "fixed_range": true,
+        "cooldown": 3.8,
+        "status_duration": 6,
+        "status_chance": 0.25,
+        "revision": "heat_ring",
+        "wave_speed": 163.63636363636363,
+        "knockback": 10,
+        "knockback_seconds": 0.12,
+        "body_stationary": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": [
+        "Native battlefield background is replaced by an expanding procedural flame front."
+      ]
+    },
+    "MOVE_LIGHT_SCREEN": {
+      "cost": 26,
+      "description": "Carry a screen that halves direct special damage for 7 s. A damaging Brick Break removes the screen early.",
+      "behavior": {
+        "kind": "self",
+        "status": "light_screen"
+      },
+      "tuning": {
+        "cooldown": 10,
+        "status_duration": 7,
+        "revision": "light_screen",
+        "body_stationary": true
+      },
+      "presentation": {
+        "impact": null
+      },
+      "assistance": {},
+      "deferred": [
+        "Native battlefield-sized screen art is replaced by a compact procedural screen attached to the user."
+      ]
+    },
+    "MOVE_FEATHERDANCE": {
+      "cost": 22,
+      "description": "Target a foe with feathers to cut its Attack by two stages for 6 s. Use it to weaken a physical attacker.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 45,
+        "radius": 10,
+        "cooldown": 4,
+        "status_duration": 6,
+        "status_stages": 2,
+        "status_multiplier": null,
+        "damage_multiplier": 0.5,
+        "revision": "feather",
+        "impact_follow": true,
+        "body_stationary": true
+      },
+      "presentation": {},
+      "assistance": {
+        "approach_step": 0,
+        "contact_half_angle": 30
+      },
+      "deferred": []
+    },
+    "MOVE_SWEET_SCENT": {
+      "cost": 16,
+      "description": "Scent a patch of ground for 7 s. Foes inside lose camouflage and evasion bonuses until 1 s after leaving. They can still dodge.",
+      "behavior": {
+        "kind": "strike"
+      },
+      "tuning": {
+        "range": 64,
+        "min_range": 0,
+        "radius": 30,
+        "fixed_range": true,
+        "cooldown": 5,
+        "status_duration": 7,
+        "revision": "scent_patch",
+        "body_stationary": true,
+        "preview_only": null
+      },
+      "presentation": {
+        "impact": null,
+        "area_effect": 12
+      },
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SKULL_BASH": {
+      "cost": 28,
+      "description": "Track a foe with startup armor and one extra Defense stage. After charging for 0.8 s, ram it. Hitting a wall adds 0.2 s to the foe's stagger.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.16,
+        "hit_stun": 0.39,
+        "wall_stun": 0.2,
+        "range": 26,
+        "cooldown": 3,
+        "charge_seconds": 0.8,
+        "lunge_distance": 26,
+        "lunge_seconds": 0.14,
+        "revision": "skull",
+        "knockback": 12,
+        "knockback_seconds": 0.14,
+        "startup_armor": true
+      },
+      "presentation": {},
+      "assistance": {
+        "approach_step": 0,
+        "tracking_commit": 0,
+        "tracking_turn": 540
+      },
+      "deferred": []
+    },
+    "MOVE_SUPER_FANG": {
+      "cost": 25,
+      "description": "Bite for half the foe's current HP, capped at 35% of its max HP before battle scaling. Use it early while the foe is healthy.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.125,
+        "hit_stun": 0.32,
+        "range": 27,
+        "cooldown": 3.8,
+        "revision": "super_fang",
+        "knockback": 6,
+        "knockback_seconds": 0.1
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

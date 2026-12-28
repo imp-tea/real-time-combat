@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "batch": "M",
+  "moves": {
+    "MOVE_WRAP": {
+      "cost": 15,
+      "description": "Coil around a foe to stop it from moving or dodging for up to 2 s. Dodging or moving too far away releases your grip.",
+      "behavior": {
+        "kind": "melee",
+        "status": "root"
+      },
+      "tuning": {
+        "min_hit_stop": 0.105,
+        "hit_stun": 0.275,
+        "revision": "wrap",
+        "cooldown": 2.5,
+        "status_duration": 2,
+        "knockback": 0,
+        "impact_follow": true
+      },
+      "presentation": {},
+      "assistance": {
+        "approach_step": 4,
+        "approach_seconds": 0.1,
+        "tracking_commit": 0.1,
+        "tracking_turn": 120,
+        "contact_half_angle": 40,
+        "melee_active_seconds": 0.1
+      },
+      "deferred": []
+    },
+    "MOVE_SING": {
+      "cost": 22,
+      "description": "Send a drifting note to put a foe to sleep for up to 2.75 s. Aim ahead of a moving foe. Most damaging hits wake it early.",
+      "behavior": {
+        "kind": "projectile",
+        "status": "sleep"
+      },
+      "tuning": {
+        "cooldown": 5,
+        "speed": 80,
+        "radius": 4,
+        "status_duration": 2.75
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_DISABLE": {
+      "cost": 23,
+      "description": "Stop a foe from using the last move it released for 5 s. Wait until it has used a move worth sealing.",
+      "behavior": {
+        "kind": "melee",
+        "status": "disabled"
+      },
+      "tuning": {
+        "cooldown": 7,
+        "status_duration": 5,
+        "status_multiplier": null,
+        "damage_multiplier": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SPLASH": {
+      "cost": 5,
+      "description": "Hop in your movement direction, or stand still to hop sideways. You can still be hit during the hop.",
+      "behavior": {
+        "kind": "self",
+        "status": null
+      },
+      "tuning": {
+        "revision": "splash",
+        "cooldown": 1.5,
+        "blink": null,
+        "body_stationary": true,
+        "body_speed": 2
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_ASTONISH": {
+      "cost": 14,
+      "description": "Strike at close range to break through startup armor. Interrupt a foe's windup to add 0.45 s of hit stun.",
+      "behavior": {
+        "kind": "melee",
+        "status": null
+      },
+      "tuning": {
+        "min_hit_stop": 0.1,
+        "hit_stun": 0.29,
+        "cooldown": 2.5,
+        "interrupt_stun": 0.45,
+        "status_duration": null,
+        "status_chance": null,
+        "status_multiplier": null,
+        "knockback": 3,
+        "breaks_startup_armor": true
+      },
+      "presentation": {},
+      "assistance": {
+        "approach_step": 4,
+        "approach_seconds": 0.1,
+        "tracking_commit": 0.1,
+        "tracking_turn": 120,
+        "contact_half_angle": 40,
+        "melee_active_seconds": 0.1
+      },
+      "deferred": []
+    },
+    "MOVE_ENCORE": {
+      "cost": 19,
+      "description": "Mark a foe's last move for 5 s. Repeats save up to 6 stamina. Using another move costs 10 extra and ends Encore. Streams save only on the first pulse.",
+      "behavior": {
+        "kind": "melee",
+        "status": "encore"
+      },
+      "tuning": {
+        "cooldown": 5,
+        "status_duration": 5,
+        "preview_only": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_METAL_SOUND": {
+      "cost": 20,
+      "description": "Aim a harsh metallic cry at a foe. Lower its Special Defense by two stages for 5 s to set up your special attacks.",
+      "behavior": {
+        "kind": "melee",
+        "status": "special_exposed"
+      },
+      "tuning": {
+        "cooldown": 4,
+        "status_duration": 5,
+        "status_multiplier": null,
+        "status_stages": 2
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_CHARGE": {
+      "cost": 18,
+      "description": "Store electricity for 8 s. The next damaging Electric move you release deals 50% more damage. Even a miss spends the charge.",
+      "behavior": {
+        "kind": "self",
+        "status": "charged"
+      },
+      "tuning": {
+        "cooldown": 6,
+        "status_duration": 8,
+        "status_multiplier": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

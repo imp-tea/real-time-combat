@@ -1,4 +1,4 @@
--- FireRed 0.4.18 has a single active BGM player. Keep the live battle
+-- FireRed 0.4.20 has a single active BGM player. Keep the live battle
 -- queue (including unplayed buffers) and let its own synchronous player
 -- handle the short intervening scene. The engine still owns song choices,
 -- mixing options, cries, fanfares and the final return to map music.

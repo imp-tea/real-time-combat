@@ -1,23 +1,22 @@
 -- Load the actual packed rule modules without opening any game save.
 local dir=assert(arg[1],"Expected a Real Time Combat mod directory").."/"
 local function read(name)return dofile(dir..name..".lua")end
-local lib=read("library")
+local lib=dofile("tests/library.lua")(dir,arg[2],arg[3])
 local names,types,records={},{},0
 local function count(t)
   local n=0
   for _ in pairs(t)do n=n+1 end
   return n
 end
-for _,part in ipairs(lib.parts) do
-  for k,row in pairs(dofile(dir..part).moves or {}) do
-    assert(k==row.id and row.name and row.category and row.tuning,k)
-    records=records+1
-    names[row.name]=true
-    types[row.move_type]=true
-  end
+for k,row in pairs(lib.moves) do
+  assert(k==row.id and row.name and row.category and row.tuning,k)
+  records=records+1
+  names[row.name]=true
+  types[row.move_type]=true
 end
+assert(count(names)==324 and records==9716)
 types.NONE=nil -- Typeless techniques do not add another elemental family.
-assert(count(types)==17 and records>=9700 and lib.tacticalAI==true)
+assert(count(types)==17 and lib.tacticalAI==true)
 assert(lib.moveCategories[337]=="physical") -- Dragon Claw uses the physical split.
 print("Catalog",records,count(names),count(types))
 -- Fixed base stats isolate the per-species bounds and training history.

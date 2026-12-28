@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "batch": "X",
+  "moves": {
+    "MOVE_SANDSTORM": {
+      "cost": 30,
+      "description": "Whip up sand for 8 s. The storm leaves patches of loose sand and hurts everyone inside once a second, including you. Rock, Ground and Steel types are immune.",
+      "behavior": {"kind": "self"},
+      "tuning": {
+        "revision": "sandstorm", "weather": null, "preview_only": null,
+        "range": 0, "radius": 52, "ground_seconds": 8, "damage": 0,
+        "damage_fraction": 0.02, "cooldown": 10, "recovery": 0.3
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

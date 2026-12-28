@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "batch": "I",
+  "moves": {
+    "MOVE_RAGE": {
+      "cost": 16,
+      "description": "For 7 s, gain one Attack stage each time a direct attack hurts you, up to two stages. A multi-hit attack counts once. The boosts fade when Rage ends.",
+      "behavior": {
+        "kind": "self",
+        "status": "rage"
+      },
+      "tuning": {
+        "status_duration": 7,
+        "status_multiplier": 1,
+        "revision": "rage",
+        "body_stationary": true,
+        "cooldown": 6
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_PURSUIT": {
+      "cost": 18,
+      "description": "Lunge up to 28 px and strike. The blow's power doubles if the foe is moving away from you when it lands.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.11,
+        "hit_stun": 0.315,
+        "range": 24,
+        "radius": 6,
+        "damage": 14,
+        "status": null,
+        "status_duration": null,
+        "status_multiplier": null,
+        "cooldown": 2.4,
+        "recovery": 0.3,
+        "lunge_distance": 28,
+        "lunge_seconds": 0.18,
+        "knockback": 4,
+        "knockback_seconds": 0.08,
+        "revision": "pursuit"
+      },
+      "presentation": {},
+      "assistance": {
+        "approach_step": 0
+      },
+      "deferred": [
+        "Voluntary switches still freeze combat; Pursuit does not strike during the transfer cinematic."
+      ]
+    },
+    "MOVE_SLASH": {
+      "cost": 18,
+      "description": "Cut webs even on a miss. Use Slash within 0.7 s of dodging a damaging attack to raise its power to 95 and cut through a hedge section in one hit.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.09,
+        "hit_stun": 0.265,
+        "range": 26,
+        "cooldown": 1.25,
+        "knockback": 6,
+        "knockback_seconds": 0.1,
+        "crit_chance": null,
+        "revision": "slash"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SLAM": {
+      "cost": 22,
+      "description": "Shatter exposed ice on the ground in front of you, even on a miss. Catch the foe in the outer third of the swing to knock it back.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.14,
+        "hit_stun": 0.35,
+        "range": 28,
+        "cooldown": 1.5,
+        "knockback": 10,
+        "knockback_seconds": 0.12,
+        "revision": "slam"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_DRILL_PECK": {
+      "cost": 23,
+      "description": "Drill into a foe and push it back. The strike ignores half the protection from temporary Defense boosts.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.115,
+        "hit_stun": 0.315,
+        "range": 27,
+        "cooldown": 1.5,
+        "knockback": 8,
+        "knockback_seconds": 0.1,
+        "revision": "drill"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_CROSS_CHOP": {
+      "cost": 27,
+      "description": "Swing both arms in a heavy crossing chop. The impact staggers the foe and pushes it back, giving you room to retreat.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.145,
+        "hit_stun": 0.355,
+        "range": 27,
+        "cooldown": 2.1,
+        "knockback": 10,
+        "knockback_seconds": 0.12,
+        "crit_chance": null
+      },
+      "presentation": {},
+      "assistance": {
+        "tracking_commit": 0.2
+      },
+      "deferred": []
+    },
+    "MOVE_SCARY_FACE": {
+      "cost": 18,
+      "description": "Face a foe for 0.3 s during the half-second glare to slow it by 45% for 5 s. A dodge or a step out of your narrow gaze breaks eye contact.",
+      "behavior": {
+        "kind": "melee",
+        "status": "slow"
+      },
+      "tuning": {
+        "range": 45,
+        "radius": 10,
+        "cooldown": 7,
+        "status_duration": 5,
+        "status_multiplier": 0.55,
+        "damage_multiplier": null,
+        "revision": "scary",
+        "body_stationary": true
+      },
+      "presentation": {
+        "impact": null,
+        "release": 208
+      },
+      "assistance": {
+        "approach_step": 0,
+        "contact_half_angle": 12,
+        "melee_active_seconds": 0.5
+      },
+      "deferred": []
+    },
+    "MOVE_RAPID_SPIN": {
+      "cost": 17,
+      "description": "Spin to knock foes back and shake off Leech Seed, roots and Bind. Clear exposed webs and enemy Spikes within the spin, even on a miss.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "hit_stun": 0.255,
+        "min_hit_stop": 0.085,
+        "range": 25,
+        "radius": 25,
+        "cooldown": 1.5,
+        "knockback": 10,
+        "knockback_seconds": 0.12,
+        "radial_push": true,
+        "body_stationary": true,
+        "revision": "spin"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": [
+        "Uses the established rotating idle-pose fallback because the extracted RRT body selector is unresolved.",
+        "No fragile hazard class is currently implemented; Rock Tomb still takes normal physical hits and mud/mist remain."
+      ]
+    }
+  }
+}

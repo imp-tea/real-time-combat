@@ -1,0 +1,53 @@
+name: Check and release Real Time Combat
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Get the unmodified engine and LuaJIT
+        run: |
+          git clone --depth 1 --branch v0.4.20 https://github.com/bryanthaboi/gen1recomp.git .local/engine
+          sudo apt-get update
+          sudo apt-get install -y luajit
+      - name: Verify both the clean build and the checked-in download
+        run: |
+          python3 pack_field.py
+          archive=$(python3 -c 'from pack_field import OUTPUT; print(OUTPUT.name)')
+          python3 tests/field_package.py --luajit luajit
+          python3 tests/field_package.py --luajit luajit --zip "dist/$archive"
+          unzip -q "dist/$archive" -d build/check
+          luajit tests/field_music.lua build/check
+          luajit tests/field_staging.lua build/check .local/engine
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$archive" = "field_rush-${GITHUB_REF_NAME#v}.zip"
+          fi
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: check
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Attach the verified mod and checksum to the version tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="dist/field_rush-${GITHUB_REF_NAME#v}.zip"
+          gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" \
+            --verify-tag --title "Real Time Combat $GITHUB_REF_NAME" --notes-file INSTALL.md

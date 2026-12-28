@@ -1,12 +1,8 @@
 -- Run with LuaJIT against an isolated test install and its generated trainers.
 local profile=assert(arg[1],"Expected a FireRed test profile")
-local function read(name)return dofile(profile.."/mods/field_rush/"..name)end
-local lib=read("library.lua")
-for _,part in ipairs(lib.parts) do
-  for group,rows in pairs(read(part)) do
-    for key,row in pairs(rows) do lib[group][key]=row end
-  end
-end
+local dir=arg[2] or profile.."/mods/field_rush"
+local function read(name)return dofile(dir.."/"..name)end
+local lib=dofile("tests/library.lua")(dir,arg[3],arg[4])
 local leaders=read("leaders.lua")
 leaders.movesets=read("gym_movesets.lua")
 leaders.lateParties=read("late_boss_parties.lua")

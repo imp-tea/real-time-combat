@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "batch": "K",
+  "moves": {
+    "MOVE_DOUBLE_TEAM": {
+      "cost": 20,
+      "description": "Create two decoys for 5 s. A damaging hit has a 2 in 3 chance to destroy a copy and spare you. With one copy left, the chance falls to 1 in 2.",
+      "behavior": {
+        "kind": "self",
+        "status": "decoy"
+      },
+      "tuning": {
+        "revision": "decoy",
+        "status_duration": 5,
+        "cooldown": 6,
+        "status_multiplier": null,
+        "body_stationary": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_ENDEAVOR": {
+      "cost": 23,
+      "description": "Only works if the foe has more HP than you. Base damage equals the HP difference, capped at 35% of the foe's max HP before battle scaling.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.14,
+        "hit_stun": 0.38,
+        "revision": "endeavor",
+        "range": 26,
+        "cooldown": 4,
+        "damage_mode": "hp_difference"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_RAIN_DANCE": {
+      "cost": 28,
+      "description": "Call rain for 10 s. Water attacks deal 25% more damage and Fire attacks deal 20% less on both sides. Rain leaves puddles and can put out grass fires.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "revision": "rain",
+        "cooldown": 10,
+        "status_duration": 10,
+        "preview_only": null,
+        "body_stationary": true,
+        "weather": "rain"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": [
+        "Native battlefield background is replaced by procedural rain beneath the HUD."
+      ]
+    },
+    "MOVE_SEISMIC_TOSS": {
+      "cost": 24,
+      "description": "Throw a foe for damage based on your level. Landing breaks exposed cover within 18 px. Startup armor and Withdraw prevent the throw.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.155,
+        "hit_stun": 0.315,
+        "throw_seconds": 0.31,
+        "landing_radius": 18,
+        "revision": "toss",
+        "range": 26,
+        "cooldown": 2.4,
+        "damage_mode": "level",
+        "knockback": null,
+        "knockback_seconds": null
+      },
+      "presentation": {
+        "impact": 237
+      },
+      "assistance": {
+        "approach_step": 0
+      },
+      "deferred": [
+        "A procedural lift and collision-safe 45 px throw replace the full native throw choreography."
+      ]
+    },
+    "MOVE_SILVER_WIND": {
+      "cost": 24,
+      "description": "Blast away webs and push back foes in a 42 px circle. Hit a foe in the outer half of the circle to move 20% faster for 6 s.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "min_hit_stop": 0.09,
+        "hit_stun": 0.28,
+        "revision": "silver",
+        "range": 42,
+        "radius": 4,
+        "fixed_range": true,
+        "cooldown": 3.8,
+        "knockback": 6,
+        "knockback_seconds": 0.1,
+        "radial_push": true,
+        "body_stationary": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SOLARBEAM": {
+      "cost": 40,
+      "description": "Hold to charge. Release to store the charge. Tap to fire an instant beam at 15% to 100% damage based on stored charge. At full charge, the next press fires immediately.",
+      "behavior": {
+        "kind": "beam"
+      },
+      "tuning": {
+        "min_hit_stop": 0.15,
+        "hit_stun": 0.38,
+        "revision": "solar",
+        "range": 175,
+        "radius": 6,
+        "fixed_range": true,
+        "cooldown": 4.5,
+        "recovery": 0.45,
+        "charge_seconds": 0,
+        "knockback": 6,
+        "knockback_seconds": 0.1,
+        "body_stationary": true
+      },
+      "presentation": {
+        "charge_effect": null,
+        "release": 247,
+        "impact": 246
+      },
+      "assistance": {},
+      "deferred": [
+        "Uses Hydro Pump hold/store/tap controls, with an instant procedural beam; full charge takes 2 s at 20 stamina/s."
+      ]
+    },
+    "MOVE_SWAGGER": {
+      "cost": 16,
+      "description": "Confuse a foe for up to 5 s. Its Attack rises one stage while confused, so keep clear of physical attacks.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "revision": "swagger",
+        "range": 40,
+        "radius": 8,
+        "cooldown": 4,
+        "status_duration": 5,
+        "body_stationary": true,
+        "impact_follow": true
+      },
+      "presentation": {},
+      "assistance": {
+        "approach_step": 0,
+        "contact_half_angle": 30
+      },
+      "deferred": []
+    },
+    "MOVE_THRASH": {
+      "cost": 27,
+      "description": "Swing three times, turning up to 20 degrees between blows. The final hit shoves the foe away. You become confused for 1.25 s afterward.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.075,
+        "hit_stun": 0.305,
+        "finisher_hit_stop": 0.155,
+        "finisher_hit_stun": 0.37,
+        "revision": "thrash",
+        "range": 26,
+        "cooldown": 3.6,
+        "hit_count": 3,
+        "hit_interval": 0.28,
+        "chain_stun": true,
+        "knockback": 0,
+        "finisher_push": 10,
+        "knockback_seconds": 0.12,
+        "finish_body": true
+      },
+      "presentation": {},
+      "assistance": {
+        "approach_step": 0,
+        "tracking_commit": 0.06
+      },
+      "deferred": []
+    }
+  }
+}

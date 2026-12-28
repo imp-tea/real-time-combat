@@ -1,9 +1,12 @@
--- FireRed v0.4.18. Let the native bridge prepare its party and writeback
+-- FireRed v0.4.20. Let the native bridge prepare its party and writeback
 -- closure, then replace only the synchronous start of a supported encounter.
 return function(mod)
   local function load(name,...)
     return assert(loadstring(assert(mod:read(name)), "@"..name))(...)
   end
+  local data=load("data.lua",mod.imports,load("catalog_json.lua"),function(bytes,hash)
+    return love.data.encode("string","hex",love.data.hash("sha256",bytes))==hash
+  end)
   load("safari_overworld.lua","text",mod)
   -- Import only the two retired services and dialogue for field mechanics.
   local lines,Text,Space,retire=load("field_dialogue.lua")
@@ -46,7 +49,7 @@ return function(mod)
     return next(pool,ctx)
   end)
   local function runtime()
-    engine=engine or load("field.lua",mod,load,profile)
+    engine=engine or load("field.lua",mod,load,profile,data)
     return engine
   end
   -- Events expose a public record. Match the individual back to its party

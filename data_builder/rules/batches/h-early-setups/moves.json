@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "batch": "H",
+  "moves": {
+    "MOVE_BIND": {
+      "cost": 16,
+      "description": "Bind a foe for 2.5 s, hurting it every half second. You both walk at half speed, stay within the tether and lose the ability to dodge.",
+      "behavior": {
+        "kind": "melee",
+        "status": "bound"
+      },
+      "tuning": {
+        "min_hit_stop": 0.09,
+        "hit_stun": 0.26,
+        "range": 26,
+        "radius": 6,
+        "cooldown": 2.7,
+        "recovery": 0.22,
+        "status_duration": 2.5,
+        "status_chance": 1,
+        "status_multiplier": 0.5,
+        "knockback": null,
+        "revision": "bind",
+        "impact_follow": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_MUD_SPORT": {
+      "cost": 20,
+      "description": "Spread mud in a 36 px radius. Anyone inside takes half damage from direct Electric hits. The patch breaks electrical paths across water. Cast again to move it.",
+      "behavior": {
+        "kind": "self",
+        "status": null
+      },
+      "tuning": {
+        "range": 0,
+        "radius": 36,
+        "damage": 0,
+        "cooldown": 6,
+        "recovery": 0.3,
+        "status_duration": null,
+        "weather": null,
+        "preview_only": null,
+        "revision": "mud_patch",
+        "body_stationary": true
+      },
+      "presentation": {
+        "impact": null
+      },
+      "assistance": {},
+      "deferred": [
+        "The native falling mud/background is replaced by a stationary procedural ground patch and splash."
+      ]
+    },
+    "MOVE_SCREECH": {
+      "cost": 18,
+      "description": "Aim a piercing cry ahead to drop Defense by two stages for 5 s. If the drop takes effect, it also breaks the foe's Reflect.",
+      "behavior": {
+        "kind": "melee",
+        "status": "exposed"
+      },
+      "tuning": {
+        "range": 48,
+        "radius": 10,
+        "damage": 0,
+        "cooldown": 4.5,
+        "recovery": 0.22,
+        "charge_seconds": 0.35,
+        "status_duration": 5,
+        "status_multiplier": 2,
+        "status_stages": 2,
+        "status_chance": 1,
+        "knockback": null,
+        "body_stationary": true,
+        "revision": "screech",
+        "impact_follow": true
+      },
+      "presentation": {},
+      "assistance": {
+        "approach_step": 0,
+        "contact_half_angle": 25
+      },
+      "deferred": []
+    },
+    "MOVE_STUN_SPORE": {
+      "cost": 22,
+      "description": "Scatter spores around you to numb exposed foes for 5 s. They walk 30% slower and recover stamina at half speed.",
+      "behavior": {
+        "kind": "area",
+        "status": "numb"
+      },
+      "tuning": {
+        "range": 45,
+        "radius": 45,
+        "damage": 0,
+        "cooldown": 4.5,
+        "recovery": 0.25,
+        "status_duration": 5,
+        "status_multiplier": 0.7,
+        "status_chance": 1,
+        "damage_multiplier": null,
+        "revision": "spore",
+        "body_stationary": true,
+        "impact_speed": 1.5,
+        "impact_follow": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SLEEP_POWDER": {
+      "cost": 24,
+      "description": "Scatter dust in all directions. Exposed foes fall asleep for up to 2.75 s. Most damaging hits wake them early.",
+      "behavior": {
+        "kind": "area",
+        "status": "sleep"
+      },
+      "tuning": {
+        "range": 40,
+        "radius": 40,
+        "damage": 0,
+        "cooldown": 6,
+        "recovery": 0.3,
+        "status_duration": 2.75,
+        "status_chance": 1,
+        "revision": "sleep_powder",
+        "body_stationary": true,
+        "impact_speed": 1.5,
+        "impact_follow": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SUPERSONIC": {
+      "cost": 17,
+      "description": "Fire a sound ring that scrambles movement and aim for 5 s. Each damaging move that hits the confused foe shortens the effect by 1 s.",
+      "behavior": {
+        "kind": "projectile",
+        "status": "confuse"
+      },
+      "tuning": {
+        "range": 145,
+        "radius": 3.5,
+        "speed": 125,
+        "damage": 0,
+        "cooldown": 3.5,
+        "recovery": 0.25,
+        "status_duration": 5,
+        "status_chance": 1,
+        "status_multiplier": 1,
+        "projectile_fit_lifetime": true,
+        "knockback": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FOCUS_ENERGY": {
+      "cost": 19,
+      "description": "For 7 s, gain 35% damage on the next direct attack aimed within 4 px of a foe's center. Works on melee strikes, shots and beams. Held streams don't qualify.",
+      "behavior": {
+        "kind": "self",
+        "status": "focus"
+      },
+      "tuning": {
+        "range": 0,
+        "radius": 0,
+        "damage": 0,
+        "cooldown": 6,
+        "recovery": 0.3,
+        "status_duration": 7,
+        "status_multiplier": 1.35,
+        "revision": "focus",
+        "body_stationary": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_GROWTH": {
+      "cost": 20,
+      "description": "Raise Special Attack by one stage for 7 s. Use Growth during sunny weather to gain one Attack stage for the same duration.",
+      "behavior": {
+        "kind": "self",
+        "status": "growth"
+      },
+      "tuning": {
+        "range": 0,
+        "radius": 0,
+        "damage": 0,
+        "cooldown": 6,
+        "recovery": 0.3,
+        "status_duration": 7,
+        "status_multiplier": 1.5,
+        "revision": "growth",
+        "body_stationary": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

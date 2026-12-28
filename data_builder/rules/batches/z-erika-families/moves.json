@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "batch": "Z",
+  "moves": {
+    "MOVE_REVENGE": {
+      "cost": 24,
+      "description": "Take 25% less direct damage during a 0.55-second armored windup. If you take a hit in that window, your answering blow has double power.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.13,
+        "hit_stun": 0.36,
+        "revision": "revenge",
+        "charge_seconds": null,
+        "startup_armor": true,
+        "cooldown": 2.6,
+        "knockback": 12,
+        "knockback_seconds": 0.12
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_VITAL_THROW": {
+      "cost": 24,
+      "description": "Brace for 0.75 s. Halve a physical melee or vine hit within 24 px and throw the attacker behind you. A wall or solid cover adds 0.2 s of stagger.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "min_hit_stop": 0.155,
+        "hit_stun": 0.33,
+        "throw_seconds": 0.3,
+        "wall_stun": 0.2,
+        "status": "vital_throw",
+        "status_multiplier": null,
+        "status_duration": 0.75,
+        "cooldown": 3.5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SUBMISSION": {
+      "cost": 22,
+      "description": "Shove a foe away with a heavy strike. You lose HP equal to a quarter of the damage dealt, so watch your own health.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.125,
+        "hit_stun": 0.325,
+        "knockback": 16,
+        "knockback_seconds": 0.14,
+        "recoil_fraction": 0.25,
+        "cooldown": 1.7
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_DYNAMICPUNCH": {
+      "cost": 25,
+      "description": "Resist interruption during windup. Punch a foe back and confuse it for 5 s. A miss leaves you open for at least 0.45 s.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.17,
+        "hit_stun": 0.4,
+        "revision": "dynamic_punch",
+        "startup_armor": true,
+        "status": "confuse",
+        "status_duration": 5,
+        "knockback": 10,
+        "knockback_seconds": 0.12,
+        "cooldown": 3
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_EXTREMESPEED": {
+      "cost": 26,
+      "description": "Dash forward up to 40 px in 0.12 s and knock back the first foe in your path. A miss leaves you open for at least 0.35 s.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "hit_stun": 0.3,
+        "min_hit_stop": 0.105,
+        "revision": "extreme_speed",
+        "lunge_distance": 40,
+        "lunge_seconds": 0.12,
+        "cooldown": 2.4,
+        "knockback": 10,
+        "knockback_seconds": 0.1
+      },
+      "presentation": {},
+      "assistance": {
+        "approach_step": 0,
+        "tracking_turn": 0,
+        "melee_active_seconds": 0.14
+      },
+      "deferred": []
+    },
+    "MOVE_MIRROR_COAT": {
+      "cost": 27,
+      "description": "Guard for 1 s. Halve the next direct special hit and fire a bolt at the attacker. Its base damage is twice the HP you saved, capped at 30% of the foe's max HP.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "status": "mirror_coat",
+        "status_duration": 1,
+        "status_multiplier": null,
+        "range": 96,
+        "radius": 4,
+        "speed": 145,
+        "cooldown": 5
+      },
+      "presentation": {
+        "projectile": 276,
+        "projectile_fit_lifetime": true
+      },
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_ACID_ARMOR": {
+      "cost": 24,
+      "description": "Leave sludge at your feet. For 7 s, take 40% less physical damage and stand safely on sludge. The patch can still hurt you when the armor wears off.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "move_while_cast": true,
+        "status": "acid_armor",
+        "status_multiplier": 0.6,
+        "status_duration": 7,
+        "cooldown": 10
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_OUTRAGE": {
+      "cost": 32,
+      "description": "Turn up to 25 degrees between each of three strikes. The last pushes foes back and staggers them longer. You become confused for 1.5 s even if you miss.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.075,
+        "hit_stun": 0.24,
+        "finisher_hit_stop": 0.15,
+        "finisher_hit_stun": 0.4,
+        "revision": "thrash",
+        "hit_count": 3,
+        "hit_interval": 0.28,
+        "turn_degrees": 25,
+        "status_duration": 1.5,
+        "finisher_push": 10,
+        "knockback_seconds": 0.11,
+        "cooldown": 4
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

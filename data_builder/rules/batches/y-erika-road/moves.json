@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "batch": "Y",
+  "moves": {
+    "MOVE_BONE_CLUB": {
+      "cost": 17,
+      "description": "Knock the foe back with a 30% chance to stun for 0.45 s. The chance rises to 100% if the foe is on slippery ice.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.12,
+        "hit_stun": 0.33,
+        "slippery_status_chance": 1,
+        "range": 29,
+        "radius": 6,
+        "cooldown": 1.5,
+        "recovery": 0.25,
+        "knockback": 14,
+        "knockback_seconds": 0.12,
+        "status_chance": 0.3,
+        "status_duration": 0.45
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FORESIGHT": {
+      "cost": 14,
+      "description": "Mark a foe for 10 s. Your attacks ignore its type resistances, immunities and evasion bonuses. Super-effective hits still deal extra damage.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "preview_only": null,
+        "range": 72,
+        "radius": 10,
+        "cooldown": 4,
+        "recovery": 0.22,
+        "status": "identified",
+        "status_duration": 10,
+        "no_damage": true,
+        "sure_hit": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_ODOR_SLEUTH": {
+      "cost": 13,
+      "description": "For 5 s, your attacks ignore type resistances and immunities. This lets Normal and Fighting moves hit Ghost types.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "preview_only": null,
+        "range": 0,
+        "radius": 0,
+        "cooldown": 4,
+        "recovery": 0.2,
+        "status": "odor_sleuth",
+        "status_duration": 5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_ROCK_SLIDE": {
+      "cost": 25,
+      "description": "Drop rocks to push foes back and shatter ice in the landing area. Where space allows, a breakable boulder rises on each side for 4 s.",
+      "behavior": {
+        "kind": "strike"
+      },
+      "tuning": {
+        "cover_material": "stone",
+        "cover_seconds": 4,
+        "obstacle_radius": 8,
+        "min_hit_stop": 0.125,
+        "range": 76,
+        "min_range": 0,
+        "radius": 19,
+        "damage": 22,
+        "cooldown": 3,
+        "recovery": 0.3,
+        "track_target_on_release": true,
+        "fixed_range": true,
+        "hit_stun": 0.34,
+        "knockback": 10,
+        "knockback_seconds": 0.12
+      },
+      "presentation": {
+        "precast": 22,
+        "impact": 55
+      },
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FLAME_WHEEL": {
+      "cost": 20,
+      "description": "Rush forward up to 22 px. Your trail can ignite dry grass. Hits push foes back and have a 25% chance to burn them for 5 s.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 26,
+        "radius": 7,
+        "cooldown": 1.75,
+        "recovery": 0.27,
+        "lunge_distance": 22,
+        "lunge_seconds": 0.15,
+        "knockback": 8,
+        "knockback_seconds": 0.11,
+        "status": "burn",
+        "status_chance": 0.25,
+        "status_duration": 5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BARRAGE": {
+      "cost": 21,
+      "description": "Fire four seeds in a narrow spread. The larger fourth seed knocks foes back even if the others miss. Seeds that reach the end of their flight grow cover for your side.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "min_hit_stop": 0.045,
+        "hit_stun": 0.2,
+        "finisher_hit_stop": 0.115,
+        "finisher_hit_stun": 0.31,
+        "finisher_push": 4,
+        "range": 108,
+        "radius": 3,
+        "speed": 125,
+        "hit_count": 4,
+        "hit_interval": 0.18,
+        "spread_degrees": 8,
+        "cooldown": 2.4,
+        "recovery": 0.25
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_UPROAR": {
+      "cost": 22,
+      "description": "Push nearby foes back with a burst of sound. You stay immune to sleep for 5 s even if the blast misses.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "min_hit_stop": 0.125,
+        "hit_stun": 0.31,
+        "range": 42,
+        "radius": 0,
+        "damage": 16,
+        "status": null,
+        "status_duration": 5,
+        "cooldown": 2.6,
+        "recovery": 0.24,
+        "knockback": 6,
+        "knockback_seconds": 0.09,
+        "revision": "uproar"
+      },
+      "presentation": {
+        "area_effect": 255,
+        "impact": null
+      },
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_INGRAIN": {
+      "cost": 24,
+      "description": "Plant allied cover at your feet. You cannot walk or dodge for 1.5 s. Regain a quarter of your max HP over 6 s, even after moving away.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "cooldown": 10,
+        "recovery": 0.28,
+        "status": "regenerate",
+        "status_duration": 6,
+        "regen_fraction": 0.25,
+        "additional_status": {
+          "status": "root",
+          "status_duration": 1.5
+        }
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

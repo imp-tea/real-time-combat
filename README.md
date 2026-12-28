@@ -1,41 +1,35 @@
 # Real Time Combat
 
-Battle directly on the FireRed overworld. Move, aim, dodge and switch Pokémon in real time while FireRed handles story progress, the party and saves. This mod brings the combat system from [Kanto Rush](https://github.com/imp-tea/kanto-rush) to the unmodified [gen1recomp v0.4.18](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.18) engine.
+Fight on the FireRed overworld. Move, aim, dodge and switch Pokémon while your opponents do the same. This standalone mod brings [Kanto Rush](https://github.com/imp-tea/kanto-rush) combat to [gen1recomp v0.4.20](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.20). FireRed still handles the story, party and saves.
 
-**Version 0.8.0 · FireRed only · Local development build**
+**[Download Real Time Combat 0.9.0](https://github.com/imp-tea/real-time-combat/raw/refs/heads/main/dist/field_rush-0.9.0.zip)** · [SHA-256](dist/field_rush-0.9.0.zip.sha256) · [Installation](INSTALL.md) · [Player guide](docs/guide.md)
 
-## Play
+## Install
 
-Use a separate save. The mod requests `engine_internals` and depends on the battle and rendering code in v0.4.18. Once you have built the ZIP, import `build/real-time-combat.zip` in the engine's mod manager and enable **Real Time Combat** for FireRed. The mod runs without a Kanto Rush installation.
+**FireRed only.** You need your own uncompressed US English v1.0 copies of FireRed and Pokémon Mystery Dungeon Red Rescue Team. The mod uses Red Rescue Team for combat sprites and effects. There is no Kanto Rush install or engine patch.
 
-The previous name was Field Rush. The mod still uses `field_rush` as its ID so existing assignments, controls and type passives stay associated with your save. The two names refer to the same mod.
+1. Download `field_rush-0.9.0.zip` above. Save the original ZIP and extract a copy. GitHub's **Code → Download ZIP** contains the development project.
+2. Install [Python 3.11 or newer](https://www.python.org/downloads/). In the extracted `data_builder` folder, run **Build.cmd** on Windows, **Build.command** on macOS or `sh build.sh` on Linux. Select FireRed, then Red Rescue Team. The builder installs Pillow in its own environment and creates **combat.rtc** locally. Keep this file private.
+3. Import FireRed in the stock launcher. Choose **Mods → Import mod .zip** and select the original ZIP. Open **Real Time Combat → Imported files (1 required)**, supply `combat.rtc` and enable it for FireRed.
+4. Start in a separate save slot. Press **M** while standing still to inspect and assign moves. In battle, press **Z** through the opening messages, move with **WASD**, attack with **1–4** and dodge with **Space**.
 
-For practice on a configured Mac, open a shortcut and choose **Continue**.
+See the [full controls](docs/guide.md#field-controls), [teaching rules](docs/guide.md#tms-hms-and-tutors) and [special encounters](docs/guide.md#special-encounters). The data builder runs once on a desktop. The installed mod plays without Python.
 
-| Shortcut | First thing to try |
-| --- | --- |
-| [Route 1](Play-Real-Time-Combat.command) | Walk into grass, press **Z** through the introduction, then use **3** for Ember. |
-| [Route 8 doubles](Play-Route-8-Doubles.command) | Challenge the twins. Press **E** to change targets. |
-| [Safari Zone](Play-Safari.command) | Enter the park. Hold **4**, aim with **IJKL** and release to throw. |
+## Compatibility
 
-Use **WASD** to move and **Space** to dodge. Press **M** outside combat to inspect moves and **O** from there for Battle Options. The [guide](docs/guide.md) covers [controls](docs/guide.md#field-controls), [teaching](docs/guide.md#tms-hms-and-tutors), [encounters](docs/guide.md#special-encounters) and [known limitations](docs/guide.md#remaining-gaps).
+- The mod uses API 3 and requests `engine_internals` to take over supported battles. It targets v0.4.20 and leaves the engine files untouched.
+- Use the default flat renderer. Papermon HD-2D can clip fighters and bypass combat zoom. Other mods that replace battle startup, the Summary screen, audio playback or item 500 may conflict.
+- Link battles, external partners and unsupported encounters remain turn-based. The field library covers the first 251 species. See the [remaining limitations](docs/guide.md#remaining-gaps).
+- Upgrading from Field Rush preserves the mod ID `field_rush` for per-save assignments, passives and controls. Replace the old mod and supply the new combat data. Back up valuable saves before testing.
 
 ## Develop
 
-The [mod entry point](field_rush/main.lua) handles battle takeover and return. The [field adapter](field_rush/field.lua) runs combat. The [packer](pack_field.py) combines these sources with the combat library and graphics generated locally by Kanto Rush. See [build and verification](docs/guide.md#build-and-verify-locally) for prerequisites and practice profile setup.
+Start with [building and testing](docs/guide.md#build-and-verify-locally). The [adapter](field_rush/main.lua), [combat code](combat/) and [data builder](data_builder/) live in this repository. [pack_field.py](pack_field.py) builds the public ZIP from source and a clean engine checkout. [Release instructions](docs/releasing.md) cover validation and publishing.
 
-From a configured checkout, run the following commands to build, verify the package and exercise a native control encounter, a wild victory and a trainer battle.
-
-```sh
-python3 pack_field.py
-python3 tests/field_package.py
-python3 verify_field.py --rom "/path/to/FireRed.gba" --cases control win trainer
-```
-
-Keep ROMs, generated game data, graphics, saves, screenshots and the built ZIP private. The repository contains the mod source and tests. Local dependencies and outputs live under `.local/` and `build/`.
+Share only the audited ZIP and checksum in `dist/`. Keep ROMs, generated data, saves, screenshots and local profiles out of Git.
 
 ## Credits
 
 Based on the Pokemon Gen 1 Recompilation Project by BOIS CLUB GAMES, LLC (https://github.com/bryanthaboi/gen1recomp)
 
-The standalone mod adapts Kanto Rush combat for stock FireRed. On December 27, 2026, the Field Rush 0.8 work was moved into this project with a new display name, build paths and isolated practice profiles. See the [license and additional terms](LICENSE.MD) and [Kanto Rush notices](https://github.com/imp-tea/kanto-rush/blob/main/LICENSE.MD).
+See the [license and additional terms](LICENSE.MD) and [modification notices](NOTICES.md).

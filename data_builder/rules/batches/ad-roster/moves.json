@@ -1,0 +1,1501 @@
+{
+  "schema_version": 1,
+  "batch": "AD",
+  "moves": {
+    "MOVE_AEROBLAST": {
+      "cost": 28,
+      "description": "Fire a lance of air that drives foes back and can spread flames. It pushes nearby clouds twice as far as Gust over the same distance.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "min_hit_stop": 0.15,
+        "hit_stun": 0.375,
+        "wind_push": 0.7,
+        "range": 125,
+        "damage": 25,
+        "cooldown": 3.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "speed": 160,
+        "knockback": 18,
+        "knockback_seconds": 0.18
+      },
+      "presentation": {
+        "projectile": 340
+      },
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_AMNESIA": {
+      "cost": 18,
+      "description": "Raise Special Defense by two stages for 8 s. Use it against special attacks, even ones that hit at close range.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 6,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": null,
+        "revision": "amnesia",
+        "status_duration": null,
+        "status_multiplier": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_ANCIENTPOWER": {
+      "cost": 24,
+      "description": "Strike with stone. Dealing damage gives you a ward for 5 s. It halves the next direct hit you take, then breaks.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.105,
+        "hit_stun": 0.31,
+        "range": 32,
+        "damage": 18,
+        "cooldown": 5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "ancient_ward",
+        "knockback": 9,
+        "knockback_seconds": 0.13
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BEAT_UP": {
+      "cost": 17,
+      "description": "Strike three times, 0.17 s apart. The early hits can keep a foe staggered for the heavier stun on the third strike.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.055,
+        "hit_stun": 0.25,
+        "finisher_hit_stop": 0.115,
+        "finisher_hit_stun": 0.31,
+        "range": 27,
+        "damage": 16,
+        "cooldown": 2.9,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "hit_count": 3,
+        "hit_interval": 0.17,
+        "chain_stun": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BELLY_DRUM": {
+      "cost": 20,
+      "description": "Give up a quarter of your max HP, rounded up, to gain three Attack stages for 7 s. You need enough HP to survive the cost.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 11,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": null,
+        "revision": "belly_drum",
+        "status_duration": null,
+        "status_multiplier": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BLIZZARD": {
+      "cost": 1.4,
+      "description": "Hold and aim to spray a fan of snow. Each flake has a 5% chance to freeze a foe for 3 s. A later damaging hit can thaw it, so let go to keep it frozen.",
+      "behavior": {
+        "kind": "projectile",
+        "status": "freeze"
+      },
+      "tuning": {
+        "min_hit_stop": 0.03,
+        "hit_stun": 0.045,
+        "range": 85,
+        "damage": 27,
+        "cooldown": 4,
+        "recovery": 0.3,
+        "radius": 2.5,
+        "preview_only": null,
+        "status_chance": 0.05,
+        "cone_degrees": null,
+        "speed": 105,
+        "channel": true,
+        "channel_windup": 0.12,
+        "pulse_interval": 0.06,
+        "pulse_cost": 1.4,
+        "damage_fraction": 0.08,
+        "spread_degrees": 26,
+        "projectile_min_range": 44,
+        "charge_seconds": null,
+        "release_delay": null,
+        "expire_impact": false
+      },
+      "presentation": {
+        "beam": null,
+        "beam_spacing": null,
+        "release": null,
+        "projectile_art": "snowflake"
+      },
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BLOCK": {
+      "cost": 18,
+      "description": "Root a nearby foe for 2 s without dealing damage. It can still attack, but it cannot walk or dodge.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 35,
+        "damage": 0,
+        "cooldown": 5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "status": "root",
+        "status_duration": 2
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BOUNCE": {
+      "cost": 22,
+      "description": "Steer during a 0.9-second leap. Knock foes back on landing and stun them for 0.35 s. You can be hit during takeoff and descent.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "min_hit_stop": 0.125,
+        "hit_stun": 0.335,
+        "range": 25,
+        "damage": 22,
+        "cooldown": 4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "phase_kind": "sky",
+        "charge_seconds": 0.9,
+        "emerge_attack": true,
+        "lunge_distance": null,
+        "lunge_seconds": null,
+        "status": "stun",
+        "status_duration": 0.35
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_BULK_UP": {
+      "cost": 22,
+      "description": "Gain one stage each of Attack and Defense for 8 s. Your physical attacks hit harder and incoming physical hits hurt less.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 7,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": null,
+        "additional_status": null,
+        "revision": "bulk_up"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_CAMOUFLAGE": {
+      "cost": 18,
+      "description": "Hide from enemy lock-on for 3 s. Foes can still aim by hand. Sweet Scent reveals you.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 7,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": "camouflage",
+        "status_duration": 3
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_CHARM": {
+      "cost": 17,
+      "description": "Lower nearby foes' Attack by two stages for 6 s. Their physical attacks deal less damage, including physical shots.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "range": 36,
+        "damage": 0,
+        "cooldown": 4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "status": "weaken",
+        "status_duration": 6,
+        "status_stages": 2,
+        "damage_multiplier": 0.6
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_CLAMP": {
+      "cost": 16,
+      "description": "Clamp down on a foe to hurt it and stop it from walking or dodging for 1.2 s. Watch for a counterattack while it's rooted.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.125,
+        "hit_stun": 0.315,
+        "range": 25,
+        "damage": 13,
+        "cooldown": 3,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status_chance": 1,
+        "status_duration": 1.2
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_COTTON_SPORE": {
+      "cost": 18,
+      "description": "Scatter spores around you to cut nearby foes' walking speed in half for 5 s. They can still dodge.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "range": 42,
+        "damage": 0,
+        "cooldown": 4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "status": "slow",
+        "status_duration": 5,
+        "status_multiplier": 0.5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_COVET": {
+      "cost": 15,
+      "description": "Strike a foe to suppress the effects of its held item for 5 s. The foe keeps the item.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.095,
+        "hit_stun": 0.285,
+        "range": 26,
+        "damage": 16,
+        "cooldown": 2.4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": "item_suppressed",
+        "status_duration": 5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_CRABHAMMER": {
+      "cost": 23,
+      "description": "Wind up an armored claw strike that shatters ice. A hit launches the foe and leaves a puddle.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.16,
+        "hit_stun": 0.38,
+        "range": 29,
+        "damage": 24,
+        "cooldown": 3,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "knockback": 22,
+        "knockback_seconds": 0.2,
+        "startup_armor": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_DETECT": {
+      "cost": 18,
+      "description": "For 1 s, evade the first incoming hit and try to dodge sideways. This can interrupt your own move.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": "detect",
+        "status_duration": 1,
+        "next_hit": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_DIVE": {
+      "cost": 24,
+      "description": "Dive for 1.15 s. Steer while submerged, then burst up to hit nearby foes and wet the ground. You can be hit while diving or surfacing.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "range": 26,
+        "damage": 22,
+        "cooldown": 5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "phase_kind": "water",
+        "charge_seconds": 1.15,
+        "emerge_attack": true,
+        "knockback": 9,
+        "knockback_seconds": 0.13
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_DIZZY_PUNCH": {
+      "cost": 18,
+      "description": "Throw a staggering punch with a 55% chance to confuse the foe for 5 s. Confusion makes its steps and aim wander.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.15,
+        "hit_stun": 0.365,
+        "range": 26,
+        "damage": 18,
+        "cooldown": 2.8,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status_chance": 0.55,
+        "status_duration": 5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_DRAGON_CLAW": {
+      "cost": 20,
+      "description": "Swipe a wide arc to push foes back. The swing uproots exposed seeds and planted grass even on a miss. Natural grass stays intact.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.125,
+        "hit_stun": 0.35,
+        "range": 30,
+        "damage": 21,
+        "cooldown": 2.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "knockback": 13,
+        "knockback_seconds": 0.13
+      },
+      "presentation": {},
+      "assistance": {
+        "contact_half_angle": 40
+      },
+      "deferred": []
+    },
+    "MOVE_EGG_BOMB": {
+      "cost": 23,
+      "description": "Throw an egg that knocks a foe back on a direct hit. The blast clears exposed webs within 20 px even if it misses. Nearby foes take no splash damage.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "min_hit_stop": 0.12,
+        "hit_stun": 0.32,
+        "range": 105,
+        "damage": 24,
+        "cooldown": 3.2,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "speed": 105,
+        "knockback": 18,
+        "knockback_seconds": 0.18
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_ENDURE": {
+      "cost": 17,
+      "description": "For 1.3 s, direct hits and ongoing damage leave you with at least 1 HP. Recoil and moves that spend your own HP can still be dangerous.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 6,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": "endure",
+        "status_duration": 1.3
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FACADE": {
+      "cost": 18,
+      "description": "Double your damage while poisoned, badly poisoned, burned or numb. Burn's physical damage penalty still applies.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.115,
+        "hit_stun": 0.33,
+        "range": 28,
+        "damage": 18,
+        "cooldown": 2,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "facade"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FAKE_TEARS": {
+      "cost": 16,
+      "description": "Lower a nearby foe's Special Defense by two stages for 6 s. Follow up with a special attack while the drop lasts.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 46,
+        "damage": 0,
+        "cooldown": 4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "status": "special_exposed",
+        "status_duration": 6,
+        "status_stages": 2
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_FOCUS_PUNCH": {
+      "cost": 27,
+      "description": "Commit to a long, interruptible windup. Lunge up to 26 px, punch through an armored windup and send the foe flying.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.17,
+        "hit_stun": 0.42,
+        "breaks_startup_armor": true,
+        "range": 33,
+        "damage": 30,
+        "cooldown": 4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "charge_seconds": 0.7,
+        "knockback": 24,
+        "knockback_seconds": 0.18
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_GUILLOTINE": {
+      "cost": 32,
+      "description": "Wind up a heavy chop that deals 45% of the foe's max HP before battle damage scaling. It can also sever a hedge section in one swing.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.18,
+        "hit_stun": 0.43,
+        "range": 25,
+        "damage": 30,
+        "cooldown": 7,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "heavy_cut",
+        "charge_seconds": 0.65
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_HAIL": {
+      "cost": 26,
+      "description": "Call hail for 6 s. Each non-Ice fighter loses about 2.5% of its max HP per second. This can hurt your own team, too.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 10,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "weather": "hail"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_HI_JUMP_KICK": {
+      "cost": 22,
+      "description": "Lunge up to 28 px in a straight line and kick the foe away. If you miss, lose another 12 stamina. Aim ahead of moving foes.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.155,
+        "hit_stun": 0.385,
+        "range": 30,
+        "damage": 24,
+        "cooldown": 3.3,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "lunge_distance": 28,
+        "lunge_seconds": 0.18,
+        "revision": "jump_crash",
+        "knockback": 16,
+        "knockback_seconds": 0.16
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_IRON_DEFENSE": {
+      "cost": 17,
+      "description": "Raise Defense by two stages for 8 s to soften physical attacks. Special attacks still hit for full damage.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 6,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": "defense_up",
+        "status_stages": 2,
+        "status_duration": 8
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_JUMP_KICK": {
+      "cost": 17,
+      "description": "Leap up to 18 px and kick straight ahead. A miss costs another 6 stamina, so wait for a clear path to the foe.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.115,
+        "hit_stun": 0.305,
+        "range": 25,
+        "damage": 18,
+        "cooldown": 2.4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "lunge_distance": 18,
+        "lunge_seconds": 0.15,
+        "revision": "jump_crash"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_LOVELY_KISS": {
+      "cost": 22,
+      "description": "Blow a kiss that puts nearby foes to sleep for 3 s. Most damaging hits wake them early. Use the opening to heal or reposition.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "range": 37,
+        "damage": 0,
+        "cooldown": 5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "status_duration": 3
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_MACH_PUNCH": {
+      "cost": 12,
+      "description": "Burst forward up to 15 px in 0.1 s and jab. Use the short lunge to close a gap and stay near the foe for your next strike.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.075,
+        "hit_stun": 0.235,
+        "range": 23,
+        "damage": 12,
+        "cooldown": 1.3,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "body_speed": 1.6,
+        "lunge_distance": 15,
+        "lunge_seconds": 0.1
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_MEMENTO": {
+      "cost": 24,
+      "description": "Spend a quarter of your max HP, leaving at least 1 HP. Lower nearby foes' Attack and Special Attack by two stages for 7 s. You pay even if they dodge.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "range": 53,
+        "damage": 0,
+        "cooldown": 8,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "revision": "memento"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_MIND_READER": {
+      "cost": 14,
+      "description": "For 5 s, attacks ignore accuracy penalties and the foe's evasion. You still need to aim, and a dodge or solid cover can block a hit.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": "sure_shot",
+        "status_duration": 5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_MORNING_SUN": {
+      "cost": 24,
+      "description": "Bask in light to heal 25% of your max HP. You get the same healing in any weather.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 8,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "heal_fraction": 0.25
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_OCTAZOOKA": {
+      "cost": 18,
+      "description": "Spit a glob of ink that cuts the foe's accuracy by 30% for 5 s. It leaves a puddle where it bursts.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "range": 90,
+        "damage": 17,
+        "cooldown": 2.4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "speed": 105,
+        "status": "inaccurate",
+        "status_multiplier": 0.7,
+        "status_duration": 5
+      },
+      "presentation": {
+        "projectile": 69,
+        "impact": 65
+      },
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_OVERHEAT": {
+      "cost": 29,
+      "description": "Release a burst of fire around you. After release, your Special Attack drops by two stages for 7 s, even on a miss.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "range": 47,
+        "damage": 28,
+        "cooldown": 4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "special_overload"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_PAIN_SPLIT": {
+      "cost": 23,
+      "description": "Set both fighters' HP to the average of their current HP, capped at each fighter's own maximum. Use it when a nearby foe has more HP than you.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 37,
+        "damage": 0,
+        "cooldown": 7,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "revision": "pain_split"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_PERISH_SONG": {
+      "cost": 32,
+      "description": "Mark yourself and nearby foes. After 3 s, marked fighters lose about 30% of their max HP. Switch out before the countdown ends to clear the mark.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "range": 60,
+        "damage": 0,
+        "cooldown": 11,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "perish_song",
+        "no_damage": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_POWDER_SNOW": {
+      "cost": 18,
+      "description": "Slow nearby foes by 25% for 4 s. Freeze ground within 22 px and reach farther over wet ground. For 3 s the frost slows enemies walking on it by another 25%.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "min_hit_stop": 0.085,
+        "hit_stun": 0.275,
+        "range": 37,
+        "damage": 14,
+        "cooldown": 2.6,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": "slow",
+        "status_chance": 1,
+        "status_duration": 4,
+        "status_multiplier": 0.75
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_PSYWAVE": {
+      "cost": 17,
+      "description": "Fire a wave for 50% to 150% of your level in damage before battle scaling. A confused foe always takes the highest roll, even as the hit shortens confusion.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "min_hit_stop": 0.105,
+        "hit_stun": 0.275,
+        "range": 85,
+        "damage": 16,
+        "cooldown": 2.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "speed": 100
+      },
+      "presentation": {
+        "projectile": 224
+      },
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_RETURN": {
+      "cost": 16,
+      "description": "Strike at close range. Power rises with your friendship, reaching 102 at maximum friendship.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.105,
+        "hit_stun": 0.305,
+        "range": 27,
+        "damage": 17,
+        "cooldown": 2,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_REVERSAL": {
+      "cost": 17,
+      "description": "Strike harder and push foes farther as your HP falls. Near full HP, push foes 5 px. Below 1/24 of your max HP, reach 200 power and push foes 32 px.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.11,
+        "hit_stun": 0.29,
+        "knockback_seconds": 0.12,
+        "range": 28,
+        "damage": 15,
+        "cooldown": 2.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_ROLLING_KICK": {
+      "cost": 18,
+      "description": "Pivot into a kick that stuns a foe for 0.35 s. The stun overlaps the hit's usual stagger, so follow up quickly.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.105,
+        "hit_stun": 0.285,
+        "range": 27,
+        "damage": 17,
+        "cooldown": 2.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status_chance": 1,
+        "status_duration": 0.35
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SACRED_FIRE": {
+      "cost": 24,
+      "description": "Fire a physical shot with a 65% chance to burn the foe for 6 s. It can ignite dry grass and destroy ice blocks and hedges.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "range": 95,
+        "damage": 24,
+        "cooldown": 3.4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "speed": 114,
+        "status": "burn",
+        "status_chance": 0.65,
+        "status_duration": 6
+      },
+      "presentation": {
+        "projectile": 243,
+        "impact": 244
+      },
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SHEER_COLD": {
+      "cost": 32,
+      "description": "Charge for 0.5 s, then strike for 45% of the foe's max HP before battle scaling. Where space allows, a breakable ice block rises at the mark or behind the foe for 6 s.",
+      "behavior": {
+        "kind": "strike"
+      },
+      "tuning": {
+        "cover_material": "ice",
+        "cover_seconds": 6,
+        "obstacle_radius": 9,
+        "min_hit_stop": 0.16,
+        "hit_stun": 0.4,
+        "range": 55,
+        "damage": 27,
+        "cooldown": 5,
+        "recovery": 0.3,
+        "radius": 15,
+        "preview_only": null,
+        "revision": "heavy_cut",
+        "charge_seconds": 0.5,
+        "track_target_on_release": true,
+        "min_range": 0
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SKILL_SWAP": {
+      "cost": 21,
+      "description": "Exchange Attack and Sp. Atk values with a nearby foe for 6 s. Both fighters keep their own stat boosts and passive abilities.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 45,
+        "damage": 0,
+        "cooldown": 7,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "skill_swap",
+        "no_damage": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SKY_ATTACK": {
+      "cost": 27,
+      "description": "Resist flinching during a 0.7 s charge, then rush up to 26 px and slam the foe back with a powerful wing strike.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.17,
+        "hit_stun": 0.425,
+        "range": 38,
+        "damage": 28,
+        "cooldown": 4.3,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "charge_seconds": 0.7,
+        "startup_armor": true,
+        "knockback": 22,
+        "knockback_seconds": 0.18
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SKY_UPPERCUT": {
+      "cost": 21,
+      "description": "Step into a rising punch that staggers the foe and sends it flying. Aim down an open lane to make the most of the push.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.135,
+        "hit_stun": 0.355,
+        "range": 31,
+        "damage": 21,
+        "cooldown": 2.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "knockback": 18,
+        "knockback_seconds": 0.17
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SLEEP_TALK": {
+      "cost": 12,
+      "description": "While asleep, use a random ready attack from your equipped moves at no extra stamina cost. Excludes Snore, borrowed moves, held streams, Mega Punch, Mega Kick, Solarbeam and Hydro Pump.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 3.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "sleep_talk"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SLUDGE_BOMB": {
+      "cost": 22,
+      "description": "Hurl a glob with a 50% chance to poison for 6 s. It leaves toxic sludge where it lands, even at full range. Water or heat can clear it.",
+      "behavior": {
+        "kind": "projectile"
+      },
+      "tuning": {
+        "min_hit_stop": 0.125,
+        "hit_stun": 0.35,
+        "range": 96,
+        "damage": 22,
+        "cooldown": 3,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "speed": 112,
+        "status_chance": 0.5,
+        "status_duration": 6
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SNORE": {
+      "cost": 12,
+      "description": "While asleep, blast exposed foes all around you and stun them for 0.35 s without waking up.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "min_hit_stop": 0.11,
+        "hit_stun": 0.275,
+        "range": 45,
+        "damage": 14,
+        "cooldown": 2,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": "stun",
+        "status_duration": 0.35,
+        "revision": "snore"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SPIDER_WEB": {
+      "cost": 19,
+      "description": "Stop a foe from moving or dodging for 2 s. The web left underfoot slows grounded fighters by 35% unless they're Bug types.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 48,
+        "damage": 0,
+        "cooldown": 4,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "status": "root",
+        "status_duration": 2
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SPIKES": {
+      "cost": 20,
+      "description": "Scatter a cluster at your feet. It deals about 9% of max HP to the first foe to cross it, then vanishes. Rapid Spin, Rock Smash and Psychic can remove it.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 4.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "spikes"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SUNNY_DAY": {
+      "cost": 23,
+      "description": "Call sunlight for 6 s. Both sides deal 25% more Fire damage and 25% less Water damage. Use Growth in sunlight for a bigger boost.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 10,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "weather": "sun"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_SURF": {
+      "cost": 24,
+      "description": "Ride up to 72 px forward, pushing foes back on contact. The wet trail douses flames and can carry an Electric shock.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 8,
+        "fixed_range": true,
+        "lunge_distance": 72,
+        "lunge_seconds": 0.5,
+        "damage": 22,
+        "cooldown": 4.8,
+        "recovery": 0.3,
+        "radius": 8,
+        "preview_only": null,
+        "knockback": 18,
+        "knockback_seconds": 0.22
+      },
+      "presentation": {
+        "impact": 334
+      },
+      "assistance": {
+        "contact_half_angle": 0
+      },
+      "deferred": []
+    },
+    "MOVE_SWEET_KISS": {
+      "cost": 17,
+      "description": "Blow a kiss in all directions to disrupt enemy movement and aim for 5 s. Each damaging move that hits a confused foe cuts 1 s from that time.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "range": 34,
+        "damage": 0,
+        "cooldown": 4.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "status": "confuse",
+        "status_duration": 5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_TICKLE": {
+      "cost": 16,
+      "description": "Lower a nearby foe's Attack and Defense by one stage for 5 s. Weaken its physical attacks and make it more vulnerable to yours.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 30,
+        "damage": 0,
+        "cooldown": 3.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "status_duration": 5,
+        "additional_status": {
+          "status": "exposed",
+          "status_duration": 5,
+          "status_stages": 1
+        }
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_TORMENT": {
+      "cost": 18,
+      "description": "For 5 s, block the last move the foe released. Using a different move shifts the block to that move.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 55,
+        "damage": 0,
+        "cooldown": 6,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "status": "torment",
+        "status_duration": 5
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_TOXIC": {
+      "cost": 22,
+      "description": "Badly poison a nearby foe for 6 s. Damage rises each second from about 1% of max HP to 4% by the fourth second, then stays there.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 46,
+        "damage": 0,
+        "cooldown": 5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "no_damage": true,
+        "status_duration": 6
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_TRANSFORM": {
+      "cost": 22,
+      "description": "Take the foe's shape and equipped moves until you switch out. Keep your HP, stats, types and passive. Transform and temporarily borrowed moves cannot be copied.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 8,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "transform"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_TRIPLE_KICK": {
+      "cost": 19,
+      "description": "Kick three times 0.18 s apart. Each kick gains power even if the previous one missed, so the third is always strongest.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.06,
+        "hit_stun": 0.25,
+        "finisher_hit_stop": 0.125,
+        "finisher_hit_stun": 0.325,
+        "range": 26,
+        "damage": 17,
+        "cooldown": 2.8,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "triple_kick",
+        "hit_count": 3,
+        "hit_interval": 0.18,
+        "chain_stun": true
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_VACUUM_CUT": {
+      "cost": 20,
+      "description": "Slice the air all around you to hit nearby foes and clear webs in every direction. Learn this move 10 levels after learning Cut.",
+      "behavior": {
+        "kind": "area"
+      },
+      "tuning": {
+        "min_hit_stop": 0.095,
+        "hit_stun": 0.275,
+        "range": 49,
+        "damage": 17,
+        "cooldown": 2.5,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_VICEGRIP": {
+      "cost": 14,
+      "description": "Clamp down on a nearby foe to stop it from moving or dodging for 0.55 s. It can still attack.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.13,
+        "hit_stun": 0.295,
+        "range": 25,
+        "damage": 14,
+        "cooldown": 1.9,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "status": "root",
+        "status_duration": 0.55
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_VOLT_TACKLE": {
+      "cost": 24,
+      "description": "Rush up to 24 px and stun a foe for 0.35 s. You take recoil equal to 23% of the damage dealt.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 34,
+        "damage": 26,
+        "cooldown": 3.2,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "lunge_distance": 24,
+        "lunge_seconds": 0.16,
+        "recoil_fraction": 0.23,
+        "status": "stun",
+        "status_duration": 0.35
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_WATERFALL": {
+      "cost": 21,
+      "description": "Rush up to 19 px and slam a cascade down on the foe. The impact pushes it back and wets the ground where it stood.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "range": 31,
+        "damage": 21,
+        "cooldown": 2.6,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "lunge_distance": 19,
+        "lunge_seconds": 0.16,
+        "knockback": 15,
+        "knockback_seconds": 0.16,
+        "impact_follow": true,
+        "impact_speed": 0.6
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    },
+    "MOVE_WIDE_SLASH": {
+      "cost": 17,
+      "description": "Cut one incoming shot in a 120-degree sweep. Beams, streams, Status moves and fixed damage shots pass through. Learn this move 5 levels after learning Cut.",
+      "behavior": {
+        "kind": "melee"
+      },
+      "tuning": {
+        "min_hit_stop": 0.13,
+        "hit_stun": 0.32,
+        "range": 31,
+        "damage": 18,
+        "cooldown": 2.1,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null
+      },
+      "presentation": {},
+      "assistance": {
+        "contact_half_angle": 60
+      },
+      "deferred": []
+    },
+    "MOVE_WISH": {
+      "cost": 24,
+      "description": "After 2 s, restore 25% of your active fighter's max HP. Switch before the wish comes true to heal a teammate instead.",
+      "behavior": {
+        "kind": "self"
+      },
+      "tuning": {
+        "range": 0,
+        "damage": 0,
+        "cooldown": 8,
+        "recovery": 0.3,
+        "radius": 4,
+        "preview_only": null,
+        "revision": "wish"
+      },
+      "presentation": {},
+      "assistance": {},
+      "deferred": []
+    }
+  }
+}

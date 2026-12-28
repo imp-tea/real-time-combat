@@ -23,11 +23,13 @@ return function(game)
   local scripted=staged or mode=="bench" or mode=="tower-single" or mode=="solo" or safari or mode=="tutorial" or mode=="paired" or mode=="challenge"
   local special=scripted or tower or mode=="roamer" or mode=="legend" or mode=="scripted" or mode=="rival"
   local enabled = mode ~= "control"
-  local loaded = false
+  local loaded, mew = false, false
   for _, loadedMod in ipairs(game.mods.loaded) do
     if loadedMod.manifest.id == "field_rush" then loaded = true end
+    if loadedMod.manifest.id == "example_mew_starter" then mew = true end
   end
   assert(loaded == enabled, "unexpected enabled state")
+  if enabled and os.getenv("RTB_WITH_MEW") then assert(mew, "Mew Starter did not load") end
   local renderer=require("src.render.Renderer")
   local originalSize,originalPass=renderer.worldViewSize,renderer.endWorldPass
   local route = "FR_ROUTE_1"

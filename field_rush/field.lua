@@ -1,11 +1,9 @@
-local mod,load,profile=...
+local mod,load,profile,data=...
 local function module(name,...)return load(name..".lua",...)end
 local K=module("kernel")
 local Sim=K.sim
-local lib=module("library")
-for _,name in ipairs(lib.parts) do
-  for group,rows in pairs(load(name)) do for key,v in pairs(rows) do lib[group][key]=v end end
-end
+local lib=data.library()
+for id,t in pairs(lib.scales) do K["data.species_scales"][tonumber(id)]=t end
 for id,t in pairs(lib.rescueScales or {}) do K["data.species_scales"][tonumber(id)]=t end
 local Pokemon=require("src.core.game3.pokemon")
 local Camera=module("camera")
@@ -83,12 +81,12 @@ pools.activeWeights=function(pool)return pool.weights end
 local Groups=module("wild_groups")(Sim,Ground,AI.brain,pools,lib)
 local Rockets=module("rocket_reinforcements")(Sim,Ground,AI.brain,lib,Groups)
 local Cinema=module("cinematic")
-local UI=module("draw",mod,module,K,lib,Loadout,Rules)
+local UI=module("draw",data,module,K,lib,Loadout,Rules)
 local Ghost=module("tower_ghost")
-local Sound=module("sound",module,K)
+local Sound=module("sound",module,K,lib,native)
 local Clock=module("battle_clock")
 local Transfer=module("transfer")
-local Shiny=module("shiny_appearance")(mod)
+local Shiny=module("shiny_appearance")(data)
 local Pad=module("controls")(Sim,Rules.bindings,Rules.hold,UI.controls)
 local Special=module("special",module,Sim,Ground,Sound,Pad)
 local Entrance=module("entrance",module,lib,Cinema,Groups,Ghost,Vfx,Rules.bindings)
