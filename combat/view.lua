@@ -912,7 +912,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       end) end
     end
     for _,f in ipairs(w.trickFX or {})do
-      if not (fx and (f.kind=="silver" or f.kind=="silver_return" or f.kind=="decoy")) then
+      if not (fx and (f.kind==trickMoves.SILVER_WIND or f.kind=="silver_return" or f.kind=="decoy")) then
         add(f.x,f.y,function(x,y)trickMoves.drawFX(f,x,y)end)
       end
     end

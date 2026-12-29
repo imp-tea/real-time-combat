@@ -1,22 +1,20 @@
--- Native trainer art in compact mirrored corner panels. All crop work is
--- cached from the imported RGBA metadata; no GPU readback or new artwork.
-return function(Status,Style)
+-- Crop the actual portraits used by Game3, including alternate forms.
+return function(Status,Style,portraitPixels)
  local Pokemon=require('src.core.game3.pokemon')
  local TrainerPic=require('src.core.game3.trainer_pic')
  local Trainers=require('src.core.game3.scripting.trainers')
  local Constants=require('src.core.game3.constants').active().trainer_classes.byName
- local Dataset=require('src.core.game3.dataset')
- local Extract=require('src.import.gba.extract_island1')
  local Chrome=require('src.ui.game3.battle_chrome')
  local Dex=require('src.core.game3.dex')
  local PokedexChrome=require('src.ui.game3.pokedex_chrome')
  local Font=require('src.ui.game3.frlg_font')
  local g=love.graphics
  local H={holdSeconds=.5,slideSeconds=.32};H.__index=H
- local bounds,quads={},setmetatable({},{__mode='k'})
- local function cropBounds(rel)
-  if bounds[rel]then return bounds[rel]end
-  local raw=Dataset.cache():read((Extract.CACHE_ROOT or 'data/generated/gba')..'/'..rel)
+ local bounds,quads=setmetatable({},{__mode='k'}),setmetatable({},{__mode='k'})
+ local function cropBounds(entry)
+  if not entry or not entry.image then return {x=0,y=0,w=64,h=64}end
+  if bounds[entry.image]then return bounds[entry.image]end
+  local raw=portraitPixels(entry)
   local x1,y1,x2,y2=64,64,0,0
   if raw and #raw>=64*64*4 then
    for y=0,63 do for x=0,63 do
@@ -24,7 +22,7 @@ return function(Status,Style)
    end end
   end
   local b=x2>x1 and {x=x1,y=y1,w=x2-x1,h=y2-y1}or{x=0,y=0,w=64,h=64}
-  bounds[rel]=b;return b
+  bounds[entry.image]=b;return b
  end
  local function text(value,x,y,maxWidth,white)
   if maxWidth and Font.measure(value,{small=true})>maxWidth then
@@ -106,8 +104,9 @@ return function(Status,Style)
   local key=pic..':'..tostring(shiny)..':'..tostring(trainerId)
   local art=self.art[side]
   if not art or art.key~=key then
-   art={key=key,species=species,weatherForm=form,pokemon=Pokemon.monFrontPic(mon,form),bounds=cropBounds('pokemon/front/'..pic..'.rgba'),trainerId=trainerId}
-   if trainerId then art.trainer=TrainerPic.front(trainerId);art.trainerBounds=cropBounds('trainers/front/'..trainerId..'.rgba')end
+   art={key=key,species=species,weatherForm=form,pokemon=Pokemon.monFrontPic(mon,form),trainerId=trainerId}
+   art.bounds=cropBounds(art.pokemon)
+   if trainerId then art.trainer=TrainerPic.front(trainerId);art.trainerBounds=cropBounds(art.trainer)end
    self.art[side]=art
   end
   return art

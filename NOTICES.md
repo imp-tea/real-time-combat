@@ -10,4 +10,6 @@ Version 0.9.1 moves extraction into the mod. The new Lua importer uses the stock
 
 Version 0.9.4 adapts the move rules, visual effects, sound cue assignments and battle tests from Kanto Rush revision `9524a3a`. The mod plays sound effects from the locally imported game.
 
+Version 0.9.5 uses Game3’s battle and teaching APIs, import markers, portrait textures and shiny animation pack. The mod prepares its field sprites on the player's device.
+
 No rights to third-party games, artwork, audio or trademarks are granted. Game files and their extracted contents remain with the player.

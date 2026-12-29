@@ -1,7 +1,8 @@
 -- Decoys, throws, weather and committed combinations use the shared combat clock.
 return function(K)
  local S,B,Shapes=K.sim,K.behaviors,K.combat_shapes
- local T={}
+ -- Identifier shared by the move recipe and its expanding ring.
+ local T={SILVER_WIND='silver'}
  local function active(w,a)return a.hp>0 and not a.withdrawn and w.actors[a.id]==a end
  local function fx(w,t)t.age=0;w.trickFX[#w.trickFX+1]=t end
  function T.clear(w)
@@ -39,8 +40,8 @@ return function(K)
     w.weather={name='rain',remaining=10,duration=10};S.event(w,'self',a,'Rain Dance');return true
    elseif t.revision=='decoy' then
     B.status(a,t,w,a);a.statuses.decoy.copies=2;a.decoyHistory={};S.event(w,'self',a,'Double Team');return true
-   elseif t.revision=='silver' then
-    fx(w,{kind='silver',x=a.x+a.emitterX,y=a.y,range=t.range,duration=.4})
+   elseif t.revision==T.SILVER_WIND then
+    fx(w,{kind=T.SILVER_WIND,x=a.x+a.emitterX,y=a.y,range=t.range,duration=.4})
    end
    return release and release(a,c,r)
   end
@@ -71,7 +72,7 @@ return function(K)
   w.afterHit=function(a,b,r,c,amount,shot)
    if after then after(a,b,r,c,amount,shot)end
    local t=B.config(r)
-   if t.revision=='silver' and amount>0 and not c.silverBoost then
+   if t.revision==T.SILVER_WIND and amount>0 and not c.silverBoost then
     local dx,dy=b.x+b.hurtX-a.x-a.emitterX,b.y+b.hurtY-a.y-a.emitterY
     if dx*dx+dy*dy>=(t.range*.5)^2 then
      c.silverBoost=true;B.status(a,{status='haste',status_duration=6,status_multiplier=1.2},w,a)
@@ -187,9 +188,9 @@ return function(K)
    local dx,dy=f.target.x+f.target.hurtX-f.x,f.target.y+f.target.hurtY-f.y
    for side=-1,1,2 do g.setColor(.85,1,1,1-t*.5);g.rectangle('fill',math.floor(x+dx*t-side*3*math.sin(t*math.pi)),math.floor(y+dy*t),2,2)end
   else
-   local radius=f.kind=='silver' and f.range*(.3+.7*t) or 3+8*t
+   local radius=f.kind==T.SILVER_WIND and f.range*(.3+.7*t) or 3+8*t
    g.setColor(.72,.91,1,(1-t)*.8);g.setLineWidth(1);g.circle('line',x,y,radius)
-   if f.kind=='silver' then for n=1,18 do local angle=n*math.pi/9+t*2
+   if f.kind==T.SILVER_WIND then for n=1,18 do local angle=n*math.pi/9+t*2
     g.setColor(.9,1,1,1-t);g.rectangle('fill',math.floor(x+math.cos(angle)*radius),math.floor(y+math.sin(angle)*radius),2,1)
    end end
   end

@@ -1,7 +1,7 @@
 -- Preparation runs in short steps before the title screen accepts input.
 -- The PMD decoder uses engine APIs which are unavailable in pure worker jobs.
 local mod,load=...
-local Data={}
+local Data={portraitPixels=load("portrait_pixels.lua")}
 local state={label="Reading game data",fraction=0}
 mod.exports.preparation=state
 local decode=load("catalog_json.lua")
@@ -28,10 +28,10 @@ local function build()
   lib.moveCategories,lib.evolutionParents=db.categories,db.parents
   lib.bodies,lib.effects,lib.unownLayouts,lib.scales,lib.rescueScales={},{},{},{},{}
   lib.moves,lib.fieldMoves,lib.defaultFieldMoves,lib.learnsetHistory,lib.moveCosts={},{},{},{},{}
-  local sprites=load("import/bodies.lua",db,rules,load("import/shiny.lua",db,rules),cache)
+  local sprites=load("import/bodies.lua",db,rules,load("import/shiny.lua",rules,Data.portraitPixels),cache)
   sprites(lib,progress)
   local fit=load("import/fitting.lua",rules,lib,cache)
-  local moves=load("import/moves.lua",db,rules,cache,fit,load("import/recipes.lua",db,rules))
+  local moves=load("import/compile_moves.lua",db,rules,cache,fit,load("import/recipes.lua",db,rules))
   local effects=moves(lib,progress)
   load("import/effects.lua",db,cache,load("import/variants.lua"))(lib,effects,progress)
   cache.finish()
@@ -93,13 +93,7 @@ function Data.draw(v)
 end
 function Data:read(name) return cache.read(name) end
 function Data:image(path)
-  local bytes
-  if path=="assets/shiny-stars.png" then
-    bytes=require("src.import.CacheFs").readActive("data/generated/gba/pokemon/battle_anims/tags/GOLD_STARS.png")
-  else
-    bytes=self:read(path)
-  end
-  return love.graphics.newImage(love.filesystem.newFileData(assert(bytes),path))
+  return love.graphics.newImage(love.filesystem.newFileData(self:read(path),path))
 end
 function Data.library() return assert(library,"Combat assets are still loading") end
 return Data

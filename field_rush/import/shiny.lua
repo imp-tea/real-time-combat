@@ -1,6 +1,7 @@
 -- Match PMD colours to the most common regular/shiny game portrait
 -- pairs, in perceptual OKLab space. Keep their relative shading.
-local db,rules=...
+local rules,portraitPixels=...
+local Pokemon=require("src.core.game3.pokemon")
 local function channel(n)
   return n<=10 and n/3294.6 or ((n/255+0.055)/1.055)^2.4
 end
@@ -19,8 +20,12 @@ local function lab(rgb)
 end
 return function(dex,form)
   local counts,ordered={},{}
-  for _,view in ipairs({"front","back"}) do
-    local a,b=db.portrait(dex,view,form),db.portrait(dex,view.."_shiny",form)
+  local species=assert(Pokemon.speciesFromNational(dex))
+  -- Use the base palette even when a game displays a different Deoxys form.
+  for _,picture in ipairs({Pokemon.frontPicDontHandleDeoxys,Pokemon.backPicDontHandleDeoxys}) do
+    local regular,shiny=picture(species,form,false),picture(species,form,true)
+    assert(regular and shiny,"Missing game portraits for species "..dex)
+    local a,b=portraitPixels(regular,shiny)
     for i=1,#a,4 do
       if a:byte(i+3)>0 then
         local key=a:sub(i,i+2)..b:sub(i,i+2)

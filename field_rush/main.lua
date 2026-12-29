@@ -1,4 +1,4 @@
--- Game3 v0.4.20. Let the native bridge prepare its party and writeback
+-- Game3. Let the native bridge prepare its party and writeback
 -- closure, then replace only the synchronous start of a supported encounter.
 return function(mod)
   local function load(name,...)
@@ -37,7 +37,7 @@ return function(mod)
   local profile=load("profile.lua",mod,load)
   local engine, active, adapter
   local function runtime()
-    engine=engine or load("field.lua",mod,load,profile,data)
+    engine=engine or load("battle_adapter.lua",mod,load,profile,data)
     return engine
   end
   -- Events expose a public record. Match the individual back to its party

@@ -6,15 +6,23 @@ local function digest(bytes)
   return love.data.encode("string","hex",love.data.hash("sha256",bytes))
 end
 local info=assert(mod.imports:info("pmd"))
-local versionId=require("src.core.GameVersion").get()
+local GameVersion=require("src.core.GameVersion")
+local Contract=require("src.import.CacheContract")
+local versionId=GameVersion.get()
 local prefix=versionId.."/"
--- Portraits, tutors and move data vary by game. The engine stamps the ROM
--- SHA-1 under md5 in older caches and romSha1 in newer ones.
-local meta=assert(require("src.import.CacheFs").readActive("data/generated/gba/meta.json"))
-local revision=meta:match('"romSha1"%s*:%s*"(%x+)"') or meta:match('"md5"%s*:%s*"(%x+)"')
+-- Match the engine's completed import, including non-default ROM revisions.
+-- Only FireRed 1.0 can use the original script addresses in main.lua.
+local marker=Contract.readMarker(versionId)
+local revision
+for _,candidate in ipairs(GameVersion.revisions(versionId)) do
+  if marker==Contract.markerFor(versionId,candidate.sha1) then
+    revision=candidate.sha1
+    break
+  end
+end
 local inputs={"rtc2",versionId,assert(revision,"Missing game ROM identity"),assert(info.md5)}
 for _,file in ipairs({"rules.json","catalog_json.lua","import/encode.lua","import/rom.lua","import/shiny.lua","import/bodies.lua",
-  "import/moves.lua","import/recipes.lua","import/fitting.lua","import/effects.lua","import/variants.lua"}) do
+  "portrait_pixels.lua","import/compile_moves.lua","import/recipes.lua","import/fitting.lua","import/effects.lua","import/variants.lua"}) do
   inputs[#inputs+1]=digest(assert(mod:read(file)))
 end
 local version=digest(table.concat(inputs,"/"))

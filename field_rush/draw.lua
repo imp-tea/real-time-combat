@@ -6,7 +6,7 @@ local g=love.graphics
 local Camera=fx.camera
 local Style=module("hud_style")
 local Controls=module("combat_controls")(K,Loadout,fx.items,Style,fx.bindings,fx.hold)
-local Portrait=module("portrait_hud")(module("status_hud"),Style)
+local Portrait=module("portrait_hud")(module("status_hud"),Style,mod.portraitPixels)
 local Meters=module("combat_meters",Style)
 local Visibility=module("hud_visibility")
 -- Mod sandbox graphics can use loaded frames directly without filesystem access.

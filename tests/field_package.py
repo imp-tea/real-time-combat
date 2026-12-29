@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -15,12 +16,13 @@ import pack_field
 
 ROOT = pack_field.ROOT
 REQUIRED = {
-    "manifest.json", "main.lua", "field.lua", "data.lua", "catalog_json.lua", "kernel.lua",
+    "manifest.json", "main.lua", "battle_adapter.lua", "encounter_policy.lua", "battle_items.lua",
+    "data.lua", "catalog_json.lua", "kernel.lua",
     "stock_foe.lua", "field_formula.lua", "combat_audio_profiles.lua",
     "LICENSE.MD", "NOTICES.md", "INSTALL.md",
     "rules.json", "import/cache.lua", "import/rom.lua", "import/bodies.lua",
     "import/shiny.lua", "import/recipes.lua", "import/effects.lua", "import/variants.lua",
-    "import/encode.lua", "import/fitting.lua", "import/moves.lua",
+    "import/encode.lua", "import/fitting.lua", "import/compile_moves.lua", "portrait_pixels.lua",
     "move_art.lua", "rally_moves.lua", "recovery_moves.lua", "guard_moves.lua",
     "discipline_moves.lua", "pressure_moves.lua", "allure_moves.lua", "feint_moves.lua", "veil_moves.lua",
 }
@@ -61,12 +63,19 @@ def verify(engine, archive, luajit):
         assert spec["id"] == "pmd" and spec["file"] == "pmd.gba" and "verify" not in spec
         assert spec["size"] == 33554432 and spec["extensions"] == [".gba"]
         assert spec["md5"] == "2100cf6f17e12cd34f1513647dfa506b"
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as folder:
+            tmp = Path(folder).resolve() / m["id"]
             packed.extractall(tmp)
             if luajit:
+                # Test the installable layout, including generated code and rules.
+                # Modkit starts LuaJIT with the engine checkout as its cwd.
+                env = dict(os.environ, MODKIT_LUAJIT=str(luajit.resolve() if luajit.is_file() else luajit))
+                for command in (["validate", tmp, "--strict"], ["lint", tmp], ["gen3check", tmp, "--strict"]):
+                    subprocess.run([sys.executable, "tools/modkit.py", *command],
+                                   cwd=engine, env=env, check=True)
                 subprocess.run([luajit, ROOT / "tests/manifest.lua", engine.resolve(), tmp, archive.name,
                                 *sorted(n for n in names if n.endswith(".lua"))], check=True)
-                subprocess.run([luajit, ROOT / "tests/import_cache.lua", tmp], check=True)
+                subprocess.run([luajit, ROOT / "tests/import_cache.lua", tmp, engine.resolve()], check=True)
         print("PASS public ZIP", len(names), "source and documentation files")
 
 

@@ -18,7 +18,7 @@ package.loaded[prefix.."trainer_sight"]={getTrainerId=function(n)
 end}
 package.loaded[prefix.."scripting.space"]={bundle={events=events},vm={ctx=ctx}}
 package.loaded[prefix.."vs_seeker_data"]=dofile(engine.."src/core/game3/vs_seeker_data.lua")
-local stage=assert(loadfile(dir.."staging.lua"))(dofile(dir.."encounters.lua"))
+local stage=assert(loadfile(dir.."staging.lua"))(dofile(dir.."encounter_policy.lua"))
 local battle={trainerId=499,session={map="FR_ROUTE_3"}}
 objects[9]={localId=9,visible=true,px=32,py=48,trainerId=89}
 assert(stage.find(battle)==objects[9])
@@ -147,3 +147,26 @@ actors[4].withdrawn=nil
 controls.cycle(group)
 assert(player.lockTarget==4 and player.selectedTarget==4)
 print("PASS target cycling skips allies, fainted, withdrawn and hidden opponents")
+
+-- Additional opponents use the engine's picker and the weights that belong
+-- to the supplied pool, even when a companion mod provides a custom pool.
+local pool={slots={{species=16,level=4},{species=19,level=6}},weights={0,100}}
+local picks=0
+package.loaded[prefix.."encounters"]={_h={
+  pick_slot=function(slots,weights)
+    assert(slots==pool.slots and weights==pool.weights)
+    picks=picks+1
+    return slots[2]
+  end,
+  level_of=function(row)return row.level end,
+  wild_level_allowed_by_repel=function(level)return level>=5 end,
+}}
+package.loaded[prefix.."pokemon"]={national=function(id)return id end}
+package.loaded[prefix.."rng"]={Random=function()return 0 end}
+for _,name in ipairs({"dex","audio","song_ids"}) do package.loaded[prefix..name]={} end
+local wild=dofile(dir.."wild_groups.lua")(sim,{waterCell=function()return false end},nil,
+  dofile(dir.."encounter_policy.lua"),{bodies={["19"]={}}})
+local first={species=16,level=4,wildPool=pool}
+local rows=wild.rows({session={map="FR_ROUTE_1"}},{foe=first,wildGroupSize=2},{level=4})
+assert(picks==1 and #rows==2 and rows[1]==first and rows[2].species==19 and rows[2].level==6)
+print("PASS wild group selection respects the supplied encounter pool")

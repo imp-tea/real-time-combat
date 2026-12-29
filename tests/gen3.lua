@@ -101,6 +101,20 @@ return function(game)
   U.wait(20)
   assert(w.time>0 and s.paintCamera and out.active==s and not s.failed,tostring(s.failed))
   assert(a.moves[1]=="254:MOVE_LEAF_BLADE",a.moves[1])
+  -- Exercise the real animation atlas and portrait crops on every host game.
+  local art=s.portraits:artFor(1)
+  for _,box in ipairs({assert(art.bounds),assert(art.trainerBounds)}) do
+    assert(box.w>0 and box.h>0 and (box.w<64 or box.h<64),"Uncropped HUD portrait")
+  end
+  local shiny=a.shiny
+  a.shiny=true
+  s.shinyAppearance.start(s,a)
+  U.wait(4)
+  assert(s.shinyEntries[a] and s.shinyEntries[a].time>0 and not s.failed)
+  assert(U.shot(game,os.getenv("RTB_OUT").."/shiny.png"))
+  a.shiny=shiny
+  U.wait(45)
+  assert(not (s.shinyEntries and s.shinyEntries[a]) and not s.failed)
   if os.getenv("RTB_CASE")=="upgraded" then
     return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","upgraded_moves.lua"))(game,s,U)
   end

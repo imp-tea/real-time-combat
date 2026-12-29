@@ -19,9 +19,7 @@ return function(S,ground,AI,policy,library)
   local pool=enc.foe.wildPool
   local area=pool or Encounters._h.area_for(game.session.map,wet and 'water'or 'land')
   if not area or not area.slots or #area.slots==0 then return rows end
-  local weights=pool and pool.weights or policy.activeWeights({
-    slots=area.slots,weights=wet and Encounters._h.WATER_WEIGHTS or Encounters._h.LAND_WEIGHTS
-  },game.session)
+  local weights=pool and pool.weights or (wet and Encounters._h.WATER_WEIGHTS or Encounters._h.LAND_WEIGHTS)
   local maxLevel=0
   for i,e in ipairs(area.slots)do
    if (weights[i]or 1)>0 then maxLevel=math.max(maxLevel,e.maxLevel or e.level or e[2]or 1) end
@@ -33,8 +31,7 @@ return function(S,ground,AI,policy,library)
   -- Deterministic QA injection on the ephemeral bridge encounter, never a save option.
   if enc.wildGroupSize then count=math.max(1,math.min(3,enc.wildGroupSize))end
   for i=2,count do
-   local e=pool and policy.frequency.pick(game.session,pool,function()return Rng.Random()/65536 end)
-     or Encounters._h.pick_slot(area.slots,weights)
+   local e=Encounters._h.pick_slot(area.slots,weights)
    local species=e and(e.species or e[1]);local dex=species and Pokemon.national(species)
    if dex and policy.wildAllowed(game.session.map,dex,game.session)and library.bodies[tostring(dex)]then
     local level=Encounters._h.level_of(e)
