@@ -1,6 +1,6 @@
 local BallOpen=require("src.core.game3.battle.ball_open")
 local GameViewport = require("src.render.GameViewport")
-local Font = require("src.ui.game3.frlg_font")
+local Font=...
 local Chrome = require("src.ui.game3.chrome")
 local StatGrowth = require("src.ui.game3.stat_growth")
 local Pokemon = require("src.core.game3.pokemon")
@@ -1222,7 +1222,14 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     g.push()
     g.translate(math.floor((width-240*ratio)/2),top and top-112*ratio or height-160*ratio)
     g.scale(ratio)
+    -- The R/S tilemap spans 32 columns. The native screen only shows
+    -- 30 of them, even when RTC is drawing onto a wider HUD.
+    g.push("all")
+    local x,y=g.transformPoint(0,0)
+    local right,bottom=g.transformPoint(240,160)
+    g.intersectScissor(x,y,right-x,bottom-y)
     Chrome.dialogueFrame()
+    g.pop()
     -- maxWidth clips glyphs; it does not wrap unpaginated encounter text.
     local _,endX,endY=Font.draw(Font.wrap(message,208),16,121,{maxWidth=208,colors=Font.COLOR.NORMAL})
     Chrome.promptArrow(math.min(222,endX+2),endY,math.floor(love.timer.getTime()*8)%4)

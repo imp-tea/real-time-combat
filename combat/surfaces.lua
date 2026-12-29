@@ -419,8 +419,10 @@ return function(kernel,ground,Terrain)
   function G:conductive(i)
     local c=self.cells[i]
     if c and (c.ice or c.sand) then return false end
-    if not ((c and c.wet) or self:baseAt(i)=="water") then return false end
+    local layout=self.s.ground.layout
     local x,y=self:center(i)
+    local wire=layout and self:baseAt(i)~="solid" and layout.floor[floor(y/16)*layout.columns+floor(x/16)]=="wire"
+    if not (wire or (c and c.wet) or self:baseAt(i)=="water") then return false end
     for _,patch in pairs(self.w.mudPatches or {}) do
       if (x-patch.x)^2+(y-patch.y)^2<=(patch.radius or 36)^2 then return false end
     end

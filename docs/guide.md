@@ -1,4 +1,4 @@
-# Real Time Combat 0.9.5 for Gen 3
+# Real Time Combat 0.10.0 for Gen 3
 
 [Install the mod](../INSTALL.md) with gen1recomp v0.4.21 or v0.4.20. Use a separate save slot. Give the mod your Red Rescue Team `.gba` through **Imported files**. The game prepares graphics and combat records locally on first launch, with automatic resume.
 
@@ -10,7 +10,7 @@ All five games can use fighters from National Dex 1–386. The mod leaves encoun
 
 The Hoenn expansion includes 29 [field move rules](../data_builder/hoenn.py). The field catalog has 353 distinct moves in Kanto and 350 in Hoenn, where the three Cape Brink lessons are unavailable. Field learnsets follow Red Rescue Team with supported native teaching and inheritance. Individual games can differ in which techniques are available.
 
-The Kanto examples below describe FireRed unless otherwise stated. LeafGreen shares the Kanto boss teams. The engine handles Safari Zone visits and encounters in all five games. Hoenn keeps the original trainer rosters and skips Kanto-specific dialogue, shops, reinforcements and boss additions. The Birch rescue, Wally tutorial and unsupported special formats use native battles. Use **M** or **LB** to check your field moves and passives.
+The Kanto examples below describe FireRed unless otherwise stated. LeafGreen shares the Kanto boss teams. The engine handles Safari Zone visits and encounters in all five games. Hoenn keeps the original trainer rosters and skips Kanto-specific dialogue, shops, reinforcements and boss additions. After you choose a starter, you rescue Professor Birch in real time against a level 2 Poochyena in Ruby and Sapphire or Zigzagoon in Emerald. You can’t run or catch the attacker. Wally’s catching tutorial and unsupported special formats use native battles. Use **M** or **LB** to check your field moves and passives.
 
 ### Move upgrades in 0.9.4
 
@@ -74,7 +74,7 @@ The shortcuts use separate LÖVE profiles named `real-time-combat-firered-demo` 
 
 ## Advancing a battle
 
-Use **Z**, **Space** or gamepad **A** to advance field battle messages. Advance the encounter message to send out your lead. In doubles, your second Pokémon follows. Combat waits for the cries, send-outs and tutorials. The first rival battle teaches movement, lock-on, button assignments and stamina. The first group encounter explains how to change targets. Its completion flag belongs to this save.
+Use **Z**, **Space** or gamepad **A** to advance field battle messages. Advance the encounter message to send out your lead. In doubles, your second Pokémon follows. Combat waits for the cries, send-outs and tutorials. The first Kanto rival battle and the Birch rescue teach movement, lock-on, button assignments and stamina. The first group encounter explains how to change targets. Its completion flag belongs to this save.
 
 Battles keep your usual map scale. The view stays still until your fighter moves outside the central area. Locking on or changing targets leaves the view in place. In multi-opponent fights, check the portrait panels for HP. When combat ends, the camera pans back to Red over 0.8 seconds before you regain control.
 
@@ -104,11 +104,49 @@ Use **Z** or gamepad **A** to advance the result after the fanfare. The Master B
 
 In a wild group you regain control of your fighter if opponents remain. The combat clock stays stopped through the throw, menus and return. Only defeated opponents give EXP. If you caught the last Pokémon, the game resumes exploration directly from the capture screens.
 
+## Battlefields
+
+On the field, open **M → O → Battlefield** or **LB → Y → Battlefield**. Use Left or Right to change the setting, then save on the field.
+
+| Setting | Where you fight |
+| --- | --- |
+| **Automatic** (default) | The overworld when there is enough space, a matching arena in cramped areas, and a dedicated court for each Gym Leader. |
+| **Always arenas** | A temporary arena for each supported encounter, including the same Gym Leader courts. |
+| **Overworld only** | The engine takes over if the mod cannot find safe positions on the map. |
+
+The catching lesson keeps its scripted positions. The setting leaves native battles, story progression, wild encounter tables and trainer parties alone. Use the default flat renderer.
+
+On the overworld, the mod checks a walkable path from your trainer to each send-out and from your lead to each wild Pokémon. A clear tile behind a fence is only eligible if there’s a path to it. The checks include each fighter’s size, map collisions and occupied tiles.
+
+Automatic mode also checks the area around the opening fighters. It looks for alternate paths, clear shots, enough separation and room for full dodges in multiple directions. Doubles and wild groups need more open ground to pass this check. All temporary arenas and Gym courts use a **24 × 18 tile** field, including doubles and rematches. A brief fade brings you into the arena. Catching a member of a group returns you to the same fight, including surface effects and damaged cover. The player and map objects stay in their original locations.
+
+The 14 themes are grassy routes, forests, caves, mountains, beaches, ocean, docks, towns, interiors, industrial sites, deserts, volcanic ground, underwater areas and ruins. Terrain and cover vary with the encounter. Water affects movement and conducts electricity, grass interacts with fire, and terrain moves read the ground under the fighter. Solid obstacles stop attacks. Free-standing breakable rocks and hedges can be destroyed.
+
+Forests have denser grass than routes, with trees and stumps along the path. On mountains, use the stairways to cross the cliffs between terraces. Underwater, the dark trench counts as water and the violet shelves provide solid footing. City plazas leave the entire interior open.
+
+### Gym Leader courts
+
+Leader layouts are fixed so you can learn their routes. Both teams can use the terrain. The floor flashes and sparks for a second before a timed effect activates. Step clear of the flash. Small glints mark Sabrina’s warp points.
+
+| Kanto | Terrain | Hoenn | Terrain |
+| --- | --- | --- | --- |
+| Brock | Stone ring with breakable boulders | Roxanne | Stone exhibits with staggered cover |
+| Misty | Pool divided by dry walkways | Brawly | Sandy ring bordered by water |
+| Lt. Surge | Conductive strips and stamina shocks | Wattson | Faster alternating electrical pulses |
+| Erika | Ignitable grass and breakable hedges | Flannery | Hot springs with steam bursts that push fighters |
+| Koga | Poison vents leave sludge that water can clear | Norman | Open dojo with room to dodge |
+| Sabrina | Paired pads teleport an idle fighter to a clear exit | Winona | Crosswinds reverse every four seconds |
+| Blaine | Erupting vents damage nearby fighters | Tate & Liza | Alternating pairs of temporary, breakable barriers |
+| Giovanni | Breakable rocks and sand deposits | Wallace / Juan | Wallace has a central pool in Ruby and Sapphire. Juan has reversing currents in Emerald. |
+
+Emerald Gym rematches keep their leader’s court. The Champion battle against Wallace and Giovanni’s earlier story encounters use the normal field selection rules.
+
 ## Battle options and stamina
 
 Press **M → O** on the keyboard or **LB → Y** on a controller to open Battle Options. The choices live in the current save. Save the game on the field to keep them.
 
 * **Use item** switches between a press and a half-second hold. The hold runs in real time. Releasing early or changing selection cancels it.
+* **Battlefield** chooses the [arena setting](#battlefields).
 * **Trainer pairs** chooses the doubles format below.
 * **Controls** has Battle, Team and Aim pages. Use Left and Right to change pages. Confirm an action, then press the new key or button. Confirm a swap if another action uses that input. Esc cancels capture. Reset all clears combat overrides for this save. The engine still owns overworld and menu bindings.
 
@@ -118,7 +156,7 @@ Movement speed in battle depends on the species’ base Speed and the individual
 
 ## Known Moves and doubles
 
-Press **M** or **LB** while standing still on the field or viewing a party member's Summary. Use **Q/E** or **LB/RB** to change party members. Press **Right** to open details, then Left or Right to compare techniques. The first four rows are the equipped inputs. Scroll to a move and press **1–4** to assign it, or confirm and choose **Assign to Slot** on either device. Moving a technique leaves its old slot empty. Use confirm and choose **View Details** to see stamina, cooldown, range and other properties. Back closes one level at a time.
+Press **M** or **LB** on the field, even while moving, or while viewing a party member’s Summary. Use **Q/E** or **LB/RB** to change party members. Press **Right** to open details, then Left or Right to compare techniques. The first four rows are the equipped inputs. Scroll to a move and press **1–4** to assign it, or confirm and choose **Assign to Slot** on either device. Moving a technique leaves its old slot empty. Use confirm and choose **View Details** to see stamina, cooldown, range and other properties. Left keeps the move list open. **B** or **X** on the keyboard backs out one level and closes the list. **Start** closes Known Moves directly.
 
 The Move Deleter in Fuchsia City and the Move Reminder on Two Island have retired. Their conversations no longer open the party menu, erase an HM or charge mushrooms. This also removes their native PP services while Real Time Combat is enabled. Open **M** or **LB** in the field or Summary to rearrange known techniques for free.
 
@@ -185,8 +223,9 @@ The native Start key also opens the legacy action list. Inside that menu use the
 
 * [Field scrolling](../field_rush/camera.lua) uses FireRed’s viewport size and camera offset. The mod leaves the renderer’s world canvas, scale and callbacks alone. Visibility, positional sound and effects use the same field bounds.
 * [Move art](../field_rush/move_art.lua) wires the same procedural effects into the field renderer and contact feedback. The number of species and move combinations depends on the active game’s teaching tables. The private damage calculator reads the authored physical and special categories, live badges and held equipment without changing FireRed's turn-based formula.
-* [The arena](../field_rush/arena.lua) uses Kanto Rush's connected outdoor region. It loads collision, ledges, water and blocking NPCs as fighters approach each map. The native renderer draws combatants in its normal elevation and foreground passes. Trainers can step apart without moving the story's underlying event objects. The camera and trainers return when the battle ends.
-* Water, grass, ledges and collision geometry come from the live maps. The simulation owns temporary surfaces, projectiles and breakable cover. A switch retains the battlefield and allows stamina recovery on the bench. The encounter's terrain changes expire at battle end.
+* [Overworld combat](../field_rush/arena.lua) uses Kanto Rush's connected outdoor region. It loads collision, ledges, water and blocking NPCs as fighters approach each map. The native renderer draws combatants in its normal elevation and foreground passes. Trainers can step apart without moving the story's underlying event objects. The camera and trainers return when the battle ends.
+* [Arena selection](../field_rush/arena_stage.lua) applies the [same playability checks](../field_rush/arena_space.lua) to the field and to each [generated layout](../field_rush/arena_layout.lua). The generator uses its own random stream and tries a clear floor if four variants fail. [Arena rendering](../field_rush/arena_scene.lua) replaces only the field plane during the fight.
+* Water, grass and collision geometry come from the active battlefield. Ledges come from live maps. The simulation owns temporary surfaces, projectiles and breakable cover. A switch retains the battlefield and allows stamina recovery on the bench. The encounter's terrain changes expire at battle end.
 * [Encounter openings](../field_rush/entrance.lua) keep the fishing arc, group cries, Tower reveal and tutorial pages. Your lead, doubles partner and opposing trainers use the same [beam, flash and cry](../combat/transfer.lua) as a switch. A two-trainer encounter retains both owners.
 * [Presentation](../field_rush/draw.lua) uses the original field actor and effects renderer, portrait panels, status cards, animated meters, move wheel and selectors. The wheel shows the bound keys or controller buttons directly beside the move names. [Sound](../field_rush/sound.lua) uses the combat voice pool and imported sound recipes. The field mix follows the current FireRed music setting, including cry ducking and fades.
 * [Opponent logic](../field_rush/opponent.lua) uses Kanto Rush's tactical decisions and classic fallback. The ally and foes target hostile fighters. Each AI starts observing on its first simulation tick. The original reaction delay still applies. New fighters start with fresh observations. Stamina recovery and item checks run before decisions, then terrain steering runs before switches. A single trainer's two fighters share item stock. Paired trainers have separate inventories. Tactical bosses can recall a fighter for a better matchup and hold the ace for last. The highlighted enemy owns the opponent portrait. A fainted lead uses the [replacement flow](#choosing-a-replacement).
@@ -197,7 +236,7 @@ The native Start key also opens the legacy action list. Inside that menu use the
 ### Wild groups, fishing and trainers
 
 * Walking or surfing can put you against two or three wild opponents. At or below the area's highest level, the initial chances are 12% and 3%. They rise with your lead's level up to 30% and 10%. Repel and combat support can reduce the group. Press **E** or **B** to cycle the target before throwing. Catching one lets you keep fighting the others. Only knockouts earn EXP.
-* A successful rod encounter starts with a leap from the water into a reachable landing spot. Your lead enters after the landing and encounter message. If a landing cannot be staged, FireRed can take over.
+* A successful rod encounter starts with a leap from the water into a reachable landing spot. If the shore is too crowded, Automatic uses a dock arena. Your lead enters after the landing and encounter message.
 * The mod uses the authored field kits for 32 boss lineups, including rival variants, Gyms, the League and rematches. It checks the incoming roster before applying additions. Original trainer records, prizes and story completion stay with FireRed.
 * A Rocket grunt with reserves can call for backup after three seconds if a teammate fainted or the active enemy team is at most half healthy and you have at least a ten percentage point health advantage. Calls are at least eight seconds apart. Up to three enemies can be active.
 * In the Old Man's catching lesson, advance with **Z**, select with **Z/C**, throw with **X** and confirm after the fanfare. The demonstration leaves the party and Bag alone.
@@ -231,6 +270,8 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 
 | Check | What it exercises |
 | --- | --- |
+| Field regressions | Run `regression` to open Known Moves during movement, check paths at the Route 1 fence or in Petalburg Woods, and play the Hoenn rescue from the bag through a forced knockout and the return to the lab. Ruby and Sapphire also capture both Summary cursor colors. |
+| Arenas | Run `arenas` on each game for menu settings, selection, terrain, leader entrances, court effects and cleanup. FireRed also has `auto-legend`, `arena-fish`, `arena-pack` and `arena-double` for Seafoam, fishing, mid-pack capture and paired trainers. |
 | Field view and stamina | Check fixed scale, steady field position and unchanged renderer callbacks as a target moves away, returns and faints. Verify the slow-motion clock and frozen simulation. Verify capacity, delay and active regeneration. |
 | Controls and dialogue | Check a trainer tip and Brock's TM text. Load an old camera preference, enable item holds, capture a new move key and use it in a real encounter. Advance trainer send-outs, defeat speech and payout. |
 | Upgraded moves | Cast all 64 moves in a live battle, check audio profiles and draw windup and release frames. Check Snatch, terrain behind cover, delayed healing, guard triggers, Rollout power, Splash landings and Leech Life. |
@@ -283,8 +324,8 @@ Install LuaJIT for the full package audit. The audit runs the engine’s strict 
 The integration driver uses macOS LÖVE profiles. Place LÖVE 11.5 at `.local/love.app` or pass `--love` with the executable path. By default the verifier runs the FireRed suite. It imports FireRed, checks the missing-ROM prompt, rejects a modified ROM, imports Red Rescue Team and reinstalls the ZIP to test preservation. It interrupts and resumes preparation, checks selective repair and cache reuse, then starts a separate process per case. Logs and screenshots go to `build/field/` unless you set `--out`. A reload case runs its prerequisite save first.
 
 ```sh
-python3 verify_field.py --game ruby --rom "/path/to/Ruby.gba" --rescue-team "/path/to/Red Rescue Team.gba" --cases gen3 upgraded
-python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --cases gen3 upgraded control win trainer camera
+python3 verify_field.py --game ruby --rom "/path/to/Ruby.gba" --rescue-team "/path/to/Red Rescue Team.gba" --cases gen3 regression arenas upgraded
+python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --cases gen3 regression arenas upgraded control win trainer camera
 python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --with-mew --cases win trainer
 python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --keep-going
 ```
@@ -315,9 +356,10 @@ The following checks run with LuaJIT from the project root. Extract the public Z
 mod=build/check
 profile="/path/to/FireRed-profile"
 reference="/path/to/kanto-rush-dev/mods/kanto_field"
-unzip -o build/real-time-combat-0.9.5.zip -d "$mod"
+unzip -o build/real-time-combat-0.10.0.zip -d "$mod"
 luajit tests/field_rules.lua "$mod" .local/engine build/combat.rtc
 luajit tests/field_music.lua "$mod"
+luajit tests/arena_layout.lua "$mod"
 luajit tests/field_staging.lua "$mod" .local/engine
 luajit tests/field_rosters.lua "$profile" "$mod" .local/engine build/combat.rtc
 luajit tests/field_teaching.lua "$profile" .local/engine "$reference" "$mod" build/combat.rtc

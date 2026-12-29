@@ -1,5 +1,5 @@
 -- All coordinates are on the native 240 x 160 menu surface.
-local Font=require("src.ui.game3.frlg_font")
+local Font=...
 local Window=require("src.ui.game3.window")
 local g=love.graphics
 local small={small=true}

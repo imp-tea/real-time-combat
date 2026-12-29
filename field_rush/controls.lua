@@ -107,7 +107,7 @@ return function(Sim,bindings,hold,controls)
       end
     end
     if i:isDown("a") or i:wasPressed("a") then attack=a.moves[s.choice];s.held[slots[s.choice]]=true end
-    s.runTime=s.wild and k.run and s.runTime+dt or 0
+    s.runTime=s.wild and not s.birch and k.run and s.runTime+dt or 0
     return {cursorX=ax,cursorY=ay,mx=mx,my=my,aimx=a.x+a.emitterX+s.ax*100,aimy=a.y+a.emitterY+s.ay*100,
       attack=attack,dodge=e.dodge or i:wasPressed("b"),run=s.runTime>=(w.escapeHold and w.escapeHold(a) or 1),
       party=e.prev and -1 or e.next and 1,switch=e.switch,

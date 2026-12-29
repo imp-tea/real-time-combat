@@ -69,7 +69,7 @@ function E.start(s)
     if a.team==1 or s.ground.rival then a.withdrawn=true end
   end
   if s.ground.rival then sendTeam(s,2,s.ground.retreatDuration) end
-  s.firstBattle=s.encounter.firstBattle
+  s.firstBattle=s.encounter.firstBattle or s.birch
   s.introPrompt=not s.wildIntro
   if s.wild then
     if not s.wildIntro then

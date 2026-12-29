@@ -268,16 +268,26 @@ function Ground.teleportLanding(stage,world,actor,foe,sim,camera,random)
   return actor.x,actor.y
 end
 
--- Walk from the surviving fighter (or the opening trainer) through adjacent cells.
--- Validate the entire walk with both bodies' clearance, not just the landing
--- tile. Bound detours so a visible pocket beyond a wall cannot win by distance.
-local function walkToSpawn(stage,world,actor,sim,radius,stride,rankLanding,origin)
+local function spawnTile(stage,x,y,trainer)
+  local cx,cy=math.floor(x/cell),math.floor(y/cell)
+  if cx<0 or cy<0 or cx>=stage.columns or cy>=stage.rows then return false end
+  local id=cy*stage.columns+cx
+  if not stage.passable[id] or stage.noSpawn and stage.noSpawn[id] then return false end
+  if trainer and not stage.layout and not stage.surfing and stage.water and stage.water[id] then return false end
+  return true
+end
+
+-- Walk from the surviving fighter or trainer through adjacent cells.
+-- Sweep the walker's footprint along the path and check the incoming
+-- fighter's clearance at the landing. Bound detours around barriers.
+local function walkToSpawn(stage,world,actor,sim,radius,stride,rankLanding,origin,reach)
   local player=origin or world.actors[1]
+  local trainer=player==stage.trainer
   local columns,rows=stage.columns,stage.rows
   local step=stride or cell
   local mid=step==cell and .5 or 0
   local gridWidth,gridHeight=columns*cell/step,rows*cell/step
-  local function tileAt(x,y)return stage.passable[math.floor(y/cell)*columns+math.floor(x/cell)]end
+  local function tileAt(x,y)return spawnTile(stage,x,y,trainer)end
   local start=math.floor(player.y/step+.5-mid)*gridWidth+math.floor(player.x/step+.5-mid)
   local queue,seen={{id=start,x=player.x,y=player.y,steps=0}},{[start]=true}
   -- An off-centre survivor may need to step back to the middle of its
@@ -295,7 +305,7 @@ local function walkToSpawn(stage,world,actor,sim,radius,stride,rankLanding,origi
   while i<=#queue do
     local node=queue[i];i=i+1
     local distance=math.sqrt((node.x-player.x)^2+(node.y-player.y)^2)
-    local free=distance>=player.r+actor.r+4
+    local free=distance>=player.r+actor.r+4 and tileAt(node.x,node.y)
     if not origin then
       for _,other in ipairs(world.actors)do
         if other~=actor and other.hp>0 and not other.withdrawn and
@@ -317,7 +327,7 @@ local function walkToSpawn(stage,world,actor,sim,radius,stride,rankLanding,origi
       end
     end
     if free and rankLanding then
-      local score=rankLanding(node.x,node.y,step)
+      local score=rankLanding(node.x,node.y,step,preferredDistance)
       if score and (not preferredDistance or score<preferredDistance) then
         preferred,preferredDistance=node,score
       end
@@ -334,7 +344,7 @@ local function walkToSpawn(stage,world,actor,sim,radius,stride,rankLanding,origi
       end
     end
     -- Keep trainer replacements nearby even on stages spanning several maps.
-    if node.steps*step<9*cell or origin and not preferred then
+    if node.steps*step<(reach or 9*cell) then
       for _,dir in ipairs(neighbors)do
         local id=adjacent(node.id,dir,gridWidth,gridHeight)
         if id and not seen[id]then
@@ -359,7 +369,7 @@ end
 function Ground.placeReplacement(stage,world,actor,other,sim,front,origin)
   local columns,rows=stage.columns,stage.rows
   local function fits(x,y)
-    if not stage.passable[math.floor(y/cell)*columns+math.floor(x/cell)]then return false end
+    if not spawnTile(stage,x,y,origin==stage.trainer) then return false end
     if x<actor.r or y<actor.r or x>world.w-actor.r or y>world.h-actor.r then return false end
     if sim.rockTime(world,x,y,0,0,actor.r)then return false end
     for _,other in ipairs(world.actors)do
@@ -374,7 +384,7 @@ function Ground.placeReplacement(stage,world,actor,other,sim,front,origin)
   local goalX,goalY=actor.x,actor.y
   if front then goalX,goalY=front.x+front.dx*front.gap,front.y+front.dy*front.gap end
   local best,bx,by=math.huge,nil,nil
-  local function rank(x,y,stride)
+  local function rank(x,y,stride,limit)
     local score=(x-goalX)^2+(y-goalY)^2
     if front then
       local dx,dy=x-front.x,y-front.y
@@ -382,7 +392,7 @@ function Ground.placeReplacement(stage,world,actor,other,sim,front,origin)
       local shortfall=math.max(0,front.gap-math.sqrt(dx*dx+dy*dy))
       score=score+4*shortfall^2
     end
-    if score>=best or not fits(x,y) then return end
+    if score>=(limit or best) or not fits(x,y) then return end
     if front then
       -- A legal landing circle can still be wedged in a pocket. Prefer
       -- two clear, body-width paths out; one exit suffices in narrow rooms.
@@ -400,17 +410,23 @@ function Ground.placeReplacement(stage,world,actor,other,sim,front,origin)
     return score
   end
   if origin then
-    -- A landing with several exits can still be inside a fenced enclosure.
-    -- Certify a path the surviving fighter can walk before ranking any spot.
-    if rank(goalX,goalY)==0 and not Ground.walkBlocked(world,origin.x,origin.y,
+    -- A straight sweep suffices on generated floors. Field paths also
+    -- have tile restrictions such as warps, water and one-way jumps.
+    if stage.layout and rank(goalX,goalY)==0 and not Ground.walkBlocked(world,origin.x,origin.y,
         goalX-origin.x,goalY-origin.y,origin.r,sim) then
       actor.x,actor.y=goalX,goalY
       actor.spawnPathRadius=origin.r
       actor.spawnPath={{x=origin.x,y=origin.y},{x=goalX,y=goalY}}
       return true
     end
-    return walkToSpawn(stage,world,actor,sim,origin.r,cell,rank,origin)
-        or walkToSpawn(stage,world,actor,sim,origin.r,cell/2,rank,origin)
+    local reach=9*cell
+    if not front then
+      -- At a distant knockout the outgoing fighter can be several screens
+      -- away. Allow the usual detour in addition to that walk.
+      reach=reach+math.abs(goalX-origin.x)+math.abs(goalY-origin.y)
+    end
+    return walkToSpawn(stage,world,actor,sim,origin.r,cell,rank,origin,reach)
+        or walkToSpawn(stage,world,actor,sim,origin.r,cell/2,rank,origin,reach)
   end
   local function consider(x,y)
     local score=rank(x,y)
@@ -432,6 +448,17 @@ function Ground.placeReplacement(stage,world,actor,other,sim,front,origin)
   if not bx then return false end
   actor.x,actor.y=bx,by
   return true
+end
+
+-- Keep the intended formations, but only rank positions reached on foot.
+-- A second party member also starts at the trainer, never at the enemy.
+function Ground.placeLead(stage,world,actor,x,y,sim)
+  local trainer=stage.trainer
+  local dx,dy=x-trainer.x,y-trainer.y
+  local gap=math.sqrt(dx*dx+dy*dy)
+  if gap<1 then dx,dy,gap=0,1,1 end
+  local front={x=trainer.x,y=trainer.y,dx=dx/gap,dy=dy/gap,gap=math.max(24,gap)}
+  return Ground.placeReplacement(stage,world,actor,nil,sim,front,trainer)
 end
 
 local function placeReachableWild(stage,world,actor,sim,rankLanding)
@@ -601,7 +628,7 @@ function Ground.placeSendOut(stage,world,actor,trainer,other,sim)
   if dx==0 and dy==0 then dx,dy=0,1 end
   local baseRadius=world.rules.actor_defaults.ground_radius
   local gap=math.max(24,trainer.r+actor.r+6)+32*math.max(0,actor.r/baseRadius-1)
-  local origin=other==stage.rival and trainer or other
+  local origin=trainer==stage.trainer and trainer or other
   return Ground.placeReplacement(stage,world,actor,other,sim,{x=trainer.x,y=trainer.y,dx=dx,dy=dy,gap=gap},origin)
 end
 

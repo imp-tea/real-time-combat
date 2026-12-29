@@ -13,13 +13,7 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
   local profile=require("src.core.game3.profile").active()
   local hoenn=profile.family=="rse"
   local rs=profile.font.nativeLayout=="rs"
-  -- Ruby and Sapphire draw small glyphs four pixels lower in each line.
-  local offset=rs and 4 or 0
-  local function text(str,x,y,color,large)
-    return UI.text(str,x,y-(large and 0 or offset),color,large)
-  end
-  local function right(str,x,y,color) return UI.right(str,x,y-offset,color) end
-  local function center(str,x,y,w,color) return UI.center(str,x,y-offset,w,color) end
+  local text,right,center=UI.text,UI.right,UI.center
   local quads={}
   local function typeBadge(element,x,y)
     if not hoenn then return Chrome.drawTypeBadge(element,x,y) end
@@ -145,7 +139,7 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
       else heldKey=nil end
       if key then return key=="down" and 1 or -1 end
     end
-    function page.handleInput(input)
+    function page.handleInput(input,embedded)
       local delta=scrollDirection(input)
       if input:wasPressed("b") or input:wasPressed("start") then return back()
       elseif input:wasPressed("a") then confirm()
@@ -158,7 +152,7 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
         if input:wasPressed("left") then nextDetail(-1)
         elseif input:wasPressed("right") then nextDetail(1) end
       elseif page.mode=="list" then
-        if input:wasPressed("left") then return false end
+        if embedded and input:wasPressed("left") then return false end
         if input:wasPressed("right") then openDetails() end
       end
       return true

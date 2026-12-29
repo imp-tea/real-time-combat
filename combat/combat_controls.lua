@@ -1,7 +1,7 @@
 -- Native menu art and four fixed input quadrants; presentation only.
+local Font=...
 return function(K,Loadout,Items,Style,bindings,hold)
  local icons=bindings.icons
- local Font=require('src.ui.game3.frlg_font')
  local Pokemon=require('src.core.game3.pokemon')
  local BagChrome=require('src.ui.game3.bag_chrome')
  local g=love.graphics

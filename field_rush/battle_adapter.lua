@@ -54,10 +54,11 @@ local Items=module("battle_items")(K.behaviors,Conditions)
 local Rock=module("rock_terrain",native)
 local Water=module("water")
 Water.Moves,Water.Ledges=water,module("ledges")
-local Impact=module("impact")
+local Font=module("field_font")
+local Impact=module("impact",Font)
 local Flow=module("battle_flow")(K)
 local Exit=module("battle_exit")(Flow)
-local Rules={camera=Camera,items=Items,ground=Ground,fields=module("ground_zones")(K,Channel,Terrain),
+local Rules={font=Font,camera=Camera,items=Items,ground=Ground,fields=module("ground_zones")(K,Channel,Terrain),
   water=Water,rock=Rock,impact=Impact,vines=module("vines")(K),electric=module("electric")(K),
   zones=Zones,setup=Setup,tricks=Tricks,finisher=Finisher,emitters=emitters,flames=flames,stats=Stats,
   status=Status,shots=Shots,flow=Flow,complex=module("complex_moves")(K,Finisher,Loadout,native),
@@ -74,7 +75,7 @@ local function settings(session)
   return session.modData.field_rush
 end
 Rules.bindings=module("bindings",mod.game,settings)
-Rules.bindings.icons=module("input_icons",Rules.bindings)
+Rules.bindings.icons=module("input_icons",Rules.bindings,Font)
 Rules.hold=module("item_hold")
 local Vfx=module("vfx_feedback")(K,lib,module("vfx"),Ground,flames,water,Rules.electric.Moves,art.SteelMoves,art.DragonMoves,art.MoveArt)
 local AI=module("opponent",module,K,Ground,Loadout,Stamina,Items,lib,Flow)
@@ -108,7 +109,7 @@ local function moves(m)
   end
   return keys
 end
-local book=module("book",mod,module,profile,lib,Loadout,native,K,moves,Rules.bindings)
+local book=module("book",mod,module,profile,lib,Loadout,native,K,moves,Rules.bindings,Font)
 local function bindStats(s,a,m)
   local p=assert(s.identities[m] or profile.passive(s.session,m),"no passive")
   Damage.bind(a,m)
@@ -227,22 +228,13 @@ local function build(s)
     if not slot then return false end
     enter(s,a,slot)
   end
-  if not Arena.build(s,Sim,Region,Ground,s.encounter) then return false end
+  local placed,hook=Arena.build(s,Sim,Region,Ground,s.encounter)
+  if not placed then return false end
   for _,a in ipairs(w.actors) do Sim.toggleLock(w,a) end
   s.selectedSlot=available(s,1,s.index,1) or s.index
   s.team,s.partyRoster,s.opponents=s.party,s.party,s.foes
   s.group=s.double or s.pack
-  local hook=Ground.fishingCast({method=s.method})
-  if hook then
-    local stage,map=s.ground,s.game.data.maps[s.session.map]
-    hook.x,hook.y=(hook.cellX+.5)*16-stage.ox,(hook.cellY+.5)*16-stage.oy
-    hook.events,hook.mapWidth={},map.width
-    for _,events in ipairs({map.coordEvents or {},map.bgEvents or {}}) do
-      for _,event in ipairs(events) do hook.events[event.y*map.width+event.x]=true end
-    end
-    if not Ground.placeWild(stage,w,w.actors[2],Sim,hook) then return false end
-    Cinema.startWild(s,hook)
-  end
+  if hook then Cinema.startWild(s,hook) end
   s.teamSlots={}
   for j=1,#s.party do s.teamSlots[j]=j end
   Items.select(s,0)
@@ -397,18 +389,25 @@ local function replace(s,old,slot)
   end
   w.actors[old.id]=fresh
   enter(s,fresh,slot)
-  if fresh.id==1 then
-    local target=Sim.target(w,fresh) or w.actors[2]
-    -- A remote knockout should not pull the fight back across map seams.
-    local remote=old.hp<=0 and Flow.outOfTrainerRange(s,old)
-    if not remote or not Ground.placeReplacement(s.ground,w,fresh,target,Sim,nil,target) then
-      Ground.placeSendOut(s.ground,w,fresh,s.ground.trainer,target,Sim)
+  local trainer=fresh.team==1 and s.ground.trainer or fresh.fieldTrainer
+  local target=Sim.target(w,fresh) or w.actors[fresh.team==1 and 2 or 1]
+  local placed
+  if trainer then
+    -- Aim near the fallen lead after a distant knockout, but still certify
+    -- the walk from the trainer. Allies need the same check as the lead.
+    if old.hp<=0 and Flow.outOfTrainerRange(s,old) then
+      placed=Ground.placeReplacement(s.ground,w,fresh,target,Sim,nil,trainer)
     end
-    fresh.facing=Sim.facing(target.x-fresh.x,target.y-fresh.y)
-    s.switchReady=w.time+3
+    if not placed then placed=Ground.placeSendOut(s.ground,w,fresh,trainer,target,Sim) end
+  else
+    placed=Ground.placeWild(s.ground,w,fresh,Sim)
+  end
+  -- A change in size or newly placed cover can invalidate the old position.
+  -- Let the bridge resume with the remaining team instead of spawning there.
+  if not placed then s.failed="No reachable replacement tile";return end
+  fresh.facing=Sim.facing(target.x-fresh.x,target.y-fresh.y)
+  if fresh.id==1 then s.switchReady=w.time+3
   elseif fresh.team==2 and fresh.fieldTrainer then
-    Ground.placeSendOut(s.ground,w,fresh,fresh.fieldTrainer,w.actors[1],Sim)
-    fresh.facing=Sim.facing(w.actors[1].x-fresh.x,w.actors[1].y-fresh.y)
     if s.rocket then
       s.rocket.deployed[slot]=fresh.id
       s.rocket.nextCall=w.time+Rockets.interval
@@ -682,7 +681,7 @@ local function captured(s)
 end
 local function options(s)
   local rows=reserves(s)
-  if s.wild then
+  if s.wild and not s.birch then
     for j,b in ipairs(balls(s)) do
       if not s.towerGhost then rows[#rows+1]={ball=j,label=(b.name or tostring(b.id)).."  x"..b.qty} end
     end
@@ -939,6 +938,7 @@ local function update(s,dt)
     -- active lock, but leave a player who switched it off in free aim.
     local locked=w.actors[a.lockTarget] or a.suspendedLock and a.suspendedLock.target
     Sim.step(w,tick,inputs)
+    if s.ground.layout and not w.winner then Arena.step(s,Sim,tick) end
     if locked and locked.hp<=0 and a.hp>0 then
       s.reacquireTarget=true
       Pad.cycle(s)
@@ -969,7 +969,9 @@ local function prepare(g,o,method,opts)
     npcId=opts.npcId,npcIdB=opts.npcIdB,foeHalf=o.foeHalf,trainerIdB=o.trainerIdB,exhibition=o.trainerTower,
     wild=o.wild,trainerId=o.trainerId,clock=Clock.new(),blackout=0,accumulator=0,age=0,hitLag=0,healthNumbers={},intro=0,
     runTime=0,switchReady=0,ax=1,ay=0,keyboard=true,double=o.double,trainerPic=o.trainerPicId,
-    special=o.wildScripted or o.legendary or o.earlyRival or o.firstBattle,leveled={},learn={},total=0,ballIndex=1,participants={}}
+    birch=o.firstBattleKind=="birch",
+    special=o.wildScripted or o.legendary or o.earlyRival or o.firstBattle or o.firstBattleKind=="birch",
+    leveled={},learn={},total=0,ballIndex=1,participants={}}
   local preferences=settings(o.session)
   s.holdToUse=preferences.holdToUse
   for i,m in ipairs(s.party) do

@@ -90,11 +90,14 @@ local function loadFloor(p,stage,w,elevation)
     local run
     for x=0,p.w-1 do
       local id=(oy+y)*stage.columns+ox+x
-      local free,wet,ridge=Collision.battleTerrainOn(p.id,def,x,y,elevation,warps[y*1024+x])
+      local free,wet,ridge,restricted,behavior=Collision.battleTerrainOn(p.id,def,x,y,elevation,warps[y*1024+x])
+      if restricted then stage.noSpawn[id]=true end
+      if free then Collision.edges(w.walls,(ox+x)*cell,(oy+y)*cell,behavior) end
       if wet then stage.water[id]=true end
       if ridge then stage.ledges[id]=ridge end
       local npc=objects[y*1024+x]
       if npc and free then
+        stage.noSpawn[id]=true
         local body={x=(ox+x+.5)*cell,y=(oy+y+.5)*cell,r=6,eventObject=npc}
         if (tonumber(npc.trainerType) or 0)>0 then
           body.trainerCrossing=true

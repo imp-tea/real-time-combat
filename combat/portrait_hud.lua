@@ -1,4 +1,5 @@
 -- Crop the actual portraits used by Game3, including alternate forms.
+local Font=...
 return function(Status,Style,portraitPixels)
  local Pokemon=require('src.core.game3.pokemon')
  local TrainerPic=require('src.core.game3.trainer_pic')
@@ -7,7 +8,6 @@ return function(Status,Style,portraitPixels)
  local Chrome=require('src.ui.game3.battle_chrome')
  local Dex=require('src.core.game3.dex')
  local PokedexChrome=require('src.ui.game3.pokedex_chrome')
- local Font=require('src.ui.game3.frlg_font')
  local g=love.graphics
  local H={holdSeconds=.5,slideSeconds=.32};H.__index=H
  local bounds,quads=setmetatable({},{__mode='k'}),setmetatable({},{__mode='k'})

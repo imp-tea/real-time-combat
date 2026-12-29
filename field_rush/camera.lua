@@ -41,6 +41,19 @@ end
 function Camera.frame(s,view)
   local w,h=Renderer:worldViewSize()
   local stage,a=s.ground,s.world.actors[1]
+  if stage.layout then
+    -- This camera lives in battle coordinates. Never pan the suspended map.
+    local function follow(last,point,extent,size,margin)
+      if size>=extent then return extent/2 end
+      return clamp(clamp(last or extent/2,point-margin,point+margin),size/2,extent-size/2)
+    end
+    s.scrollX=follow(s.scrollX,a.x,s.world.w,w,math.min(w/4,48))
+    s.scrollY=follow(s.scrollY,a.y,s.world.h,h,math.min(h/4,40))
+    local bounds={x=math.floor(s.scrollX-w/2),y=math.floor(s.scrollY-h/2),width=w,height=h}
+    s.lastCamera,s.fieldCanvas,s.audioCamera=bounds,bounds,bounds
+    s.frame=view.field(s)
+    return
+  end
   local x,y=s.scrollX,s.scrollY
   if not x then x,y=opening(s,w,h) end
   if not (s.lesson or s.returnPan or s.returnedToField) then

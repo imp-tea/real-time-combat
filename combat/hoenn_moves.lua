@@ -52,7 +52,7 @@ return function(K,native,Terrain,ids)
     return assert(natureSources[num],"Missing Nature Power move")
   end
   local function terrain(s,a)
-    if type(s.terrain)=="number" then return s.terrain end
+    if not s.ground.layout and type(s.terrain)=="number" then return s.terrain end
     local tile=Terrain.sample(s,a)
     local map=s.game.data.maps[s.session.map]
     for _,p in ipairs(s.ground.tiles) do
@@ -61,7 +61,17 @@ return function(K,native,Terrain,ids)
         break
       end
     end
-    local id=Bg.resolveFromBehavior(tile.behavior,map.kind,map.mapType)
+    local id
+    local layout=s.ground.layout
+    if layout then
+      local T=Bg.TERRAIN
+      id=tile.kind=="grass" and T.GRASS or tile.floor=="sand" and T.SAND
+        or layout.theme=="underwater" and T.UNDERWATER
+        or tile.kind=="water" and (layout.theme=="ocean" and T.WATER or T.POND)
+        or layout.leader and T.BUILDING or layout.theme=="cave" and T.CAVE
+        or layout.theme=="mountain" and T.MOUNTAIN
+        or (layout.theme=="indoor" or layout.theme=="industrial") and T.BUILDING or T.PLAIN
+    else id=Bg.resolveFromBehavior(tile.behavior,map.kind,map.mapType) end
     local cell=s.surfaces and s.surfaces:at(a.x,a.y)
     if cell then
       if cell.sand then return Bg.TERRAIN.SAND end

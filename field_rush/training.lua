@@ -1,6 +1,6 @@
 -- v0.4.20 has separate paths for item use, party selection, tutor scripts
 -- and the TM Case. Keep the host in charge of inventory and script lifetimes.
-local mod,runtime=...
+local mod,runtime,load=...
 local Pokemon=require("src.core.game3.pokemon")
 local Items=require("src.core.game3.items_data")
 local Use=require("src.core.game3.item_use")
@@ -28,6 +28,9 @@ local function with(t,k,value,fn,...)
   t[k]=old
   if not ok then error(a,0) end
   return a,b,c
+end
+if require("src.core.game3.profile").active().font.nativeLayout=="rs" then
+  load("rs_selector.lua",with,current)
 end
 local function offer(s,m,key,done)
   local book=runtime().book

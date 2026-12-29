@@ -1,34 +1,36 @@
 # Real Time Combat
 
-Fight on the overworld in Kanto and Hoenn. Move, aim, dodge and switch Pokémon while your opponents do the same. This standalone mod brings [Kanto Rush](https://github.com/imp-tea/kanto-rush) combat to [gen1recomp v0.4.21](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.21). Your game still handles the story, party and saves.
+Fight on the overworld and in arenas across Kanto and Hoenn. Move, aim, dodge and switch Pokémon while your opponents do the same. This standalone mod brings [Kanto Rush](https://github.com/imp-tea/kanto-rush) combat to [gen1recomp v0.4.21](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.21). Your game still handles the story, party and saves.
 
-**[Download Real Time Combat 0.9.5](https://github.com/imp-tea/real-time-combat/raw/refs/heads/main/dist/real-time-combat-0.9.5.zip)** · [SHA-256](dist/real-time-combat-0.9.5.zip.sha256) · [Installation](INSTALL.md) · [Player guide](docs/guide.md)
+**[Download Real Time Combat 0.10.0](dist/real-time-combat-0.10.0.zip?raw=true)** · [SHA-256](dist/real-time-combat-0.10.0.zip.sha256) · [Installation](INSTALL.md) · [Player guide](docs/guide.md)
 
 ## Install
 
 Choose **FireRed, LeafGreen, Ruby, Sapphire or Emerald**. You need your own uncompressed English game ROM supported by the engine and **Pokémon Mystery Dungeon Red Rescue Team** (USA/Australia). The mod uses Red Rescue Team for combat sprites and effects. There is no Kanto Rush install or engine patch.
 
 1. Import your game in the launcher if you haven't already.
-2. Download `real-time-combat-0.9.5.zip` above. Keep it zipped and choose **Mods → Import mod .zip** in the launcher. GitHub's **Code → Download ZIP** contains the development project.
+2. Download `real-time-combat-0.10.0.zip` above. Keep it zipped and choose **Mods → Import mod .zip** in the launcher. GitHub's **Code → Download ZIP** contains the development project.
 3. Open **Real Time Combat → Imported files (1 required) → Choose file** and select **Red Rescue Team (.gba)**. Enable the mod for each game you want to play.
 4. Launch your game. The mod prepares combat assets locally on first launch for each game. Progress is saved automatically and later launches use the cache.
-5. Start in a separate save slot. Press **M** while standing still to inspect and assign moves. In battle, press **Z** through the opening messages, move with **WASD**, attack with **1–4** and dodge with **Space**.
+5. Start in a separate save slot. Press **M** or **LB** on the field, even while moving, to inspect and assign moves. In battle, press **Z** through the opening messages, move with **WASD**, attack with **1–4** and dodge with **Space**.
 
-**Upgrading from 0.9.1 through 0.9.4** — Import the new ZIP and accept replacement. The existing Red Rescue Team import and your move assignments carry over.
+**Upgrading from 0.9.1 through 0.9.5** — Import the new ZIP and accept replacement. The existing Red Rescue Team import and your move assignments carry over.
 
 **Upgrading from 0.9.0** — Replace the old ZIP and select Red Rescue Team once in the mod's own import panel. No scripts, Python installation or `combat.rtc` are needed. The built-in PMD importer supplies sprites only, so this step also applies if you use Mystery Dungeon Follower.
 
 See the [full controls](docs/guide.md#field-controls), [teaching rules](docs/guide.md#tms-hms-and-tutors) and [special encounters](docs/guide.md#special-encounters).
 
-## New in 0.9.5
+## New in 0.10.0
 
-The mod now uses the active game's move rules, portraits and shiny effects through the engine. It recognizes the imported game revision and rebuilds combat assets once per game. Your Red Rescue Team import, controls and move assignments carry over.
+**Automatic battlefields** keep open fights on the map. When a corridor, crowded room or blocked opening leaves too little room to dodge, the battle moves to a temporary arena that fits the area. There are 14 procedural environments and 17 fixed Gym Leader courts across the five games.
+
+Open **M → O → Battlefield** to choose Automatic, Always arenas or Overworld only. See the [arena guide](docs/guide.md#battlefields) for controls, hazards and the differences between games.
 
 ## Combat features
 
 [64 moves](docs/guide.md#move-upgrades-in-094) have new animations and sound effects from Kanto Rush. Defense Curl doubles the power of the first roll in Rollout, Swords Dance cuts webs, and Splash can carry water to your landing. Leech Life also sends orbs back to the attacker only when it restores HP.
 
-The mod supports all 386 Pokémon and includes Leaf Blade, Blaze Kick, Muddy Water, Assist, Bide, Magic Coat and Nature Power. The same Red Rescue Team import supplies all five games. Castform changes appearance in sun, rain and hail. Kanto retains its custom boss teams. Hoenn uses native trainer parties and keeps the opening rescue and catching tutorial turn-based. The engine handles the Safari Zone in every game. See [game coverage](docs/guide.md#game-coverage) for move and form limits.
+The mod supports all 386 Pokémon and includes Leaf Blade, Blaze Kick, Muddy Water, Assist, Bide, Magic Coat and Nature Power. The same Red Rescue Team import supplies all five games. Castform changes appearance in sun, rain and hail. Kanto retains its custom boss teams. Hoenn uses native trainer parties. You rescue Professor Birch in real time after choosing your starter. Wally’s catching tutorial stays turn-based. The engine handles the Safari Zone in every game. See [game coverage](docs/guide.md#game-coverage) for move and form limits.
 
 ## Compatibility
 

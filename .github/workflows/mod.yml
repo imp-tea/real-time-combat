@@ -29,6 +29,7 @@ jobs:
           python3 tests/field_package.py --luajit luajit --zip "dist/$archive"
           unzip -q "dist/$archive" -d build/check
           luajit tests/field_music.lua build/check
+          luajit tests/arena_layout.lua build/check
           luajit tests/field_staging.lua build/check .local/engine
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             test "$archive" = "real-time-combat-${GITHUB_REF_NAME#v}.zip"

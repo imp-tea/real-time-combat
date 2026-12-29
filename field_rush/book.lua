@@ -1,8 +1,7 @@
 -- Known Moves uses the conversion's page, with all assignments namespaced
 -- under this mod. A stock save starts with its own four native moves.
-local mod,module,profile,lib,Loadout,native,K,moves,bindings=...
+local mod,module,profile,lib,Loadout,native,K,moves,bindings,Font=...
 local Pokemon=require("src.core.game3.pokemon")
-local Font=require("src.ui.game3.frlg_font")
 local Summary=require("src.ui.game3.summary_menu")
 local Field=require("src.core.game3.field")
 local Stack=require("src.ui.game3.stack")
@@ -159,10 +158,12 @@ function B.names(session,m)
   return names
 end
 local menu
-local ui=module("summary_ui")
+local ui=module("summary_ui",Font)
 local hooks={}
 local controls=module("controls_menu",{hooks={wrap=function(_,name,fn)hooks[name]=fn end}},bindings,ui)
-local choices={"Use item","Trainer pairs","Controls"}
+local choices={"Use item","Trainer pairs","Controls","Battlefield"}
+local modes={"auto","always","field"}
+local modeNames={auto="Automatic",always="Always arenas",field="Overworld only"}
 local function options(s)
   local input=s.game.input
   local d=data(s.session)
@@ -172,13 +173,16 @@ local function options(s)
   elseif input:wasPressed("a") or input:wasPressed("left") or input:wasPressed("right") then
     if s.option==1 then d.holdToUse=not d.holdToUse
     elseif s.option==2 then d.soloPairs=not d.soloPairs
+    elseif s.option==4 then
+      local pos=d.arenaMode=="always" and 2 or d.arenaMode=="field" and 3 or 1
+      d.arenaMode=modes[(pos-1+(input:wasPressed("left") and -1 or 1))%3+1]
     else controls.keyboard=s.keyboard;controls.show() end
   end
 end
 local function drawOptions(s)
   local d=data(s.session)
   local values={d.holdToUse and "Hold 0.5 s" or "Press",
-    d.soloPairs and "1 vs 2" or "2 vs 2","Change"}
+    d.soloPairs and "1 vs 2" or "2 vs 2","Change",modeNames[d.arenaMode] or modeNames.auto}
   ui.fill(0,0,240,160,244,250,249)
   ui.fill(0,0,240,19,8,104,163)
   ui.text("BATTLE OPTIONS",8,2,ui.white,true)
@@ -218,7 +222,7 @@ function B.replacement(battle)
     return page
   end
   local function input(keys)
-    if ready() and page.handleInput(keys) then return end
+    if ready() and page.handleInput(keys,true) then return end
     return handle(keys)
   end
   local function draw()
@@ -269,8 +273,12 @@ local function close(s)
 end
 local function update(s)
   if s.session~=s.game.session or s.failed then return close(s) end
+  -- The opening tick can also contain field presses (e.g. run + left).
+  -- Leave their held/released state intact for when the field resumes.
+  if s.opening then s.opening=nil;return end
   local input=s.game.input
   if controls.active then controls.update();controls.handleInput(input);return end
+  if input:wasPressed("start") then return close(s) end
   if s.option then return options(s) end
   if s.page.mode=="list" then
     if input:wasPressed("l") then select(s,s.index,-1);return end
@@ -323,8 +331,9 @@ function B.open(game,keyboard,battle)
   local index=1
   local party=battle and battle.party or game.session.party
   if Summary.isOpen() then
-    if Summary._mode=="select_move" then return false end
-    local current=(Summary._party or {})[Summary._cursor]
+    local screen=Summary._nativeDelegate or Summary
+    if screen._mode=="select_move" or screen._state=="select" or screen._state=="notice" then return false end
+    local current=(screen._party or {})[screen._cursor]
     index=nil
     for j,m in ipairs(party) do if m==current then index=j end end
     if not index then return false end
@@ -333,10 +342,10 @@ function B.open(game,keyboard,battle)
     if not list.open or list.mode~="battle_faint" then return false end
     index=list.cursor
     if not party[index] or Pokemon.isEgg(party[index]) then return false end
-  elseif Stack.busy() or Field.isLocked() or not Field.running or require("src.core.game3.player").moving then
+  elseif Stack.busy() or Field.isLocked() or not Field.running then
     return false
   end
-  local s={session=game.session,party=party,viewOnly=battle~=nil,game=game,keyboard=keyboard,axes={}}
+  local s={session=game.session,party=party,viewOnly=battle~=nil,game=game,keyboard=keyboard,axes={},opening=true}
   if not select(s,index-1,1) then return false end
   s.update=function(self)safe(self,update)end
   s.exit=function()controls.active=nil;menu,mod.exports.book=nil,nil end

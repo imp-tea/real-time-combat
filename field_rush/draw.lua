@@ -5,8 +5,8 @@ local mod,module,K,lib,Loadout,fx=...
 local g=love.graphics
 local Camera=fx.camera
 local Style=module("hud_style")
-local Controls=module("combat_controls")(K,Loadout,fx.items,Style,fx.bindings,fx.hold)
-local Portrait=module("portrait_hud")(module("status_hud"),Style,mod.portraitPixels)
+local Controls=module("combat_controls",fx.font)(K,Loadout,fx.items,Style,fx.bindings,fx.hold)
+local Portrait=module("portrait_hud",fx.font)(module("status_hud"),Style,mod.portraitPixels)
 local Meters=module("combat_meters",Style)
 local Visibility=module("hud_visibility")
 -- Mod sandbox graphics can use loaded frames directly without filesystem access.
@@ -15,7 +15,7 @@ function Visibility.frameBounds(_,_,frame)
 end
 local Attack=module("attack_indicator")(K,fx.vines,fx.rock,fx.zones,fx.finisher,fx.fields)
 local Cinema=module("cinematic")
-local view=module("view")(mod,lib,K,fx.ground,fx.items,Cinema,fx.impact,module("transfer"),
+local view=module("view",fx.font)(mod,lib,K,fx.ground,fx.items,Cinema,fx.impact,module("transfer"),
   module("aim_indicator"),fx.vines,fx.electric,fx.emitters,Attack,module("sprite_fitting")(K),fx.setup,
   fx.zones,fx.tricks,fx.finisher,Controls,fx.complex,fx.stats,fx.status,fx.flow,fx.shots,fx.fields,
   fx.water,module("tutorial_highlight"),fx.vermilion,fx.finale,module("confusion_view"),module("tower_ghost"),
@@ -36,7 +36,7 @@ function UI.update(s,dt)
   s.portraits:update(dt)
   Camera.frame(s,view)
 end
-local Font=require("src.ui.game3.frlg_font")
+local Font=fx.font
 local function banner(text,x,y,w)
   local width=math.min(w-12,Font.measure(text,{small=true})+18)
   local left=math.floor(x-width/2)

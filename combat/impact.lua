@@ -1,3 +1,4 @@
+local Font=...
 local Impact={}
 local settle=.075
 
@@ -62,7 +63,6 @@ function Impact.tooTired(s,actor)
 end
 
 function Impact.drawPopup(text,x,y,age,healing,effectiveness)
-  local Font=require("src.ui.game3.frlg_font")
   local alpha=math.min(1,(1-age)/.35)
   local ink=healing and {.35,1,.48,alpha} or {1,.94,.87,alpha}
   effectiveness=effectiveness or 1

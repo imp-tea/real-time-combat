@@ -12,6 +12,9 @@ return function(game)
   local Rng = require("src.core.game3.rng")
   local Stack = require("src.ui.game3.stack")
   local mode = assert(os.getenv("RTB_CASE"))
+  local forceArena=mode:match("^arena%-(.+)")
+  local autoLegend=mode=="auto-legend"
+  mode=forceArena or autoLegend and "legend" or mode
   local doublesDemo=mode=="doubles-demo"
   local street=mode=="double" or mode=="twins" or mode=="route16"
   local league=mode=="league" or mode=="league-room"
@@ -36,6 +39,10 @@ return function(game)
   game:_handleBootAction({action=(mode=="reload" or mode=="tm-reload" or mode=="continue" or mode=="doubles-continue") and "continue" or "new_game", name="RED"})
   U.wait(240)
   local session = assert(game.session)
+  if forceArena or mode=="legend" and not autoLegend then
+    session.modData.field_rush=session.modData.field_rush or {}
+    session.modData.field_rush.arenaMode=forceArena and "always" or "field"
+  end
   local out=game.mods.exports.field_rush
   local Bag=require("src.core.game3.bag")
   if mode=="tm-reload" then
@@ -106,6 +113,7 @@ return function(game)
   local done
   local function screen()return out and out.active end
   local function ready(s)
+    if forceArena then assert(s.ground.layout and s.ground.layout.rating.ok) end
     local pages,sends=0,{}
     local opening=s.paintCamera
     for _=1,360 do
@@ -722,7 +730,12 @@ return function(game)
     if not s.lesson then assert(s.world.actors[1].withdrawn,"lead appeared early") end
   end
   local Audio=require("src.core.game3.audio")
-  if mode=="legend" or mode=="scripted" then
+  if autoLegend then
+    assert(not s.fieldRating.ok and s.ground.layout and s.ground.layout.rating.ok)
+    assert(s.ground.layout.theme=="cave" and not s.staticNpc)
+    assert(Audio.currentSong().id==Audio.legendaryBattleSong(144))
+    print("Seafoam",s.fieldRating.reason,s.fieldRating.score)
+  elseif mode=="legend" or mode=="scripted" then
     assert(s.staticNpc and s.staticNpc.localId==(mode=="legend" and 3 or 5))
     local foe=s.world.actors[2]
     print("Stationary",s.staticNpc.px,s.staticNpc.py,foe.x+s.ground.ox-8,foe.y+s.ground.oy-8,foe.r)

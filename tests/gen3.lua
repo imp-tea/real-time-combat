@@ -33,6 +33,12 @@ return function(game)
   local function tap(key)
     game:keypressed(key);U.wait(3);game:keyreleased(key);U.wait(3)
   end
+  if os.getenv("RTB_CASE")=="regression" then
+    return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","field_regression.lua"))(game,U,profile,out)
+  end
+  if os.getenv("RTB_CASE")=="arenas" then
+    return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","arenas.lua"))(game,U,profile,out)
+  end
   tap("m")
   local page=assert(out.book,"Known Moves did not open").page
   assert(page.moves[1]=="254:MOVE_LEAF_BLADE" and page.brief)

@@ -10,8 +10,8 @@ import uuid
 from pack_field import OUTPUT, check_engine
 
 ROOT = Path(__file__).resolve().parent
-GEN3_CASES = ("gen3", "upgraded")
-CASES = (*GEN3_CASES, "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
+GEN3_CASES = ("gen3", "upgraded", "arenas", "regression")
+CASES = (*GEN3_CASES, "arena-fish", "arena-pack", "arena-double", "auto-legend", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
          "paired", "solo", "challenge", "safari",
@@ -140,5 +140,5 @@ if __name__ == "__main__":
         if args.cases == CASES:
             args.cases = GEN3_CASES
         if args.demo or args.doubles_demo or args.reference or not set(args.cases).issubset(GEN3_CASES):
-            parser.error("Use gen3 or upgraded for other games. The practice profiles and legacy tests use FireRed maps.")
+            parser.error("Use gen3, upgraded, arenas or regression for other games. The practice profiles and legacy tests use FireRed maps.")
     verify(args)

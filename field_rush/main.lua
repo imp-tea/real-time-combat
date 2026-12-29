@@ -59,9 +59,13 @@ return function(mod)
   local function eligible(o,f)
     if not f or not o or not (o.wild or o.trainerId or f.trainerId) then return false end
     if not kanto and o.oldManTutorial then return false end
+    -- Only the Hoenn starter rescue uses the normal wild party and result
+    -- callback. Leave other scripted tutorials with the native controller.
+    if f.firstBattleKind then return false end
+    if o.firstBattleKind and (kanto or not o.wild or o.firstBattleKind~="birch") then return false end
     for _,k in ipairs({"safari","link","multi","spectate","frontier","frontierFoeHalf","partner",
       "ghostBattle","battleTower","eReader","secretBase",
-      "firstBattleKind","tutorialKind",
+      "tutorialKind",
       "headless","autoFight","pokedude","facility","unionRoom"}) do
       if o[k] or f[k] then return false end
     end
@@ -110,7 +114,7 @@ return function(mod)
   local function install()
     if adapter then return end
     profile.install()
-    load("training.lua",mod,runtime)
+    load("training.lua",mod,runtime,load)
     local Safari=require("src.core.game3.safari")
     local bridge=require("src.core.game3.battle_bridge")
     local battle=require("src.core.game3.battle")
@@ -219,6 +223,13 @@ return function(mod)
         if not mod.ui.push(g,screen,s) then
           s:close();active,mod.exports.active=nil,nil
           return native(o)
+        end
+        -- The R/S first-battle callback resets encounter and poison counters
+        -- and records the battle. A later native recovery must not repeat it.
+        if s.birch and o.onStarted then
+          local started=o.onStarted
+          o.onStarted=nil
+          started()
         end
         return true
       end

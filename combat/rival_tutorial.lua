@@ -26,7 +26,8 @@ return function(library,paginate,bindings)
   instruction('Press {rightstick} to toggle lock-on.')
   instruction('Use {aim} to aim manually.')
   instruction('Use {leftshoulder}, {rightshoulder}, {triggerleft} and {triggerright} to activate moves!', 'moves')
-  page("Open SUMMARY, then KNOWN MOVES to assign battle moves.")
+  page("Press LB on the field to assign moves in KNOWN MOVES.",
+       "Press M on the field to assign moves in KNOWN MOVES.")
   instruction('Use {dpup} / {dpdown} to select items and {dpleft} / {dpright} to select party members!', 'selectors')
   if s.holdToUse then
    instruction('Hold {x} for half a second to use the selected item. Press {y} to change Pokemon.')

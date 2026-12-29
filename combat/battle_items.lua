@@ -40,8 +40,8 @@ local function eligible(id,s,info)
   info=info or Items.info(id)
   if not info or (tonumber(info.battleUsage) or 0)==0 then return false end
   if s.towerGhost=='hidden' then return ItemsBar.isEscape(id) end
-  if Catching.isBall(id) then return not s.trainerId and not s.towerGhost end
-  return not (s.trainerId and escapeItems[id])
+  if Catching.isBall(id) then return not s.trainerId and not s.birch and not s.towerGhost end
+  return not ((s.trainerId or s.birch) and escapeItems[id])
 end
 function ItemsBar.select(s,delta)
   if s.lab then

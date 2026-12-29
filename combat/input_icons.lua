@@ -1,12 +1,11 @@
 -- Input prompts share a native-pixel silhouette and the game's small font.
 -- Only the physical glyph is cached. Resolve the binding at draw time so a
 -- swap, reset or change of device is immediately visible on every screen.
-local B=...
-local Font=require("src.ui.game3.frlg_font")
+local B,Font=...
 local g=love.graphics
 local I={}
 local small={small=true}
-local textOffset=require("src.core.game3.profile").active().font.nativeLayout=="rs" and -6 or -2
+local textOffset=-2
 local ink={.10,.20,.29}
 local white={.99,1,1}
 local faces={a={.12,.55,.32},b={.80,.24,.22},x={.07,.42,.76},y={1,.79,.22}}

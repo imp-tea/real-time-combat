@@ -5,15 +5,20 @@ local View=require("src.core.game3.field_view")
 local C=require("src.core.game3.collision")
 local P=require("src.core.game3.player")
 local Objects=require("src.core.game3.objects")
+local Field=require("src.core.game3.field")
 local Permissions=require("src.core.CollPermissions")
 local Policy,module=...
 local Effects=require("src.core.game3.field_effects")
 local Ghosts=require("src.core.game3.ghosts")
 local Stage=module("staging",Policy)
-local Arena={}
+local Layout=module("arena_layout")
+local Venue=module("arena_stage",Layout,module("arena_space"),Stage)
+local Scene=module("arena_scene",module("arena_tiles",Layout,module("arena_landscape")))
+local Arena={step=module("arena_effects")}
 -- The native renderer already merges field effects into its elevation passes.
 -- Chain this for the lifetime of the modal, leaving the NPC pool untouched.
 function Arena.attach(s)
+  if s.ground.layout then return Scene.attach(s) end
   local prior=Effects.collectActors
   local function collect(list,cx,cy)
     prior(list,cx,cy)
@@ -88,15 +93,30 @@ Arena.ghosts={poolOn=function(id,def)
   Ghosts.blocksOn(id,def,-1,-1)
   return Ghosts._pools[id]
 end}
-Arena.terrain={battleTerrainOn=function(_,def,x,y,elevation,warp)
-  local col=def.midLayout:collAt(x,y)
-  local wet=C.isWaterOn(def,x,y,col) or C.isSurfable(C.behaviorOn(def,x,y))
+-- Keep the native collision grid authoritative. A surf behavior or warp
+-- event on an impassable metatile must never turn a wall into floor.
+Arena.terrain={}
+function Arena.terrain.battleTerrainOn(id,def,x,y,elevation,warp,active)
+  local col=active and C.cell(x,y) or def.midLayout:collAt(x,y)
+  local override=Field.metatileOverrideAt(id,x,y)
+  if override and override.impassable or Permissions.isWall(col) then return false end
+  local behavior=C.behaviorOn(def,x,y)
+  local wet=C.isWaterOn(def,x,y,col)
   local ridge=Permissions.isLedge(col) and jumps[col%8]
-  local free=warp or wet or ridge or Permissions.isWalkable(col)
-  if free and not wet and not ridge and not P.surfing and C.elevationMismatchOn(def,elevation,x,y) then free=false end
-  return free,wet,ridge
-end}
-function Arena.build(s,sim,region,ground,o)
+  local walkable=active and C.isWalkable(x,y) or not active and Permissions.isWalkable(col)
+  local free=wet or ridge or walkable and not C.elevationMismatchOn(def,P.surfing and 3 or elevation,x,y)
+  return free,wet,ridge,warp or ridge or C.isWarpMetatileBehavior(behavior),behavior
+end
+
+-- Some fences block a side of a walkable tile. Use the same narrow wall
+-- for movement, placement sweeps and the battlefield space check.
+function Arena.terrain.edges(walls,x,y,behavior)
+  if C.isEastBlocked(behavior) then walls[#walls+1]={x=x+15,y=y,w=1,h=16} end
+  if C.isWestBlocked(behavior) then walls[#walls+1]={x=x,y=y,w=1,h=16} end
+  if C.isNorthBlocked(behavior) then walls[#walls+1]={x=x,y=y,w=16,h=1} end
+  if C.isSouthBlocked(behavior) then walls[#walls+1]={x=x,y=y+15,w=16,h=1} end
+end
+local function field(s,sim,region,ground,o)
   local world=s.world
   local id=s.session.map
   local root=s.game.data.maps[id]
@@ -105,16 +125,26 @@ function Arena.build(s,sim,region,ground,o)
   local tiles=bounds and bounds.maps or {{def=root,id=id,ox=0,oy=0,w=m.trueWidth or m.width,h=m.trueHeight or m.height}}
   local left,top=bounds and bounds.left or 0,bounds and bounds.top or 0
   local cols,rows=bounds and bounds.right-left or tiles[1].w,bounds and bounds.bottom-top or tiles[1].h
-  local stage={columns=cols,rows=rows,ox=left*16,oy=top*16,passable={},ledges={},water={},
+  local stage={columns=cols,rows=rows,ox=left*16,oy=top*16,passable={},ledges={},water={},noSpawn={},surfing=P.surfing,
     elevation=P.elevation,trainerCrossings={},tiles=tiles,region=bounds}
   s.ground=stage
-  world.w,world.h,world.walls,world.solidBodies=cols*16,rows*16,{},{}
+  world.w,world.h,world.walls=cols*16,rows*16,{}
   local red={x=P.px+8-stage.ox,y=P.py+8-stage.oy,r=6,trainerCrossing=true}
   stage.trainer=red
   stage.trainerCrossings[1]=red
+  world.solidBodies={red}
   local opponent,partner,leftGfx,rightGfx,reversed
   if s.trainerId then
     opponent,partner,leftGfx,rightGfx,reversed=Stage.find(s)
+  elseif s.birch then
+    -- The attacker is already an event object in the chase. Replace it in
+    -- the paint list only, so the script can resume with its own actors.
+    local gfx=require("src.core.game3.constants").active().event_objects.byName
+    local attacker=world.actors[2].species==261 and gfx.OBJ_EVENT_GFX_POOCHYENA or gfx.OBJ_EVENT_GFX_ZIGZAGOON_1
+    for _,lid in ipairs(Objects.listActive()) do
+      local npc=Objects.find(lid)
+      if npc.visible and not npc.hidden and npc.graphicsId==attacker then s.staticNpc=npc;break end
+    end
   elseif o.wild and (o.wildScripted or o.legendary) then
     s.staticNpc=Policy.wildObject(id,world.actors[2].species,Objects,P.cellX,P.cellY)
   end
@@ -124,14 +154,14 @@ function Arena.build(s,sim,region,ground,o)
     local run
     for x=0,tiles[1].w-1 do
       local key=(y-top)*cols+x-left
-      local wet=C.isWater(x,y) or C.isSurfable(C.behavior(x,y))
-      local ledge=Permissions.isLedge(C.cell(x,y))
-      if ledge then stage.ledges[key]=jumps[C.cell(x,y)%8] end
+      local free,wet,ridge,restricted,behavior=Arena.terrain.battleTerrainOn(id,root,x,y,P.elevation,C.warpAt(x,y),true)
       local except=partner and x==partner.cellX and y==partner.cellY and partner or skip
-      local free=(C.isWalkable(x,y) or ledge or wet) and not Objects.blocks(x,y,except and except.localId,0)
-      if free and not wet and not ledge and not P.surfing and C.elevationMismatchOn(root,P.elevation,x,y) then free=false end
+      if free and Objects.blocks(x,y,except and except.localId,0) then free=false end
+      if free then Arena.terrain.edges(world.walls,(x-left)*16,(y-top)*16,behavior) end
+      if ridge then stage.ledges[key]=ridge end
+      if restricted then stage.noSpawn[key]=true end
       if wet then stage.water[key]=true end
-      if stage.dry and free and not wet and not ledge and not C.warpAt(x,y)
+      if stage.dry and free and not wet and not restricted
           and not (x==P.cellX and y==P.cellY) then stage.dry[key]=true end
       if free then stage.passable[key]=true;run=nil
       elseif run then run.w=run.w+16
@@ -153,7 +183,6 @@ function Arena.build(s,sim,region,ground,o)
     local rival={npc=opponent,x=opponent.px+8-stage.ox,y=opponent.py+8-stage.oy,r=6,trainerCrossing=true}
     stage.rival=rival
     stage.trainerCrossings[#stage.trainerCrossings+1]=rival
-    world.solidBodies[#world.solidBodies+1]=red
     world.solidBodies[#world.solidBodies+1]=rival
     if partner then
       local x,y=partner.px+8-stage.ox,partner.py+8-stage.oy
@@ -173,57 +202,44 @@ function Arena.build(s,sim,region,ground,o)
     stage.retreatDuration=math.max(.82,(math.max(#red.path,#rival.path)-1)*16/64)
   end
   stage.dry=nil
-  local function fits(actor,x,y)
-    for _,body in ipairs(stage.trainerCrossings)do
-      if (x-body.x)^2+(y-body.y)^2<16^2 then return false end
-    end
-    if sim.wallTime(world,x,y,0,0,actor.r) then return false end
-    for j=1,actor.id-1 do
-      local other=world.actors[j]
-      if (other.x-x)^2+(other.y-y)^2<30^2 or sim.wallTime(world,other.x,other.y,x-other.x,y-other.y,1) and j==1 then return false end
-    end
-    return true
-  end
+  stage.staticNpc=s.staticNpc
+  -- Exclude unplaced actors from clearance tests. All party members walk
+  -- from the trainer. Every opponent walks from the placed lead.
+  for _,a in ipairs(world.actors) do a.withdrawn=true end
+  local lead=world.actors[1]
   for _,a in ipairs(world.actors) do
-    local goalX=red.x+(a.team==1 and -33 or 33)
-    local goalY=red.y+(a.id<=2 and 24 or -24)
-    if stage.rival then
-      local t=a.team==1 and .3 or .7
-      local owner=s.pairTrainers and s.pairTrainers[a.id<=2 and 1 or 2] or stage.rival
-      if a.team==2 then a.fieldTrainer=owner end
-      local dx,dy=owner.x-red.x,owner.y-red.y
-      local offset=s.double and (a.id<=2 and .22 or -.22) or 0
-      goalX,goalY=red.x+dx*t-dy*offset,red.y+dy*t+dx*offset
-    end
-    if a.team==2 and s.staticNpc then
-      goalX,goalY=s.staticNpc.px+8-stage.ox,s.staticNpc.py+8-stage.oy
-    end
-    local best=math.huge
-    for y=red.y-56,red.y+56,4 do for x=red.x-88,red.x+88,4 do
-      local d=(x-goalX)^2+(y-goalY)^2
-      if d<best and fits(a,x,y) then a.x,a.y,best=x,y,d end
-    end end
-    if best==math.huge then return false end
-  end
-  if stage.rival then
-    -- The initial search already checked sight and clearance. In a narrow
-    -- room the lead can have a safe spot but no walk from the script tile.
-    -- Keep that spot if the authored approach cannot be walked.
-    if not s.double then ground.placeSendOut(stage,world,world.actors[1],red,stage.rival,sim) end
-    for _,a in ipairs(world.actors) do
-      if a.team==2 then
-        local target=world.actors[1]
-        if not ground.placeSendOut(stage,world,a,a.fieldTrainer,target,sim) then return false end
-        a.facing=sim.facing(target.x-a.x,target.y-a.y)
+    local owner=s.pairTrainers and s.pairTrainers[a.id<=2 and 1 or 2] or stage.rival
+    local placed
+    if a.team==1 then
+      local x,y=red.x-33,red.y+(a.id==1 and 24 or -24)
+      if owner then
+        local dx,dy=owner.x-red.x,owner.y-red.y
+        local offset=s.double and (a.id==1 and .22 or -.22) or 0
+        x,y=red.x+dx*.3-dy*offset,red.y+dy*.3+dx*offset
       end
+      placed=ground.placeLead(stage,world,a,x,y,sim)
+    elseif owner then
+      a.fieldTrainer=owner
+      placed=ground.placeSendOut(stage,world,a,owner,lead,sim)
+    else
+      local function rank(x,y)
+        local gap=(x-lead.x)^2+(y-lead.y)^2
+        if gap<32^2 or gap>112^2 then return end
+        return (x-red.x-33)^2+(y-red.y-(a.id==2 and 24 or -24))^2
+      end
+      placed=ground.placeWild(stage,world,a,sim,nil,not s.staticNpc and rank or nil)
     end
-  elseif s.staticNpc then
-    stage.staticNpc=s.staticNpc
-    world.solidBodies[#world.solidBodies+1]=red
-    if not ground.placeWild(stage,world,world.actors[2],sim) then return false end
+    if not placed then
+      for _,b in ipairs(world.actors) do b.withdrawn=nil end
+      return false
+    end
+    a.withdrawn=nil
+    if a.team==2 then a.facing=sim.facing(lead.x-a.x,lead.y-a.y) end
   end
-  s.basePanX,s.basePanY=View.cameraPanX,View.cameraPanY
   return true
+end
+function Arena.build(s,sim,region,ground,o)
+  return Venue.choose(s,sim,region,ground,o,field)
 end
 function Arena.close(s)
   s.closed=true

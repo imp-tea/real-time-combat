@@ -11,6 +11,15 @@ return function(Collision,MB)
  function T.sample(s,a)
   local x,y=s.ground.ox+a.x,s.ground.oy+a.y
   local cx,cy=math.floor(x/16),math.floor(y/16)
+  local layout=s.ground.layout
+  if layout then
+   local tile=layout.floor[cy*layout.columns+cx]
+   local wet=tile=="water" or tile=="deep"
+   local kind=wet and "water" or tile=="grass" and "grass" or "stone"
+   local behavior=wet and MB.id("POND_WATER") or tile=="grass" and MB.id("TALL_GRASS")
+    or tile=="sand" and MB.id("SAND") or MB.id("NORMAL")
+   return {kind=kind,behavior=behavior,floor=tile,cellX=cx,cellY=cy,worldX=x,worldY=y}
+  end
   local behavior=Collision.worldBehavior(cx,cy)
   return {kind=T.classify(behavior),behavior=behavior,cellX=cx,cellY=cy,worldX=x,worldY=y}
  end

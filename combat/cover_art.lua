@@ -185,7 +185,7 @@ end
 function T.draw(body,x,y,animated)
   g.push("all");g.translate(x,y);g.setLineStyle("rough")
   shadow(body.r)
-  local age=animated and max(0,body.life-body.remaining) or 1
+  local age=animated and not body.permanent and max(0,body.life-body.remaining) or 1
   local mat=body.material
   g.push()
   if age<.32 then
@@ -204,7 +204,7 @@ function T.draw(body,x,y,animated)
   end
   paint(mat,body.hp<=1,age)
   g.pop()
-  clock(body)
+  if not body.permanent then clock(body) end
   g.pop()
 end
 
