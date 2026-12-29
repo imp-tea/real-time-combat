@@ -12,6 +12,6 @@ Version 0.9.4 adapts the move rules, visual effects, sound cue assignments and b
 
 Version 0.9.5 uses Game3’s battle and teaching APIs, import markers, portrait textures and shiny animation pack. The mod prepares its field sprites on the player's device.
 
-Version 0.10.0 adds original arena layouts, procedural terrain, Gym Leader courts and battle-only rendering. Compatible floor tiles and trainer sprites are drawn from the active game at runtime.
+Version 1.0.0 adds original arena layouts, procedural terrain, Gym Leader courts and battle-only rendering. Compatible floor tiles and trainer sprites are drawn from the active game at runtime. Ruby and Sapphire can reuse bag icons cached locally while playing Emerald, FireRed or LeafGreen.
 
 No rights to third-party games, artwork, audio or trademarks are granted. Game files and their extracted contents remain with the player.

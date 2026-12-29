@@ -15,5 +15,5 @@ ROMs/
 
 # Only this audited, source-only archive is part of the public checkout.
 dist/*
-!dist/real-time-combat-0.10.0.zip
-!dist/real-time-combat-0.10.0.zip.sha256
+!dist/real-time-combat-1.0.0.zip
+!dist/real-time-combat-1.0.0.zip.sha256

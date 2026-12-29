@@ -2,14 +2,14 @@
 
 Fight on the overworld and in arenas across Kanto and Hoenn. Move, aim, dodge and switch Pokémon while your opponents do the same. This standalone mod brings [Kanto Rush](https://github.com/imp-tea/kanto-rush) combat to [gen1recomp v0.4.21](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.21). Your game still handles the story, party and saves.
 
-**[Download Real Time Combat 0.10.0](dist/real-time-combat-0.10.0.zip?raw=true)** · [SHA-256](dist/real-time-combat-0.10.0.zip.sha256) · [Installation](INSTALL.md) · [Player guide](docs/guide.md)
+**[Download Real Time Combat 1.0.0](dist/real-time-combat-1.0.0.zip?raw=true)** · [SHA-256](dist/real-time-combat-1.0.0.zip.sha256) · [Installation](INSTALL.md) · [Player guide](docs/guide.md)
 
 ## Install
 
 Choose **FireRed, LeafGreen, Ruby, Sapphire or Emerald**. You need your own uncompressed English game ROM supported by the engine and **Pokémon Mystery Dungeon Red Rescue Team** (USA/Australia). The mod uses Red Rescue Team for combat sprites and effects. There is no Kanto Rush install or engine patch.
 
 1. Import your game in the launcher if you haven't already.
-2. Download `real-time-combat-0.10.0.zip` above. Keep it zipped and choose **Mods → Import mod .zip** in the launcher. GitHub's **Code → Download ZIP** contains the development project.
+2. Download `real-time-combat-1.0.0.zip` above. Keep it zipped and choose **Mods → Import mod .zip** in the launcher. GitHub's **Code → Download ZIP** contains the development project.
 3. Open **Real Time Combat → Imported files (1 required) → Choose file** and select **Red Rescue Team (.gba)**. Enable the mod for each game you want to play.
 4. Launch your game. The mod prepares combat assets locally on first launch for each game. Progress is saved automatically and later launches use the cache.
 5. Start in a separate save slot. Press **M** or **LB** on the field, even while moving, to inspect and assign moves. In battle, press **Z** through the opening messages, move with **WASD**, attack with **1–4** and dodge with **Space**.
@@ -20,11 +20,13 @@ Choose **FireRed, LeafGreen, Ruby, Sapphire or Emerald**. You need your own unco
 
 See the [full controls](docs/guide.md#field-controls), [teaching rules](docs/guide.md#tms-hms-and-tutors) and [special encounters](docs/guide.md#special-encounters).
 
-## New in 0.10.0
+## New in 1.0.0
 
 **Automatic battlefields** keep open fights on the map. When a corridor, crowded room or blocked opening leaves too little room to dodge, the battle moves to a temporary arena that fits the area. There are 14 procedural environments and 17 fixed Gym Leader courts across the five games.
 
-Open **M → O → Battlefield** to choose Automatic, Always arenas or Overworld only. See the [arena guide](docs/guide.md#battlefields) for controls, hazards and the differences between games.
+Open **M → O → Battlefield** or **LB → Y → Battlefield** to choose Automatic, Always arenas or Overworld only. See the [arena guide](docs/guide.md#battlefields) for controls, hazards and the differences between games.
+
+You can now assign moves directly from **Summary → Moves**, open Known Moves while walking and rescue Professor Birch in real time. Battles check that fighters can reach one another before placing them. The Hoenn HUD shows the selected item, and Ruby and Sapphire have fixes for text alignment and menu borders.
 
 ## Combat features
 

@@ -1,7 +1,7 @@
 {
   "id": "field_rush",
   "name": "Real Time Combat",
-  "version": "0.10.0",
+  "version": "1.0.0",
   "api": 3,
   "github": "imp-tea/real-time-combat",
   "game_version": "0.4.20 || 0.4.21",

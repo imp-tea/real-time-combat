@@ -1,11 +1,19 @@
-# Install Real Time Combat 0.10.0
+# Real Time Combat 1.0.0
 
-Version 0.10.0 adds automatic battlefields across all five games. Open fights stay on the overworld. In cramped areas, the mod generates a temporary arena. Gym Leaders have their own courts. To change this, open **M → O → Battlefield** or **LB → Y → Battlefield** and select **Always arenas** or **Overworld only**. Save on the field to keep the choice.
+## What's new since 0.9.5
+
+- **Adaptive battlefields** keep fights on the overworld when there’s room to move. Cramped encounters use terrain-matched arenas, and Gym Leaders have their own courts. Change the default under **M → O → Battlefield** or **LB → Y → Battlefield**, then save on the field.
+- **Reachable starting positions** keep fighters on the same side of barriers and away from blocked tiles.
+- **Rescue Professor Birch in real time** after choosing your starter in Ruby, Sapphire or Emerald.
+- **Assign moves from Summary → Moves** and choose slots as you learn new techniques. The **M** or **LB** shortcut now works while moving.
+- **Hoenn HUD fixes** restore item icons, align battle text and fix the selection outline in Ruby and Sapphire.
+
+## Install or update
 
 Use [gen1recomp v0.4.21](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.21) or v0.4.20. You need your own uncompressed copies of an English **FireRed, LeafGreen, Ruby, Sapphire or Emerald** ROM supported by the engine and **Pokémon Mystery Dungeon Red Rescue Team** (USA/Australia, 32 MiB). Both game files stay on your device.
 
 1. Import your game in the launcher. Skip this step if it is already playable.
-2. Keep `real-time-combat-0.10.0.zip` intact. Choose **Mods → Import mod .zip** and select that file. If you already have Real Time Combat, replace the installed version.
+2. Download **real-time-combat-1.0.0.zip** under **Assets** on the [release page](https://github.com/imp-tea/real-time-combat/releases/tag/v1.0.0). Keep it zipped. Choose **Mods → Import mod .zip** and select that file. If you already have Real Time Combat, replace the installed version.
 3. Select **Real Time Combat → Imported files (1 required) → Choose file**. Select your **Red Rescue Team `.gba`**. The launcher checks the file and keeps a private copy for the mod.
 4. Enable the mod for your chosen game. It needs `engine_internals` to run the encounter system. Keep the default flat renderer enabled.
 5. Launch your game. **Preparing combat assets** runs before the title screen. The first launch can take a few minutes. Completed work is saved and resumes if you close the game. Later launches load the local cache. Each game builds its own cache using the same Red Rescue Team import.
@@ -16,7 +24,7 @@ Use [gen1recomp v0.4.21](https://github.com/bryanthaboi/gen1recomp/releases/tag/
 - **Upgrading from 0.9.1 through 0.9.5** — Replace the mod in step 2. Skip step 3 if Red Rescue Team is already listed as imported. Your controls and move assignments carry over. An existing 0.9.5 asset cache can be reused.
 - **Upgrading from 0.9.0** — Keep your saves and choose the Red Rescue Team ROM in step 3. You can skip the old builder and `combat.rtc` entirely.
 - **Already imported PMD for another mod** — Select the ROM once for Real Time Combat too. The shared sprite pack omits attack effects and move data.
-- **The launcher asks for combat.rtc** — Verify that the installed mod says 0.10.0. Import the release ZIP above and accept replacement.
+- **The launcher asks for combat.rtc** — Verify that the installed mod says 1.0.0. Import the release ZIP above and accept replacement.
 - **File rejected** — Unzip the game file and check its version. Blue Rescue Team and other regional or modified dumps are unsupported.
 - **Setup paused** — Check free disk space, then press **R** or controller **A** to retry. If a game file is missing, reimport the affected game from the launcher. Restarting the game repairs incomplete or damaged cache entries.
 

@@ -45,10 +45,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Attach the verified mod and checksum to the version tag
+      - name: Publish the tag and verify both downloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          archive="dist/real-time-combat-${GITHUB_REF_NAME#v}.zip"
-          gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" \
-            --verify-tag --title "Real Time Combat $GITHUB_REF_NAME" --notes-file INSTALL.md
+          archive="real-time-combat-${GITHUB_REF_NAME#v}.zip"
+          if ! gh release view "$GITHUB_REF_NAME" --json tagName >/dev/null; then
+            gh release create "$GITHUB_REF_NAME" "dist/$archive" "dist/$archive.sha256" \
+              --verify-tag --title "Real Time Combat $GITHUB_REF_NAME" --notes-file INSTALL.md
+          fi
+          # A retry or a manually created release must match the audited files.
+          # Never replace an existing download under the same version.
+          gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease,assets |
+            jq -e --arg zip "$archive" '
+              .isDraft == false and .isPrerelease == false and
+              ([.assets[].name] | sort) == [$zip, ($zip + ".sha256")]'
+          downloads=$(mktemp -d)
+          gh release download "$GITHUB_REF_NAME" --dir "$downloads" \
+            --pattern "$archive" --pattern "$archive.sha256"
+          cmp "dist/$archive" "$downloads/$archive"
+          cmp "dist/$archive.sha256" "$downloads/$archive.sha256"
