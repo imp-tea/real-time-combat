@@ -37,6 +37,7 @@ function UI.update(s,dt)
   Camera.frame(s,view)
 end
 local Font=fx.font
+local learnPrompt=module("learn_prompt",Font,fx.bindings)
 local function banner(text,x,y,w)
   local width=math.min(w-12,Font.measure(text,{small=true})+18)
   local left=math.floor(x-width/2)
@@ -70,7 +71,18 @@ local function menu(s,w,h)
 end
 function UI.hud(s,v)
   if s.cut and s.cut.result or not s.frame or s.evolving or s.choosingReplacement or s.itemPartyOpen or s.captureFlow then return end
-  if not (s.menu or s.learn[1] and not s.cut or s.lesson) then
+  if s.learn[1] and not (s.cut or s.menu or s.lesson) then
+    local scale=math.min(v.width/240,v.height/160)
+    g.push("all")
+    g.translate(math.floor((v.width-240*scale)/2),math.floor((v.height-160*scale)/2))
+    g.scale(scale)
+    s.hud:begin(240,160,v,v.width,v.height,scale)
+    learnPrompt(s,s.learn[1])
+    s.hud:finish()
+    g.pop()
+    return
+  end
+  if not (s.menu or s.lesson) then
     s.running,s.runElapsed=s.runTime>0,s.runTime
     view.hud(s,v)
     return
@@ -86,30 +98,7 @@ function UI.hud(s,v)
     banner(prompts[s.lesson],w/2,h-30,w)
   else
     g.setColor(.04,.09,.12,.34);g.rectangle("fill",0,0,w,h)
-    if s.menu then
-      menu(s,w,h)
-    else
-      local q=s.learn[1]
-      local pokemon=require("src.core.game3.pokemon")
-      local x,y=math.floor((w-232)/2),math.floor((h-148)/2)
-      Style.panel(x,y,232,148,true)
-      local function label(value,left,top,bright)
-        Font.draw(value,x+left,y+top,{small=true,colors=bright and Font.COLOR.WHITE or Font.COLOR.NORMAL})
-      end
-      label(pokemon.displayMonName(q.mon).." learned "..q.name,11,4)
-      label(q.key and "Choose a field move slot" or "Replace a native move with PP?",11,20)
-      for slot=1,5 do
-        local top=40+(slot-1)*17
-        local active=slot==q.slot
-        if active then g.setColor(Style.ink);g.rectangle("fill",x+6,y+top,220,17,2) end
-        local text
-        if q.key then text=s.learnChoice(s.session,q,slot)
-        elseif slot==5 then text="Skip"
-        else text=slot.."   "..pokemon.moveName(q.mon.moves[slot]) end
-        label(text,13,top,active)
-      end
-      label(s.keyboard and "Z  Choose        X  Skip" or "A  Choose        B  Skip",11,126)
-    end
+    menu(s,w,h)
   end
   s.hud:finish()
   g.pop()

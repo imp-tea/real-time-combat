@@ -32,6 +32,7 @@ end
 if require("src.core.game3.profile").active().font.nativeLayout=="rs" then
   load("rs_selector.lua",with,current)
 end
+load("summary_tab.lua",mod,runtime,current,with)
 local function offer(s,m,key,done)
   local book=runtime().book
   Party.showYesNo("Assign to a battle button?",function(yes)

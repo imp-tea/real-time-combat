@@ -34,6 +34,7 @@ return function(mod)
     end)
   end
   local screen = "FieldRushBattle"
+  local Summary=require("src.ui.game3.summary_menu")
   local profile=load("profile.lua",mod,load)
   local engine, active, adapter
   local function runtime()
@@ -89,7 +90,7 @@ return function(mod)
         elseif active.event(active,e) then return true end
       end
       if not active and adapter and g.session then
-        if engine and engine.book.event(g,e) then return true end
+        if (engine or Summary.isOpen()) and runtime().book.event(g,e) then return true end
         if e.phase=="pressed" and (e.key=="m" or e.button=="leftshoulder") then
           if runtime().book.open(g,e.key~=nil) then return true end
         end

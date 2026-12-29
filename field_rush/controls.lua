@@ -32,7 +32,11 @@ return function(Sim,bindings,hold,controls)
       s.keys[key]=nil
       if key=="use" and hold.poll(s,s.item,s.slot,true) then s.edges.confirmed=true end
     end
-    if not s.cut and (s.menu or s.learn[1]) and key~="pause" then return false end
+    if not s.cut and s.learn[1] then
+      if down then s.keyboard=e.key~=nil end
+      return false
+    end
+    if not s.cut and s.menu and key~="pause" then return false end
     if down then
       s.keyboard=e.key~=nil
       if not s.keys[key] and not e.isrepeat then

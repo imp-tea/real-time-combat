@@ -453,7 +453,6 @@ local function resume(s)
       for j in ipairs(s.party) do order[j]=j end
       for _,row in ipairs(choices) do eligible[row.slot]=true end
       s.choosingReplacement=true
-      book.replacement(s)
       s.attack,s.dodge,s.pendingChannel,s.itemHold=nil,nil,nil,nil
       s.keys,s.edges,s.held={},{},{}
       s.game.input:reset()
@@ -465,7 +464,6 @@ local function resume(s)
         end,
         onSelect=function(slot)
           if s.closed or s.session~=s.game.session or not eligible[slot] then return end
-          s.releaseSummary()
           s.choosingReplacement=nil
           s.game.input:reset()
           w.projectiles,w.effects,w.trails,w.beams,w.bursts,w.groundMarks={},{},{},{},{},{}
@@ -748,12 +746,20 @@ local function update(s,dt)
   if Entrance.step(s,dt) then return end
   if s.learn[1] then
     local q=s.learn[1]
-    if i:wasPressed("left") or i:wasPressed("up") then q.slot=(q.slot-2)%5+1 end
-    if i:wasPressed("right") or i:wasPressed("down") then q.slot=q.slot%5+1 end
+    local previous=i:wasPressed("left") or i:wasPressed("up")
+    if previous or i:wasPressed("right") or i:wasPressed("down") then
+      q.slot=(q.slot-1+(previous and -1 or 1))%5+1
+      q.hm=nil
+      require("src.core.game3.audio").playSe("SE_SELECT")
+    end
     if i:wasPressed("a") or i:wasPressed("b") then
       if q.slot<=4 and not i:wasPressed("b") then
         if q.key then book.assign(s.session,q)
-        elseif not Pokemon.replaceMove(q.mon,q.slot,q.id) then return end
+        elseif not Pokemon.replaceMove(q.mon,q.slot,q.id) then
+          q.hm=true
+          require("src.core.game3.audio").playSe("SE_FAILURE")
+          return
+        end
       end
       table.remove(s.learn,1)
       if #s.learn==0 then
@@ -965,7 +971,7 @@ local function update(s,dt)
 end
 local function prepare(g,o,method,opts)
   require("src.core.game3.battle.moves").loadRomPack(o.cache)
-  local s={game=g,hoenn=not kanto,learnChoice=book.choice,method=method,kits={},identities={},encounter=o,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
+  local s={game=g,hoenn=not kanto,learnNames=book.names,method=method,kits={},identities={},encounter=o,session=o.session,gbaCanvas=true,party=o.playerParty,foes={},enemy=1,
     npcId=opts.npcId,npcIdB=opts.npcIdB,foeHalf=o.foeHalf,trainerIdB=o.trainerIdB,exhibition=o.trainerTower,
     wild=o.wild,trainerId=o.trainerId,clock=Clock.new(),blackout=0,accumulator=0,age=0,hitLag=0,healthNumbers={},intro=0,
     runTime=0,switchReady=0,ax=1,ay=0,keyboard=true,double=o.double,trainerPic=o.trainerPicId,
@@ -1058,7 +1064,6 @@ local function prepare(g,o,method,opts)
   s.close=function(self)
     Rules.complex.clear(self)
     Cinema.closeStats(self)
-    if self.releaseSummary then self.releaseSummary() end
     if self.releaseEvolution then self.releaseEvolution() end
     if self.captureFlow then
       if self.caught and self.caught.pending then Catch.givePending(self.session,self.caught) end

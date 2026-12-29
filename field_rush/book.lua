@@ -85,11 +85,6 @@ function B.assign(session,q)
   slots[q.slot]=q.key
   B.save(session,q.mon,slots)
 end
-function B.choice(session,q,slot)
-  if slot==5 then return "Keep in Known Moves" end
-  local key=B.slots(session,q.mon)[slot]
-  return "Slot "..slot.."  "..(key and lib.moves[key].name or "Empty")
-end
 function B.record(session,m,from)
   if from then Loadout.evolved(remember(session,m),m,from) else remember(session,m) end
 end
@@ -198,63 +193,11 @@ local details=module("move_details",ui,Loadout,native,K.behaviors,module("balanc
 B.costLabel=Loadout.costLabel
 local pageFor=module("summary_moves")(lib,B,function()
   if menu then return menu.keyboard end
-  return mod.exports.active.keyboard
+  if mod.exports.active then return mod.exports.active.keyboard end
+  return B.keyboard~=false
 end,
   module("move_summaries"),ui,module("stamina"),details,bindings)
--- FireRed has no custom Moves tab hook. Keep its party cursor, portrait,
--- page slides and Skills tab. Only replace the contents and input of the
--- settled Moves tab, and only during this mandatory party selection.
-function B.replacement(battle)
-  local Chrome=require("src.ui.game3.summary_chrome")
-  local Dex=require("src.ui.game3.pokedex_chrome")
-  local Data=require("src.core.game3.summary_data")
-  local previous,handle=Summary.draw,Summary.handleInput
-  local selected,page
-  local function ready()
-    if not battle.choosingReplacement or not Summary.isOpen() or Summary._nativeDelegate
-      or Summary._page~=Summary.PAGE_MOVES or Summary._slide.active then return end
-    local mon=Summary._party[Summary._cursor]
-    if not mon or mon~=battle.party[Summary._cursor] or Pokemon.isEgg(mon) then return end
-    if mon~=selected then
-      selected=mon
-      page=pageFor(battle.session,mon,"view")
-    end
-    return page
-  end
-  local function input(keys)
-    if ready() and page.handleInput(keys,true) then return end
-    return handle(keys)
-  end
-  local function draw()
-    previous()
-    if not ready() then return end
-    local shiny=Data.isShiny(selected)
-    -- Repaint the native move rows behind the field list. Leave the
-    -- portrait, gender, level and tab indicator on the left intact.
-    g.push("all")
-    local x,y=g.transformPoint(120,16)
-    local r,b=g.transformPoint(240,160)
-    g.intersectScissor(x,y,r-x,b-y)
-    Chrome.drawBg3("info",shiny)
-    Chrome.drawLayer("moves",0,shiny)
-    g.pop()
-    g.push("all")
-    x,y=g.transformPoint(153,0)
-    r,b=g.transformPoint(240,16)
-    g.intersectScissor(x,y,r-x,b-y)
-    Chrome.drawBg3("info",shiny)
-    Chrome.drawLayer("moves",0,shiny)
-    Dex.drawControlInfo(page.controls(),236,1)
-    g.pop()
-    page.draw()
-  end
-  Summary.draw,Summary.handleInput=draw,input
-  battle.releaseSummary=function()
-    if Summary.draw==draw then Summary.draw=previous end
-    if Summary.handleInput==input then Summary.handleInput=handle end
-    battle.releaseSummary=nil
-  end
-end
+B.pageFor=pageFor
 local function select(s,from,step)
   local party=s.party
   for j=1,#party do
@@ -348,13 +291,29 @@ function B.open(game,keyboard,battle)
   local s={session=game.session,party=party,viewOnly=battle~=nil,game=game,keyboard=keyboard,axes={},opening=true}
   if not select(s,index-1,1) then return false end
   s.update=function(self)safe(self,update)end
-  s.exit=function()controls.active=nil;menu,mod.exports.book=nil,nil end
+  s.exit=function()
+    controls.active=nil
+    -- An assignment in the shortcut menu invalidates the underlying tab.
+    menu,mod.exports.book,B.currentTab=nil,nil,nil
+  end
   if not mod.ui.push(game,"FieldRushMoves",s) then return false end
   menu,mod.exports.book=s,s
   return true
 end
 function B.event(game,e)
-  if not menu or menu.game~=game then return false end
+  if e.phase=="pressed" then B.keyboard=e.key~=nil end
+  if not menu then
+    if e.key and B.currentTab and not mod.exports.active and Summary.isOpen() then
+      local slot=bindings.moveSlot[bindings.shortcut(e.key,false)]
+      local page=slot and B.currentTab()
+      if page then
+        if e.phase=="pressed" and not e.isrepeat then page.assign(slot) end
+        return true
+      end
+    end
+    return false
+  end
+  if menu.game~=game then return false end
   if controls.active then
     local hook=hooks[e.key and "input.key" or "input.gamepad"]
     return hook(function()return false end,game,e)

@@ -42,6 +42,44 @@ return function(game,U,profile,out)
   pad("start");assert(not out.book)
   print("PASS moving LB, left, party navigation and close",profile.id)
 
+  -- The same loadout must be editable from Summary without changing PP.
+  local mon=session.party[1]
+  local original,pp=table.concat(mon.moves,","),table.concat(mon.pp,",")
+  Summary.openMenu(session.party,1,{page=1,session=session})
+  U.wait(35);tap("right");U.wait(24)
+  local screen=Summary._nativeDelegate or Summary
+  assert(screen._page==Summary.PAGE_MOVES)
+  shot("summary-moves")
+  pad("a");shot("summary-options");pad("dpdown");pad("a")
+  shot("summary-details")
+  pad("b");pad("dpup");pad("a")
+  shot("summary-assign")
+  pad("dpdown");pad("a")
+  assert(screen._cursor==1 and screen._page==Summary.PAGE_MOVES)
+  tap("m");assert(out.book and out.book.mon==mon)
+  assert(not out.book.page.moves[1] and out.book.page.moves[2]=="254:MOVE_LEAF_BLADE")
+  tap("x")
+  -- Reopen the tab after the shortcut and assign the same move back.
+  tap("down");tap("1");tap("m")
+  assert(out.book.page.moves[1]=="254:MOVE_LEAF_BLADE")
+  tap("x")
+  if hoenn then
+    tap("right");U.wait(24)
+    if rs then assert(screen._page==3)
+    else assert(require("src.ui.game3.rse.summary_menu").page(screen)==3) end
+    shot("summary-contest")
+    tap("left");U.wait(24)
+  end
+  tap("left");U.wait(24);assert(screen._page==Summary.PAGE_SKILLS)
+  tap("x");U.wait(30);assert(not Summary.isOpen())
+  assert(table.concat(mon.moves,",")==original and table.concat(mon.pp,",")==pp)
+  local cancelled=false
+  Summary.openMenu(session.party,1,{session=session,mode="select_move",moveToLearn=52,
+    onSelectMove=function(slot)assert(slot==nil);cancelled=true end})
+  U.wait(35);tap("x");U.wait(35)
+  assert(cancelled and not Summary.isOpen(),"native PP selection did not close")
+  print("PASS RTC Summary and native move selection",profile.id)
+
   local prefs=session.modData.field_rush
   local function checkPath(s,a,from)
     local path=assert(a.spawnPath,"missing spawn path")
@@ -85,7 +123,7 @@ return function(game,U,profile,out)
 
   if rs then
     local mon=session.party[3]
-    Summary.openMenu(session.party,3,{page=2,session=session});U.wait(35);tap("z");U.wait(12)
+    Summary.openMenu(session.party,3,{page=3,session=session});U.wait(35);tap("z");U.wait(12)
     local screen=assert(Summary._nativeDelegate)
     assert(screen._state=="detail")
     screen._tick=0

@@ -31,8 +31,27 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
     g.setColor(1,1,1,1)
     g.draw(image,quads[id],x,y-2)
   end
+  -- Hoenn has a 160-pixel move pane. The two end caps of the selection
+  -- sprite share a frame and the right one is horizontally flipped.
+  local frames={}
+  local function outline(y,assign)
+    local kit=require("src.ui.game3.rse.scene_kit")
+    local m=kit.manifest("rse/summary")
+    local strip=rs and m.sprites.moveSelect or m.moveSelect
+    local img=kit.image(strip.png)
+    local g=love.graphics
+    g.setColor(1,1,1,1)
+    for i=0,9 do
+      local edge=i==0 or i==9
+      local frame
+      if rs then frame=strip.anims[(edge and 5 or 7)+(assign and 3 or 0)][1].frame
+      else frame=(edge and 4 or 5)+(assign and 2 or 0) end
+      frames[frame]=frames[frame] or g.newQuad(0,frame*16,16,16,img:getDimensions())
+      g.draw(img,frames[frame],i==9 and 240 or 80+i*16,y,0,i==9 and -1 or 1,1)
+    end
+  end
   local function slotIcon(i) return icons.action(bindings.slots[i],usingKeys(),true) end
-  return function(session,mon,access)
+  return function(session,mon,access,embedded)
     if not mon.personality then return end
     local moves,known=loadout.equipped(session,mon)
     local capacity,regen=Stamina.stats(mon)
@@ -57,7 +76,13 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
       page.first=math.max(page.cursor-3,math.min(page.first,page.cursor,math.max(1,#page.rows-3)))
       local recipe=selected()
       local desc=recipe and (summaries[recipe.id:match(":MOVE_(.+)$")] or recipe.field_description)
-      page.brief=UI.wrap(desc or (#known==0 and "No known field moves." or "Choose a known move below to fill this slot."),105)
+      local width=embedded and hoenn and 142 or 105
+      page.brief=UI.wrap(desc or (#known==0 and "No known field moves." or "Choose a known move below to fill this slot."),width)
+      if embedded and hoenn and #page.brief>2 then
+        local line=page.brief[2]
+        while UI.width(line.."...")>width do line=line:sub(1,-2) end
+        page.brief[2]=line.."..."
+      end
     end
     selectRow(1)
     function page.selectMove(key)
@@ -139,7 +164,7 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
       else heldKey=nil end
       if key then return key=="down" and 1 or -1 end
     end
-    function page.handleInput(input,embedded)
+    function page.handleInput(input)
       local delta=scrollDirection(input)
       if input:wasPressed("b") or input:wasPressed("start") then return back()
       elseif input:wasPressed("a") then confirm()
@@ -152,7 +177,8 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
         if input:wasPressed("left") then nextDetail(-1)
         elseif input:wasPressed("right") then nextDetail(1) end
       elseif page.mode=="list" then
-        if embedded and input:wasPressed("left") then return false end
+        -- Keep native page navigation, including Hoenn Contest Moves.
+        if embedded and (input:wasPressed("left") or hoenn and input:wasPressed("right")) then return false end
         if input:wasPressed("right") then openDetails() end
       end
       return true
@@ -254,17 +280,64 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
         for i,line in ipairs(page.brief) do text(line,8,114+(i-1)*13) end
       end
     end
+    local function drawOptions(top)
+      UI.frame(16,top/8,13,5)
+      for i,label in ipairs(options) do
+        local y=top+2+(i-1)*19
+        if i==page.choice then Window.cursorPx(131,y) end
+        text(label,142,y,nil,true)
+      end
+    end
+    local function drawHoenn(recipe,assign,first,cursor)
+      for row=0,3 do
+        local i,y=first+row,32+16*row
+        local move=lib.moves[page.rows[i]]
+        if move then
+          typeBadge(info.element(move,mon),87,y+2)
+          text(move.name,121,y,nil,UI.width(move.name,true)<=70)
+        else text("Empty",121,y) end
+        if i<=4 then icons.draw(slotIcon(i),202,y+3,20) end
+      end
+      outline(32+(cursor-first)*16,assign)
+      if page.mode=="options" then
+        UI.frame(11,14,18,5)
+        for i,label in ipairs(options) do
+          local y=114+(i-1)*19
+          text(label,121,y,nil,true)
+          if i==page.choice then
+            if rs then require("src.ui.game3.rs.menu_cursor").draw(96,y,128)
+            else Window.cursorPx(109,y) end
+          end
+        end
+      elseif assign then
+        local old=lib.moves[moves[page.slot]]
+        text("Set "..recipe.name,88,97,UI.white)
+        text(old==recipe and "Already here" or old and "Replaces "..old.name or "Empty slot",90,121)
+        text(old==recipe and "Choose a different slot." or "Confirm to assign",90,136,UI.blue)
+      else
+        if recipe then
+          text("STA "..loadout.costLabel(recipe.id),88,97,UI.white)
+          text("CD "..info.number(recipe.adaptation.cooldown).." s",145,97,UI.white)
+        end
+        right(page.cursor.."/"..#page.rows,232,97,UI.white)
+        for i,line in ipairs(page.brief) do
+          text(line,89,121+(i-1)*14)
+          if i==2 then break end
+        end
+      end
+    end
     function page.draw()
       local recipe=selected()
       if page.mode=="details" then return drawDetails(recipe) end
       local assign=page.mode=="assign"
       local first=assign and 1 or page.first
+      local cursor=assign and page.slot or page.cursor
+      if embedded and hoenn then return drawHoenn(recipe,assign,first,cursor) end
       -- Give the popup two whole rows so no clipped names peek out behind it.
       local top=page.mode=="options" and optionY()
       for row=1,4 do
         if not top or (row<=2)==(top==88) then drawRow(first+row-1,19+(row-1)*28) end
       end
-      local cursor=assign and page.slot or page.cursor
       if hoenn then
         local y=17+(cursor-first)*28
         local color=assign and {50,100,218} or {223,64,18}
@@ -284,12 +357,7 @@ return function(lib,loadout,usingKeys,summaries,UI,Stamina,info,bindings)
         center("Choose a slot",121,131,116,UI.blue)
         icons.line({slotIcon(1),"  ",slotIcon(2),"  ",slotIcon(3),"  ",slotIcon(4)},121,143,116)
       elseif top then
-        UI.frame(16,top/8,13,5)
-        for i,label in ipairs(options) do
-          local y=top+2+(i-1)*19
-          if i==page.choice then Window.cursorPx(131,y) end
-          text(label,142,y,nil,true)
-        end
+        drawOptions(top)
       else
         if recipe then
           text("{DPAD_RIGHT} Details",125,130,UI.blue)

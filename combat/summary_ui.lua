@@ -9,6 +9,10 @@ function UI.text(value,x,y,color,normal)
   Font.draw(value,x,y,{small=not normal,colors=color or Font.COLOR.NORMAL})
 end
 
+function UI.width(value,normal)
+  return Font.measure(value,{small=not normal})
+end
+
 function UI.right(value,x,y,color)
   UI.text(value,x-Font.measure(value,small),y,color)
 end
