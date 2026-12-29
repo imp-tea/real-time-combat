@@ -1,6 +1,11 @@
 -- Evaluate only the opening neighbourhood. A connected route may span
 -- thousands of tiles, but an exit several screens away cannot save a dodge.
-local S={}
+local S={fieldCutoff=70,arenaCutoff=73}
+-- A marginal field can keep the fight on the map. A generated arena can
+-- simply be rerolled, so keep the higher bar for those layouts.
+function S.accepts(report,cutoff)
+  return report.score>=cutoff and report.dodges>=3 and report.lanes>=1
+end
 -- Every bottleneck must lie on the first path. Remove each interior
 -- cell in turn and check whether a second approach still exists.
 local function alternatives(graph,parents,start,goal)
@@ -21,6 +26,51 @@ local function alternatives(graph,parents,start,goal)
   return true
 end
 
+local function localWalls(w,left,top,right,bottom)
+  local probe={w=w.w,h=w.h,walls={},solidBodies=w.solidBodies}
+  for _,wall in ipairs(w.walls) do
+    if wall.x<=right and wall.y<=bottom and wall.x+wall.w>=left and wall.y+wall.h>=top then
+      probe.walls[#probe.walls+1]=wall
+    end
+  end
+  return probe
+end
+
+local function directions(probe,x,y,r,len,sim,ground)
+  local dodge,lanes,axes=0,0,{}
+  for j=0,7 do
+    local dx,dy=math.cos(j*math.pi/4),math.sin(j*math.pi/4)
+    if not ground.walkBlocked(probe,x,y,dx*len,dy*len,r,sim) then
+      dodge=dodge+1;axes[j%4]=true
+    end
+    if not sim.wallTime(probe,x,y,dx*72,dy*72,1) then lanes=lanes+1 end
+  end
+  local turns=0
+  for _ in pairs(axes) do turns=turns+1 end
+  return dodge,lanes,turns
+end
+
+-- Re-rank reachable landings within three tiles of each original spot.
+-- The extra cost is in squared pixels, like the normal formation targets.
+-- Every chosen formation still has to pass the full field assessment.
+function S.nearby(w,sim,ground)
+  local probes={}
+  local len=w.rules.dodge.distance
+  return function(a,x,y,score)
+    if (x-a.x)^2+(y-a.y)^2>48^2 then return end
+    for _,b in ipairs(w.actors) do
+      if not b.withdrawn and b.team~=a.team and (x-b.x)^2+(y-b.y)^2<32^2 then return end
+    end
+    if not probes[a] then
+      local d=48+math.max(72,len)+a.r
+      probes[a]=localWalls(w,a.x-d,a.y-d,a.x+d,a.y+d)
+    end
+    local dodge,lanes=directions(probes[a],x,y,a.r,len,sim,ground)
+    if dodge<3 or lanes<1 then return end
+    return score+math.max(0,5-dodge)*24^2+math.max(0,3-lanes)*16^2
+  end
+end
+
 function S.rate(stage,w,sim,ground)
   local team=w.actors
   local n=#team
@@ -32,12 +82,7 @@ function S.rate(stage,w,sim,ground)
   local margin=math.max(72,w.rules.dodge.distance)+radius+16
   local left,right=ax*16-128-margin,ax*16+128+margin
   local top,bottom=ay*16-96-margin,ay*16+96+margin
-  local probe={w=w.w,h=w.h,walls={},solidBodies=w.solidBodies}
-  for _,wall in ipairs(w.walls) do
-    if wall.x<=right and wall.y<=bottom and wall.x+wall.w>=left and wall.y+wall.h>=top then
-      probe.walls[#probe.walls+1]=wall
-    end
-  end
+  local probe=localWalls(w,left,top,right,bottom)
   local function clear(x,y,dx,dy,r)
     return not ground.walkBlocked(probe,x,y,dx,dy,r,sim)
   end
@@ -82,17 +127,7 @@ function S.rate(stage,w,sim,ground)
       if distance<a.r+b.r+4 then return reject("crowded") end
       if a.team~=b.team then gap=math.min(gap,distance) end
     end
-    local dodge,lanes,axes=0,0,{}
-    for j=0,7 do
-      local dx,dy=math.cos(j*math.pi/4),math.sin(j*math.pi/4)
-      local len=w.rules.dodge.distance
-      if clear(a.x,a.y,dx*len,dy*len,a.r) then
-        dodge=dodge+1;axes[j%4]=true
-      end
-      if not sim.wallTime(probe,a.x,a.y,dx*72,dy*72,1) then lanes=lanes+1 end
-    end
-    local turns=0
-    for _ in pairs(axes) do turns=turns+1 end
+    local dodge,lanes,turns=directions(probe,a.x,a.y,a.r,w.rules.dodge.distance,sim,ground)
     if turns<2 then return reject("corridor") end
     minDodge,minLanes=math.min(minDodge,dodge),math.min(minLanes,lanes)
   end
@@ -102,7 +137,7 @@ function S.rate(stage,w,sim,ground)
   if gap<32 then return reject("point blank") end
   report.score=math.floor(30*math.min(1,#queue/target)+25*math.min(1,room/(target*.8))
     +25*math.min(1,minDodge/5)+12*math.min(1,minLanes/4)+8*math.min(1,gap/64))
-  report.ok=report.score>=73 and minDodge>=3 and minLanes>=1
+  report.ok=S.accepts(report,stage.layout and S.arenaCutoff or S.fieldCutoff)
   report.reason=report.ok and "open" or "limited movement"
   return report
 end

@@ -174,7 +174,7 @@ local function arrange(s,t,owners,hook,sim)
   return true
 end
 
-function V.choose(s,sim,region,ground,o,field)
+function V.choose(s,sim,region,ground,o,field,deploy)
   local mode=(s.session.modData.field_rush or {}).arenaMode
   local enabled=mode~="field" and not o.oldManTutorial
   local leader=enabled and not s.exhibition and not s.foeHalf and Layout.leader(profile.id,s.trainerId)
@@ -194,6 +194,21 @@ function V.choose(s,sim,region,ground,o,field)
     if not enabled then return safe,hook end
     s.fieldRating=safe and Space.rate(s.ground,s.world,sim,ground) or {ok=false,reason="placement",score=0}
     if s.fieldRating.ok then return true,hook end
+    -- Keep the trainers, map and opening paths' origins fixed. Retry only
+    -- ordinary encounters, never a scripted landing or a fishing cast.
+    if safe and not hook and not s.special and not s.staticNpc and (s.trainerId or s.method=="step") then
+      local stage=s.ground
+      stage.openingRank=Space.nearby(s.world,sim,ground)
+      local placed=deploy(s,sim,ground)
+      stage.openingRank=nil
+      if placed then
+        local retry=Space.rate(stage,s.world,sim,ground)
+        if retry.ok then
+          s.initialFieldRating,s.fieldRating=s.fieldRating,retry
+          return true
+        end
+      end
+    end
   end
   local owners=people(s,leader)
   if s.foeHalf and not (owners.first and owners.second) then return false end

@@ -62,6 +62,12 @@ return function(game)
   local w=s.world
   assert(w.actors[1].species==254 and w.actors[2].species==262)
   local lib=w.library
+  if os.getenv("RTB_CASE")=="arena-survey" then
+    s.finish("run")
+    U.wait(90)
+    assert(not out.active)
+    return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","arena_survey.lua"))(game,profile,lib)
+  end
   local read=function(file) return assert(love.filesystem.load("mods/field_rush/"..file..".lua"))() end
   local native=read("native_move")
   local cost=read("loadout")(lib,native).cost

@@ -116,6 +116,45 @@ function Arena.terrain.edges(walls,x,y,behavior)
   if C.isNorthBlocked(behavior) then walls[#walls+1]={x=x,y=y,w=16,h=1} end
   if C.isSouthBlocked(behavior) then walls[#walls+1]={x=x,y=y+15,w=16,h=1} end
 end
+local function deploy(s,sim,ground)
+  local stage,world=s.ground,s.world
+  local red=stage.trainer
+  -- Exclude unplaced actors from clearance tests. All party members walk
+  -- from the trainer. Every opponent walks from the placed lead.
+  for _,a in ipairs(world.actors) do a.withdrawn=true end
+  local lead=world.actors[1]
+  for _,a in ipairs(world.actors) do
+    local owner=s.pairTrainers and s.pairTrainers[a.id<=2 and 1 or 2] or stage.rival
+    local placed
+    if a.team==1 then
+      local x,y=red.x-33,red.y+(a.id==1 and 24 or -24)
+      if owner then
+        local dx,dy=owner.x-red.x,owner.y-red.y
+        local offset=s.double and (a.id==1 and .22 or -.22) or 0
+        x,y=red.x+dx*.3-dy*offset,red.y+dy*.3+dx*offset
+      end
+      placed=ground.placeLead(stage,world,a,x,y,sim)
+    elseif owner then
+      a.fieldTrainer=owner
+      placed=ground.placeSendOut(stage,world,a,owner,lead,sim)
+    else
+      local function rank(x,y)
+        local gap=(x-lead.x)^2+(y-lead.y)^2
+        if gap<32^2 or gap>112^2 then return end
+        return (x-red.x-33)^2+(y-red.y-(a.id==2 and 24 or -24))^2
+      end
+      placed=ground.placeWild(stage,world,a,sim,nil,not s.staticNpc and rank or nil)
+    end
+    if not placed then
+      for _,b in ipairs(world.actors) do b.withdrawn=nil end
+      return false
+    end
+    a.withdrawn=nil
+    if a.team==2 then a.facing=sim.facing(lead.x-a.x,lead.y-a.y) end
+  end
+  return true
+end
+
 local function field(s,sim,region,ground,o)
   local world=s.world
   local id=s.session.map
@@ -203,43 +242,10 @@ local function field(s,sim,region,ground,o)
   end
   stage.dry=nil
   stage.staticNpc=s.staticNpc
-  -- Exclude unplaced actors from clearance tests. All party members walk
-  -- from the trainer. Every opponent walks from the placed lead.
-  for _,a in ipairs(world.actors) do a.withdrawn=true end
-  local lead=world.actors[1]
-  for _,a in ipairs(world.actors) do
-    local owner=s.pairTrainers and s.pairTrainers[a.id<=2 and 1 or 2] or stage.rival
-    local placed
-    if a.team==1 then
-      local x,y=red.x-33,red.y+(a.id==1 and 24 or -24)
-      if owner then
-        local dx,dy=owner.x-red.x,owner.y-red.y
-        local offset=s.double and (a.id==1 and .22 or -.22) or 0
-        x,y=red.x+dx*.3-dy*offset,red.y+dy*.3+dx*offset
-      end
-      placed=ground.placeLead(stage,world,a,x,y,sim)
-    elseif owner then
-      a.fieldTrainer=owner
-      placed=ground.placeSendOut(stage,world,a,owner,lead,sim)
-    else
-      local function rank(x,y)
-        local gap=(x-lead.x)^2+(y-lead.y)^2
-        if gap<32^2 or gap>112^2 then return end
-        return (x-red.x-33)^2+(y-red.y-(a.id==2 and 24 or -24))^2
-      end
-      placed=ground.placeWild(stage,world,a,sim,nil,not s.staticNpc and rank or nil)
-    end
-    if not placed then
-      for _,b in ipairs(world.actors) do b.withdrawn=nil end
-      return false
-    end
-    a.withdrawn=nil
-    if a.team==2 then a.facing=sim.facing(lead.x-a.x,lead.y-a.y) end
-  end
-  return true
+  return deploy(s,sim,ground)
 end
 function Arena.build(s,sim,region,ground,o)
-  return Venue.choose(s,sim,region,ground,o,field)
+  return Venue.choose(s,sim,region,ground,o,field,deploy)
 end
 function Arena.close(s)
   s.closed=true

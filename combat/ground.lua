@@ -328,6 +328,9 @@ local function walkToSpawn(stage,world,actor,sim,radius,stride,rankLanding,origi
     end
     if free and rankLanding then
       local score=rankLanding(node.x,node.y,step,preferredDistance)
+      if score and stage.openingRank and (not preferredDistance or score<preferredDistance) then
+        score=stage.openingRank(actor,node.x,node.y,score)
+      end
       if score and (not preferredDistance or score<preferredDistance) then
         preferred,preferredDistance=node,score
       end
@@ -472,6 +475,7 @@ end
 function Ground.placeWild(stage,world,actor,sim,hook,preferredLanding)
   if not hook then
     if preferredLanding and placeReachableWild(stage,world,actor,sim,preferredLanding) then return true end
+    if stage.openingRank then return false end
     return placeReachableWild(stage,world,actor,sim)
   end
   local function rank(water)

@@ -15,6 +15,14 @@ package.loaded["src.world.game3.Follower"]={}
 local sim=read("kernel").sim
 local ground=read("ground")
 local layout,space=read("arena_layout"),read("arena_space")
+for score=69,73 do
+  local rating={score=score,dodges=3,lanes=1}
+  assert(space.accepts(rating,space.fieldCutoff)==(score>=70))
+  assert(space.accepts(rating,space.arenaCutoff)==(score>=73))
+end
+assert(not space.accepts({score=85,dodges=2,lanes=3},space.fieldCutoff))
+assert(not space.accepts({score=85,dodges=5,lanes=0},space.fieldCutoff))
+print("PASS field and arena thresholds, dodge and firing lane minimums")
 local venue=read("arena_stage",layout,space,{find=function()return {graphicsId=8}end})
 local env,shore
 local C=package.loaded[prefix.."collision"]
@@ -230,3 +238,40 @@ path(lead,trainer)
 field.passable={[3*12+2]=true}
 assert(not ground.placeLead(field,world,lead,120,56,sim))
 print("PASS reachable send-outs, wild spawns, restricted tiles and surf access")
+
+-- The original pair is too close together. Automatic may adjust the
+-- opening once. Field only and scripted encounters must not.
+local function closePair(mode,special)
+  local t={x=88,y=88,r=6,trainerCrossing=true}
+  local a={x=120,y=88,r=6,team=1,hp=10,id=1}
+  local b={x=136,y=88,r=6,team=2,hp=10,id=2}
+  local g={columns=16,rows=14,passable={},trainer=t}
+  for i=0,16*14-1 do g.passable[i]=true end
+  local w={w=256,h=224,actors={a,b},walls={},solidBodies={t},rules={dodge={distance=40}}}
+  local s={ground=g,world=w,method="step",special=special,foes={{}},
+    session={map="route",modData={field_rush={arenaMode=mode}}}}
+  local calls=0
+  local function retry()
+    calls=calls+1
+    assert(g.openingRank and not g.openingRank(a,184,88,0))
+    b.withdrawn=true
+    assert(ground.placeLead(g,w,a,120,88,sim))
+    b.withdrawn=nil
+    assert(ground.placeWild(g,w,b,sim,nil,function(x,y)return (x-136)^2+(y-88)^2 end))
+    return true
+  end
+  assert(venue.choose(s,sim,nil,ground,{},function()return true end,retry))
+  assert(not g.openingRank)
+  if mode=="field" then assert(calls==0 and not s.ground.layout and not s.fieldRating)
+  elseif special then assert(calls==0 and s.ground.layout)
+  else
+    assert(calls==1 and not s.ground.layout and s.initialFieldRating.reason=="point blank")
+    assert(s.fieldRating.ok and s.fieldRating.gap>=32)
+    assert(a.spawnPath[1].x==t.x and b.spawnPath[1].x==a.x)
+  end
+end
+theme="route"
+closePair("auto")
+closePair("field")
+closePair("auto",true)
+print("PASS nearby opening retry and preservation of explicit or scripted placement")

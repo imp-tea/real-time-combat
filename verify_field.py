@@ -10,8 +10,9 @@ import uuid
 from pack_field import OUTPUT, check_engine
 
 ROOT = Path(__file__).resolve().parent
-GEN3_CASES = ("gen3", "upgraded", "arenas", "regression")
-CASES = (*GEN3_CASES, "arena-fish", "arena-pack", "arena-double", "auto-legend", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
+GEN3_DEFAULTS = ("gen3", "upgraded", "arenas", "regression")
+GEN3_CASES = (*GEN3_DEFAULTS, "arena-survey")
+CASES = (*GEN3_DEFAULTS, "arena-fish", "arena-pack", "arena-double", "auto-legend", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
          "paired", "solo", "challenge", "safari",
@@ -130,7 +131,7 @@ if __name__ == "__main__":
     selection.add_argument("--demo", action="store_true", help="Keep a new, separate Route 1 practice profile")
     selection.add_argument("--doubles-demo", action="store_true", help="Keep a separate Route 8 practice profile")
 
-    selection.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
+    selection.add_argument("--cases", choices=(*CASES, "arena-survey"), nargs="+", default=CASES)
     if sys.platform != "darwin":
         parser.error("The temporary profile paths are specific to macOS.")
     args = parser.parse_args()
@@ -138,7 +139,7 @@ if __name__ == "__main__":
         parser.error("--upgrade-from requires --reference with v0.9.0 data")
     if args.game != "firered":
         if args.cases == CASES:
-            args.cases = GEN3_CASES
+            args.cases = GEN3_DEFAULTS
         if args.demo or args.doubles_demo or args.reference or not set(args.cases).issubset(GEN3_CASES):
-            parser.error("Use gen3, upgraded, arenas or regression for other games. The practice profiles and legacy tests use FireRed maps.")
+            parser.error(f"Use {', '.join(GEN3_CASES)} for other games. The practice profiles and legacy tests use FireRed maps.")
     verify(args)
