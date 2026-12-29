@@ -2,7 +2,7 @@
 
 The checked-in download in `dist/` works as soon as the repository is public on `main`. The version tag is a separate publishing step for GitHub Releases and the engine's update checker. Never attach the local `combat.rtc`, ROMs, saves, screenshots or a ZIP from an older private build.
 
-1. Check the [latest stable engine](https://github.com/bryanthaboi/gen1recomp/releases/latest). When upgrading, review battle and rendering changes, then update the engine pin in `pack_field.py`, the manifest's `game_version`, the manifest test, the workflow checkout and the guides together. Leave upstream files untouched.
+1. Check the [latest stable engine](https://github.com/bryanthaboi/gen1recomp/releases/latest). When upgrading, review battle and rendering changes, then update the list of tested engine revisions in `pack_field.py`, the manifest's `game_version`, the manifest test, the workflow checkout and the guides together. Leave upstream files untouched.
 2. Set the mod version in `field_rush/manifest.json`. Keep the internal ID `field_rush` so the launcher can update existing installations. Update download links, installation instructions and the two explicit exceptions in `.gitignore`. Check the version fingerprint in `field_rush/import/cache.lua` when changing the cache format.
 3. Build with a clean checkout, audit both copies and follow the [integration checks](guide.md#build-and-verify-locally). The package tests compare the ZIP contents with the source files. Only the data and gameplay tests require local games. Generate the private reference using the [comparison instructions](guide.md#compare-with-kanto-rush) first or omit `--reference` to run without the extra comparison.
 

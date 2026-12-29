@@ -4,7 +4,7 @@
   "version": "0.9.4",
   "api": 3,
   "github": "imp-tea/real-time-combat",
-  "game_version": "0.4.20",
+  "game_version": "0.4.20 || 0.4.21",
   "games": ["firered", "leafgreen", "ruby", "sapphire", "emerald"],
   "entry": "main.lua",
   "category": "MECHANIC",
@@ -20,5 +20,5 @@
     "size": 33554432,
     "md5": "2100cf6f17e12cd34f1513647dfa506b"
   }],
-  "description": "Fight in real time in Kanto and Hoenn with Kanto Rush combat. Use a separate save. Requires gen1recomp v0.4.20."
+  "description": "Fight in real time in Kanto and Hoenn with Kanto Rush combat. Use a separate save. Supports gen1recomp v0.4.20 and v0.4.21."
 }

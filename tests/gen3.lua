@@ -101,6 +101,9 @@ return function(game)
   U.wait(20)
   assert(w.time>0 and s.paintCamera and out.active==s and not s.failed,tostring(s.failed))
   assert(a.moves[1]=="254:MOVE_LEAF_BLADE",a.moves[1])
+  if os.getenv("RTB_CASE")=="upgraded" then
+    return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","upgraded_moves.lua"))(game,s,U)
+  end
   b.hp,b.maxHP=4000,4000
   b.x,b.y=a.x+22,a.y
   a.cooldowns[a.moves[1]]=0

@@ -10,8 +10,12 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
-ENGINE_VERSION = "0.4.20"
-REVISION = "ed201a9c35ca04aea5cc5cbd255173ede3058e1c"
+# Both revisions supply the same stock opponent constructor.
+ENGINE_REVISIONS = {
+    "0.4.20": "ed201a9c35ca04aea5cc5cbd255173ede3058e1c",
+    "0.4.21": "771e78ace83c56de49dad7b1cf83ac0a7b48d9b0",
+}
+ENGINE_VERSION = " || ".join(ENGINE_REVISIONS)
 MANIFEST = json.loads((ROOT / "field_rush/manifest.json").read_text(encoding="utf-8"))
 # Keep the original manifest ID for launcher updates, saves and ROM imports.
 OUTPUT = ROOT / "build" / f"real-time-combat-{MANIFEST['version']}.zip"
@@ -22,8 +26,8 @@ def check_engine(engine):
     def git(*args):
         return subprocess.check_output(["git", "-C", engine, *args], text=True).strip()
 
-    if git("rev-parse", "HEAD") != REVISION or git("status", "--porcelain"):
-        raise RuntimeError(f"Expected clean gen1recomp v{ENGINE_VERSION} ({REVISION})")
+    if git("rev-parse", "HEAD") not in ENGINE_REVISIONS.values() or git("status", "--porcelain"):
+        raise RuntimeError(f"Expected a clean gen1recomp checkout matching {ENGINE_VERSION}")
 
 
 def stock_foe(engine):

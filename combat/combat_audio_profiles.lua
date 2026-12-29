@@ -1,4 +1,4 @@
--- Apply the Kanto Rush cue rules to the host's own FireRed animation pack.
+-- Apply the Kanto Rush cue rules to the active game's animation pack.
 local library, nativeMove = ...
 local pack = assert(require("src.core.game3.battle.anim").preloadPack())
 local pilot = {
@@ -6,6 +6,22 @@ local pilot = {
   THUNDER_WAVE=true,
 }
 local curated = {
+  SWORDS_DANCE={184,184}, GROWTH={195,195}, BELLY_DRUM={178,178}, BULK_UP={207,207},
+  AGILITY={128,128}, FOCUS_ENERGY={206,206}, CALM_MIND={204,204}, COSMIC_POWER={236,236},
+  RECOVER={188,188}, SOFTBOILED={218,218}, MORNING_SUN={221,221}, MOONLIGHT={204,204},
+  REFRESH={161,161}, REST={190,190}, WISH={199,199}, RECYCLE={217,217},
+  PROTECT={200,200}, DETECT={202,202}, COUNTER={115,132}, MIRROR_COAT={201,214},
+  BARRIER={201,201}, REFLECT={200,200}, LIGHT_SCREEN={204,204}, SAFEGUARD={188,188},
+  HARDEN={113,113}, DEFENSE_CURL={137,137}, AMNESIA={179,179}, MEDITATE={206,206},
+  SHARPEN={184,184}, RAGE={187,187}, MINIMIZE={197,197}, TELEPORT={196,196},
+  LEER={185,237}, GLARE={193,131}, SCARY_FACE={182,237}, MEAN_LOOK={189,163},
+  FORESIGHT={203,202}, TICKLE={122,117}, YAWN={230,118}, WHIRLWIND={125,126},
+  ATTRACT={219,220}, CHARM={205,238}, LOVELY_KISS={204,230}, SWEET_KISS={188,237},
+  SWAGGER={186,187}, SWEET_SCENT={229,229}, SMOKESCREEN={161,152}, FLASH={185,185},
+  BLOCK={168,113}, DISABLE={202,163}, ENCORE={215,216}, IMPRISON={201,149},
+  LOCK_ON={203,203}, MIND_READER={202,202}, ODOR_SLEUTH={125,125}, PSYCH_UP={193,232},
+  CAMOUFLAGE={183,183}, DOUBLE_TEAM={128,128}, ENDURE={207,207}, SUBSTITUTE={217,217},
+  PAIN_SPLIT={173,172}, PERISH_SONG={166,166}, CURSE={114,114}, SPLASH={160,117},
   TACKLE={136,132}, RETURN={153,127}, FRUSTRATION={164,132}, FACADE={152,186},
   ENDEAVOR={160,133}, COVET={205,129}, STOCKPILE={203,203}, SPIT_UP={145,186},
   SWALLOW={114,114}, CRABHAMMER={153,116}, CLAMP={121,149}, CONSTRICT={121,163},
@@ -92,7 +108,7 @@ for name, row in pairs(recipes) do
     end
     p.release = launch and cue(launch) or "scratch_swing"
     p.release_gain = launch and .24 or .15
-    if kind ~= "self" or name == "VITAL_THROW" then
+    if kind ~= "self" or name == "VITAL_THROW" or name == "COUNTER" or name == "MIRROR_COAT" then
       p.impact, p.impact_gain = cue(hit), .30
     end
     if row.adaptation.channel then

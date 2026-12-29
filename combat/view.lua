@@ -329,7 +329,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             drawClip(clips[string.format('body.%03d.07',sub.species)],sub.facing,0,x,y,false,.85*fade,nil,actor.shiny,appearance(actor))
           end)
         end
-        if actor.statuses.barrier then
+        if not fx and actor.statuses.barrier then
           add(actor.x,actor.y,function(x,y)
             g.setColor(.55,.9,1,.72)
             for layer=1,(actor.statuses.barrier.layers or 2) do
@@ -380,7 +380,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             g.pop()
           end,actor.y+1)
         end
-        add(actor.x,actor.y,function(x,y)complexMoves.drawActor(w,actor,x,y,fx);statusTiming.drawActor(w,actor,x,y);shotMoves.drawActor(w,actor,x,y,emitters.offset,fx)end,actor.y+1)
+        add(actor.x,actor.y,function(x,y)complexMoves.drawActor(w,actor,x,y,fx);statusTiming.drawActor(w,actor,x,y,fx);shotMoves.drawActor(w,actor,x,y,emitters.offset,fx)end,actor.y+1)
       end end
       for _,f in ipairs(w.finishers or {})do
         if not (fx and (flames.isRing(f) or f.kind=='frenzy')) then
@@ -398,7 +398,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         floor.kind='combat_ground';floor.fixedPriority,floor.priority,floor.subpriority=true,2,math.huge
       end
       for _,zone in ipairs(w.combatZones or {})do
-        if not (fx and flames.isRing(zone)) then
+        if not (fx and (flames.isRing(zone) or zone.kind=="scent_patch")) then
           local floor=add(zone.x,zone.y-zone.emitterY,function(x,y)zoneMoves.draw(w,zone,x,y)end,-math.huge)
           floor.kind='combat_ground';floor.fixedPriority,floor.priority,floor.subpriority=true,2,math.huge
         end
@@ -466,7 +466,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     if battleFlow and s.tFlow and showEffects then
       for _,a in ipairs(w.actors)do
         local c=a.attack;local r=c and kernel.sim.config(lib.moves[c.key]).revision
-        if c and not c.released and(r=='flow_mean'or r=='flow_trick')then add(a.x,a.y,function(x,y)battleFlow.drawMarker(s,'lane',{actor=a,cast=c},x,y)end,a.y-.01)end
+        if c and not c.released and(r=='flow_trick' or not fx and r=='flow_mean')then add(a.x,a.y,function(x,y)battleFlow.drawMarker(s,'lane',{actor=a,cast=c},x,y)end,a.y-.01)end
       end
       for _,v in ipairs(s.tFlow.vortices)do
         if fx then dragonMoves.vortex(v,add)
@@ -482,7 +482,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         for _,a in ipairs({p.owner,p.target})do add(a.x,a.y,function(x,y)battleFlow.drawMarker(s,'trick',p,x,y)end,a.y-.01)end
       end
       for _,a in ipairs(w.actors)do
-        local kind=a.statuses.t_mean and 'mean'or a.statuses.t_follow and 'follow'
+        local kind=not fx and a.statuses.t_mean and 'mean'or a.statuses.t_follow and 'follow'
         if kind then add(a.x,a.y,function(x,y)battleFlow.drawMarker(s,kind,a,x,y)end,a.y+.01)end
         if a.statuses.t_help then add(a.x,a.y,function(x,y)g.setColor(1,.85,.38,.65);g.ellipse('line',x,y,10,4)end,a.y-.01)end
       end
@@ -551,6 +551,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         local material=moving and transfer.pose(moving)
         local alpha=s.cut and actor==(s.cut.actor or w.actors[2])and cinematic.enemyAlpha(s.cut)or 1
         if actor.id==1 then alpha=1-cinematic.returnProgress(s.cut) end
+        if fx and not material and actor.statuses.camouflage and not actor.statuses.scented then alpha=alpha*.66 end
         if actor.id==2 and s.ghostOpacity then
           towerGhost.draw(s,x,y)
           alpha=alpha*(1-s.ghostOpacity)
@@ -613,8 +614,22 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         local dodging=kernel.sim.dodgeInvulnerable(w,actor) and math.floor(actor.dodge.age/.045)%2==0
         local tint,dx,dy=impact.pose(actor,s.age)
         if fx and actor.attack and not material then
-          local shiftX,shiftY
-          if moveArt.FIGHTING.replacesContact(actor.attack.key) then
+          local shiftX,shiftY,facing
+          if moveArt.RALLY.replaces(actor.attack.key) then
+            shiftX,shiftY,facing=moveArt.RALLY.pose(actor.attack)
+          elseif moveArt.REMEDY.replaces(actor.attack.key) then
+            shiftX,shiftY=moveArt.REMEDY.pose(actor.attack)
+          elseif moveArt.DISCIPLINE.replaces(actor.attack.key) then
+            shiftX,shiftY,facing=moveArt.DISCIPLINE.pose(actor.attack)
+          elseif moveArt.PRESSURE.replaces(actor.attack.key) then
+            shiftX,shiftY=moveArt.PRESSURE.pose(actor.attack)
+          elseif moveArt.ALLURE.replaces(actor.attack.key) then
+            shiftX,shiftY=moveArt.ALLURE.pose(actor.attack)
+          elseif moveArt.FEINT.replaces(actor.attack.key) then
+            shiftX,shiftY=moveArt.FEINT.pose(actor.attack)
+          elseif moveArt.VEIL.replaces(actor.attack.key) then
+            shiftX,shiftY=moveArt.VEIL.pose(actor.attack)
+          elseif moveArt.FIGHTING.replacesContact(actor.attack.key) then
             shiftX,shiftY,age,dir=moveArt.FIGHTING.pose(actor,age,dir)
           elseif moveArt.WATER.replaces(actor.attack.key) then
             shiftX,shiftY=moveArt.WATER.pose(actor)
@@ -622,7 +637,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             shiftX,shiftY=moveArt.NORMAL.pose(actor)
           end
           dx,dy=dx+shiftX,dy+shiftY
-          local facing,lift=moveArt.NORMAL.idlePose(actor,clip)
+          local lift=0
+          if not facing then facing,lift=moveArt.NORMAL.idlePose(actor,clip) end
           if facing then
             clip,age,loop,dir=clips[string.format("body.%03d.07",actor.species)],actor.attack.age,true,facing
             dy=dy-lift
@@ -868,7 +884,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       end
     end
     for _,actor in ipairs(w.actors)do
-      if actor.hp>0 and not actor.withdrawn and actor.statuses.reflect then
+      if not fx and actor.hp>0 and not actor.withdrawn and actor.statuses.reflect then
         add(actor.x+actor.hurtX,actor.y+actor.hurtY,function(x,y)mistyStats.drawReflect(actor,x,y)end,actor.y+1)
       end
     end
@@ -896,7 +912,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       end) end
     end
     for _,f in ipairs(w.trickFX or {})do
-      if not (fx and (f.kind=="silver" or f.kind=="silver_return")) then
+      if not (fx and (f.kind=="silver" or f.kind=="silver_return" or f.kind=="decoy")) then
         add(f.x,f.y,function(x,y)trickMoves.drawFX(f,x,y)end)
       end
     end
@@ -924,7 +940,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       end,w.h+.1)
     end
     for _,actor in ipairs(w.actors)do
-      if actor.hp>0 and not actor.withdrawn and actor.statuses.light_screen then
+      if not fx and actor.hp>0 and not actor.withdrawn and actor.statuses.light_screen then
         add(actor.x+actor.hurtX,actor.y+actor.hurtY,function(x,y)zoneMoves.drawScreen(actor,x,y)end,actor.y+1)
       end
     end
@@ -932,7 +948,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       add(link.owner.x,link.owner.y+link.owner.hurtY,function(x,y)setupMoves.drawLink(w,link,x,y)end,w.h)
     end
     for _,effect in ipairs(w.setupFX or {})do
-      if not (fx and (effect.kind=='sound' or effect.kind=='spin' or effect.kind=='powder' and effect.sleep)) then
+      if not (fx and (effect.kind=='sound' or effect.kind=='spin' or effect.kind=='focus' or effect.kind=='powder' and effect.sleep)) then
         local x,y=effect.x,effect.y
         if effect.target then x,y=effect.target.x+effect.target.hurtX,effect.target.y+effect.target.hurtY end
         add(x,y,function(px,py)setupMoves.drawFX(effect,px,py)end)
@@ -1086,6 +1102,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       p.fxX,p.fxY=px,py
       add(px,py+arc,function(x,y)
         local art=fx and moveArt[recipe.move_type]
+        if fx and p.attack and p.attack.reflectedHP and moveArt.GUARD.shot(p,x,y-arc) then return end
+        if fx and moveArt.ALLURE.shot(s,p,x,y-arc,progress) then return end
         if art and art.shot(s,p,x,y-arc,progress) then return end
         if p.shockwave then
           g.setColor(1,.95,.65,.9);g.setLineWidth(2);local angle=math.atan2(p.dy,p.dx)
@@ -1158,10 +1176,15 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       local key=e.precastKey or e.impactKey or e.releaseKey
       if e.contactKey and (moveArt.NORMAL.replacesContact(e.contactKey) or moveArt.FIGHTING.replacesContact(e.contactKey) or moveArt.WATER.replaces(e.contactKey)) then key=e.contactKey end
       if e.statusKey and (moveArt.PSYCHIC.replaces(e.statusKey) or moveArt.NORMAL.replaces(e.statusKey) or moveArt.FIGHTING.replaces(e.statusKey) or moveArt.WATER.replaces(e.statusKey)) then key=e.statusKey end
-      if not key and e.chargeKey and (moveArt.FLYING.replaces(e.chargeKey) or moveArt.FIGHTING.replaces(e.chargeKey)) then key=e.chargeKey end
+      if not key and e.chargeKey and (moveArt.FLYING.replaces(e.chargeKey) or moveArt.FIGHTING.replaces(e.chargeKey)
+        or moveArt.REMEDY.replaces(e.chargeKey)) then key=e.chargeKey end
       local recipe=key and lib.moves[key]
       local art=recipe and moveArt[recipe.move_type]
-      if age and not (fx and (art and art.replaces(key) or flames.isImpact(e) or steelMoves.replaces(e.precastKey or e.impactKey)
+      local source=key or e.chargeKey or e.contactKey or e.statusKey
+      if age and not (fx and (art and art.replaces(key) or moveArt.RALLY.replaces(key) or moveArt.REMEDY.replaces(key)
+        or source and (moveArt.GUARD.replaces(source) or moveArt.DISCIPLINE.replaces(source) or moveArt.PRESSURE.replaces(source)
+          or moveArt.ALLURE.replaces(source) or moveArt.FEINT.replaces(source) or moveArt.VEIL.replaces(source))
+        or flames.isImpact(e) or steelMoves.replaces(e.precastKey or e.impactKey)
         or dragonMoves.replaces(key))) then
         local ex,ey=emitters.offset(e.emission,0)
         add(e.x+ex,e.y+ey,function(x,y)
@@ -1240,7 +1263,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       g.rectangle("fill",0,0,width,height)
     end
     if s.world.flashUntil and s.world.flashUntil>s.world.time then
-      g.setColor(1,1,1,.92*math.min(1,(s.world.flashUntil-s.world.time)/.16))
+      g.setColor(1,1,.91,.92*math.min(1,(s.world.flashUntil-s.world.time)/.16))
       g.rectangle("fill",0,0,width,height)
     end
     local message=cinematic.message(s)

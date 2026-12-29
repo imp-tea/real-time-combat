@@ -21,6 +21,8 @@ REQUIRED = {
     "rules.json", "import/cache.lua", "import/rom.lua", "import/bodies.lua",
     "import/shiny.lua", "import/recipes.lua", "import/effects.lua", "import/variants.lua",
     "import/encode.lua", "import/fitting.lua", "import/moves.lua",
+    "move_art.lua", "rally_moves.lua", "recovery_moves.lua", "guard_moves.lua",
+    "discipline_moves.lua", "pressure_moves.lua", "allure_moves.lua", "feint_moves.lua", "veil_moves.lua",
 }
 
 

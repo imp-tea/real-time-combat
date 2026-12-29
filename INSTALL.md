@@ -1,6 +1,8 @@
 # Install Real Time Combat 0.9.4
 
-Use [gen1recomp v0.4.20](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.20) and your own uncompressed copies of an English **FireRed, LeafGreen, Ruby, Sapphire or Emerald** ROM supported by the engine and **Pokémon Mystery Dungeon Red Rescue Team** (USA/Australia, 32 MiB). Both game files stay on your device.
+Version 0.9.4 brings [64 move upgrades](https://github.com/imp-tea/real-time-combat/blob/v0.9.4/docs/guide.md#move-upgrades-in-094) from Kanto Rush. Watch for the new windups, guard reactions and healing effects. Use Swords Dance to cut webs or jump from water with Splash to put out a nearby fire.
+
+Use [gen1recomp v0.4.21](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.21) or v0.4.20. You need your own uncompressed copies of an English **FireRed, LeafGreen, Ruby, Sapphire or Emerald** ROM supported by the engine and **Pokémon Mystery Dungeon Red Rescue Team** (USA/Australia, 32 MiB). Both game files stay on your device.
 
 1. Import your game in the launcher. Skip this step if it is already playable.
 2. Keep `real-time-combat-0.9.4.zip` intact. Choose **Mods → Import mod .zip** and select that file. If you already have Real Time Combat, replace the installed version.
@@ -11,7 +13,7 @@ Use [gen1recomp v0.4.20](https://github.com/bryanthaboi/gen1recomp/releases/tag/
 
 ## Updating or troubleshooting
 
-- **Upgrading from 0.9.1 through 0.9.3** — Replace the mod in step 2. Skip step 3 if Red Rescue Team is already listed as imported. Your controls and move assignments carry over.
+- **Upgrading from 0.9.1 through 0.9.3** — Replace the mod in step 2. Skip step 3 if Red Rescue Team is already listed as imported. Your controls and move assignments carry over. The mod rebuilds its combat data once per game for the new move rules.
 - **Upgrading from 0.9.0** — Keep your saves and choose the Red Rescue Team ROM in step 3. You can skip the old builder and `combat.rtc` entirely.
 - **Already imported PMD for another mod** — Select the ROM once for Real Time Combat too. The shared sprite pack omits attack effects and move data.
 - **The launcher asks for combat.rtc** — Verify that the installed mod says 0.9.4. Import the release ZIP above and accept replacement.

@@ -1,6 +1,6 @@
 # Real Time Combat
 
-Fight on the overworld in Kanto and Hoenn. Move, aim, dodge and switch Pokémon while your opponents do the same. This standalone mod brings [Kanto Rush](https://github.com/imp-tea/kanto-rush) combat to [gen1recomp v0.4.20](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.20). Your game still handles the story, party and saves.
+Fight on the overworld in Kanto and Hoenn. Move, aim, dodge and switch Pokémon while your opponents do the same. This standalone mod brings [Kanto Rush](https://github.com/imp-tea/kanto-rush) combat to [gen1recomp v0.4.21](https://github.com/bryanthaboi/gen1recomp/releases/tag/v0.4.21). Your game still handles the story, party and saves.
 
 **[Download Real Time Combat 0.9.4](https://github.com/imp-tea/real-time-combat/raw/refs/heads/main/dist/real-time-combat-0.9.4.zip)** · [SHA-256](dist/real-time-combat-0.9.4.zip.sha256) · [Installation](INSTALL.md) · [Player guide](docs/guide.md)
 
@@ -20,13 +20,15 @@ Choose **FireRed, LeafGreen, Ruby, Sapphire or Emerald**. You need your own unco
 
 See the [full controls](docs/guide.md#field-controls), [teaching rules](docs/guide.md#tms-hms-and-tutors) and [special encounters](docs/guide.md#special-encounters).
 
-## Gen 3 playtest
+## New in 0.9.4
 
-This build adds 135 Hoenn fighters and 29 field moves, including Leaf Blade, Blaze Kick, Muddy Water, Assist, Bide, Magic Coat and Nature Power. The same Red Rescue Team import supplies all five games. Castform changes appearance in sun, rain and hail. Kanto retains its custom boss teams. Hoenn uses native trainer parties and keeps the opening rescue and catching tutorial turn-based. The engine handles the Safari Zone in every game. See [game coverage](docs/guide.md#game-coverage) for move and form limits.
+[64 moves](docs/guide.md#move-upgrades-in-094) have new animations and sound effects from Kanto Rush. Defense Curl doubles the power of the first roll in Rollout, Swords Dance cuts webs, and Splash can carry water to your landing. Leech Life also sends orbs back to the attacker only when it restores HP.
+
+The mod supports all 386 Pokémon and includes Leaf Blade, Blaze Kick, Muddy Water, Assist, Bide, Magic Coat and Nature Power. The same Red Rescue Team import supplies all five games. Castform changes appearance in sun, rain and hail. Kanto retains its custom boss teams. Hoenn uses native trainer parties and keeps the opening rescue and catching tutorial turn-based. The engine handles the Safari Zone in every game. See [game coverage](docs/guide.md#game-coverage) for move and form limits.
 
 ## Compatibility
 
-- The mod uses API 3 and requests `engine_internals` to take over supported battles. It targets v0.4.20 and leaves the engine files untouched.
+- The mod uses API 3 and requests `engine_internals` to take over supported battles. It supports v0.4.20 and v0.4.21 and leaves the engine files untouched.
 - Use the default flat renderer. Papermon HD-2D can clip fighters. Other mods that replace battle startup, the Summary screen, audio playback or item 500 may conflict.
 - Link battles, external partners and unsupported encounters remain turn-based. The field library covers all 386 species through Gen 3. This does not change which Pokémon appear in the wild. See the [remaining limitations](docs/guide.md#remaining-gaps).
 - The new ZIP name does not change your saves, passives or controls. Back up valuable saves before testing.

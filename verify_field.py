@@ -10,7 +10,8 @@ import uuid
 from pack_field import OUTPUT, check_engine
 
 ROOT = Path(__file__).resolve().parent
-CASES = ("gen3", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
+GEN3_CASES = ("gen3", "upgraded")
+CASES = (*GEN3_CASES, "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
          "paired", "solo", "challenge", "safari",
@@ -89,7 +90,7 @@ def verify(args):
         failures = []
         for name in cases:
             try:
-                driver = "gen3.lua" if name == "gen3" else "field.lua"
+                driver = "gen3.lua" if name in GEN3_CASES else "field.lua"
                 launch(name, POKEPORT_DRIVER=str(ROOT/"tests"/driver), RTB_CASE=name)
             except (RuntimeError, subprocess.TimeoutExpired) as error:
                 if keep or not args.keep_going:
@@ -136,7 +137,8 @@ if __name__ == "__main__":
     if args.upgrade_from and not args.reference:
         parser.error("--upgrade-from requires --reference with v0.9.0 data")
     if args.game != "firered":
-        if args.demo or args.doubles_demo or args.reference or args.cases not in (CASES, ["gen3"]):
-            parser.error("Use the gen3 case for other games. The practice profiles and legacy tests use FireRed maps.")
-        args.cases = ["gen3"]
+        if args.cases == CASES:
+            args.cases = GEN3_CASES
+        if args.demo or args.doubles_demo or args.reference or not set(args.cases).issubset(GEN3_CASES):
+            parser.error("Use gen3 or upgraded for other games. The practice profiles and legacy tests use FireRed maps.")
     verify(args)

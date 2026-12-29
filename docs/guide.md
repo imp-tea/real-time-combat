@@ -1,6 +1,6 @@
 # Real Time Combat 0.9.4 for Gen 3
 
-[Install the mod](../INSTALL.md) with gen1recomp v0.4.20. Use a separate save slot. Give the mod your Red Rescue Team `.gba` through **Imported files**. The game prepares graphics and combat records locally on first launch, with automatic resume.
+[Install the mod](../INSTALL.md) with gen1recomp v0.4.21 or v0.4.20. Use a separate save slot. Give the mod your Red Rescue Team `.gba` through **Imported files**. The game prepares graphics and combat records locally on first launch, with automatic resume.
 
 ## Game coverage
 
@@ -8,9 +8,33 @@ Choose FireRed, LeafGreen, Ruby, Sapphire or Emerald in the launcher. Import Red
 
 All five games can use fighters from National Dex 1–386. The mod leaves encounter tables, starter choices and availability in the hands of the game and other mods. A FireRed party can use a Hoenn Pokémon without installing another game. The importer uses the active game's native species IDs for the portrait palettes, evolutions and compatible tutor moves. It selects Deoxys's Attack form in FireRed, Defense in LeafGreen, Speed in Emerald and Normal in Ruby and Sapphire. Castform’s field animations and HUD portrait change with combat weather. Sun, rain and hail use its Sunny, Rainy and Snowy forms. Other conditions use its normal form. This visual change leaves combat types, stats and Weather Ball damage rules intact.
 
-This playtest adds 29 [field move rules](../data_builder/hoenn.py). The field catalog has 353 distinct moves in Kanto and 350 in Hoenn, where the three Cape Brink lessons are unavailable. Field learnsets follow Red Rescue Team with supported native teaching and inheritance. Individual games can differ in which techniques are available.
+The Hoenn expansion includes 29 [field move rules](../data_builder/hoenn.py). The field catalog has 353 distinct moves in Kanto and 350 in Hoenn, where the three Cape Brink lessons are unavailable. Field learnsets follow Red Rescue Team with supported native teaching and inheritance. Individual games can differ in which techniques are available.
 
 The Kanto examples below describe FireRed unless otherwise stated. LeafGreen shares the Kanto boss teams. The engine handles Safari Zone visits and encounters in all five games. Hoenn keeps the original trainer rosters and skips Kanto-specific dialogue, shops, reinforcements and boss additions. The Birch rescue, Wally tutorial and unsupported special formats use native battles. Use **M** or **LB** to check your field moves and passives.
+
+### Move upgrades in 0.9.4
+
+These 64 existing moves have new animations and sound effects. Watch the windup to anticipate a move. When Snatch steals a boost, the effect follows the fighter who receives it. A guard flashes when it stops a hit, and Wish shows its healing effect on the fighter in the slot when it resolves.
+
+| Group | Moves |
+|---|---|
+| Stat boosts | Swords Dance, Growth, Belly Drum, Bulk Up, Agility, Focus Energy, Calm Mind, Cosmic Power |
+| Recovery | Recover, Soft-Boiled, Morning Sun, Moonlight, Refresh, Rest, Wish, Recycle |
+| Guards and counters | Protect, Detect, Counter, Mirror Coat, Barrier, Reflect, Light Screen, Safeguard |
+| Stances and movement | Harden, Defense Curl, Amnesia, Meditate, Sharpen, Rage, Minimize, Teleport |
+| Disruption | Leer, Glare, Scary Face, Mean Look, Foresight, Tickle, Yawn, Whirlwind |
+| Status effects | Attract, Charm, Lovely Kiss, Sweet Kiss, Swagger, Sweet Scent, Smokescreen, Flash |
+| Control and targeting | Block, Disable, Encore, Imprison, Lock-On, Mind Reader, Odor Sleuth, Psych Up |
+| Other techniques | Camouflage, Double Team, Endure, Substitute, Pain Split, Perish Song, Curse, Splash |
+
+**Combos and terrain**
+
+- **Defense Curl** doubles Rollout’s opening power from 12 to 24 while the Defense boost is active. The other four rolls still use 24, 48, 96 and 192 power. Harden does not trigger this bonus.
+- **Swords Dance** cuts exposed webs within 24 pixels when the dance finishes. **Growth** sprouts allied seeds and spreads allied plantings within 32 pixels. Each planting can spread once, through Growth or watering. If Snatch steals either move, the terrain effect follows the recipient.
+- **Morning Sun** heals a quarter of max HP and thaws exposed ice within 24 pixels in any weather. **Refresh** clears exposed sludge within 12 pixels. Thaw ice first to uncover sludge beneath it. Walls and solid cover can shield terrain from these moves.
+- **Splash** carries water from a puddle or open water to a 10-pixel radius around the landing. Use it to extinguish fire, clear sludge or water seeds. Dry ground, ice, mud and interrupted hops produce no spray.
+
+Leech Life also has a new bite animation. Returning orbs mean the user recovered HP. A miss or a bite at full HP produces no orbs.
 
 ### Calling moves and countering attacks
 
@@ -187,7 +211,7 @@ Weak references identify walking and fishing encounters without modifying the re
 
 [Encounter staging](../field_rush/staging.lua) checks script and map IDs, the original trainer before a VS Seeker rematch, and Trainer Tower floor assignments. League rooms use the fighting floor as the center of the retreat. If a trainer is absent, the mod can draw a temporary trainer from an unambiguous matching map event or Tower entry. The sprite exists only for this fight. It never enters the map’s NPC list. A stationary wild encounter hides its own object while the fighter uses a reachable landing near it.
 
-[Music](../field_rush/music.lua) pauses FireRed’s live playback queue and uses the stock synchronous player for the intervening scene. It returns the same queue and worker to FireRed on resume or teardown. No song data is saved or added to the mod. [Known Moves](../field_rush/book.lua) temporarily supplies a read-only Moves tab during mandatory replacement. Both integrations rely on private v0.4.20 behavior.
+[Music](../field_rush/music.lua) pauses FireRed’s live playback queue and uses the stock synchronous player for the intervening scene. It returns the same queue and worker to FireRed on resume or teardown. No song data is saved or added to the mod. [Known Moves](../field_rush/book.lua) temporarily supplies a read-only Moves tab during mandatory replacement. Both integrations rely on private v0.4.21 behavior.
 
 [Teaching](../field_rush/training.lua) adapts the generated machine rules to the native item, party, field-move and script paths. The script still checks tutor availability and records the result. The adapter uses temporary views for party actions, HM queries and the TM Case. A field assignment never appends extra native move slots to a save.
 
@@ -209,6 +233,7 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 | --- | --- |
 | Field view and stamina | Check fixed scale, steady field position and unchanged renderer callbacks as a target moves away, returns and faints. Verify the slow-motion clock and frozen simulation. Verify capacity, delay and active regeneration. |
 | Controls and dialogue | Check a trainer tip and Brock's TM text. Load an old camera preference, enable item holds, capture a new move key and use it in a real encounter. Advance trainer send-outs, defeat speech and payout. |
+| Upgraded moves | Cast all 64 moves in a live battle, check audio profiles and draw windup and release frames. Check Snatch, terrain behind cover, delayed healing, guard triggers, Rollout power, Splash landings and Leech Life. |
 | Move feedback | Stage Metal Claw, Dragon Claw, Mega Punch and Rock Slide on Charmander. Trigger each through the input hook and check cast acceptance, stamina cost and the HUD feed. |
 | Native control and wild encounters | Walk through Route 1 grass with and without the ZIP, fight, flee, switch, lose, learn Ember, evolve, catch to the party or PC. The storage tests use Master Balls. |
 | New field cases | Seed two- and three-member groups on Route 1. Catch before and after a knockout and check EXP and party writeback. Trigger a rod encounter at a Pallet shoreline and check the frozen clock, landing and return. |
@@ -248,7 +273,7 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 Python 3.11 or newer and Git are sufficient to package the mod. The pinned checkout supplies the stock opponent constructor. The packer verifies its revision and a clean working tree. It reads no private game files.
 
 ```sh
-git clone --depth 1 --branch v0.4.20 https://github.com/bryanthaboi/gen1recomp.git .local/engine
+git clone --depth 1 --branch v0.4.21 https://github.com/bryanthaboi/gen1recomp.git .local/engine
 python3 pack_field.py
 python3 tests/field_package.py
 ```
@@ -256,8 +281,8 @@ python3 tests/field_package.py
 The integration driver uses macOS LÖVE profiles. Place LÖVE 11.5 at `.local/love.app` or pass `--love` with the executable path. By default the verifier runs the FireRed suite. It imports FireRed, checks the missing-ROM prompt, rejects a modified ROM, imports Red Rescue Team and reinstalls the ZIP to test preservation. It interrupts and resumes preparation, checks selective repair and cache reuse, then starts a separate process per case. Logs and screenshots go to `build/field/` unless you set `--out`. A reload case runs its prerequisite save first.
 
 ```sh
-python3 verify_field.py --game ruby --rom "/path/to/Ruby.gba" --rescue-team "/path/to/Red Rescue Team.gba" --cases gen3
-python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --cases gen3 control win trainer camera
+python3 verify_field.py --game ruby --rom "/path/to/Ruby.gba" --rescue-team "/path/to/Red Rescue Team.gba" --cases gen3 upgraded
+python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --cases gen3 upgraded control win trainer camera
 python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --with-mew --cases win trainer
 python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --keep-going
 ```
