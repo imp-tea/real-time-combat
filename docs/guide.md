@@ -59,6 +59,23 @@ Assist and Nature Power use the caller’s stamina, cooldown and animation. Call
 | Cave | Shadow Ball |
 | Other, including buildings and plains | Swift |
 
+## Development launcher on macOS
+
+Double-click [Play-Dev.command](../Play-Dev.command) in the project or copy it to the Desktop beside the `real-time-combat` folder. Choose a game in **Games**, click its cartridge, then choose **Continue**. Quit the dev game before launching another build.
+
+Each launch builds the local `dev` branch into `build/dev/` and installs it in `~/Library/Application Support/LOVE/real-time-combat-dev/`. This profile has its own mods, imports, settings and saves. On `dev` the build includes your uncommitted changes. On another branch the launcher reads the latest local `dev` commit without switching branches. It works offline and never pulls from GitHub.
+
+The first launch creates a save for each game without an existing save. Rebuilding preserves your progress. These are synthetic test saves with zero badges and the first Gym still open.
+
+| Games | Starting location | Level 15 | Level 14 |
+| --- | --- | --- | --- |
+| FireRed, LeafGreen | Pewter Gym entrance, before Brock | Bulbasaur, Charmander, Squirtle | Pikachu, Butterfree |
+| Ruby, Sapphire, Emerald | Rustboro Gym entrance, before Roxanne | Torchic, Mudkip, Treecko | Ralts, Taillow |
+
+Each party has room for one catch. You have ₽15,000, 30 balls, healing items, six Rare Candies and an Old Rod. Use **Duplicate** in the launcher to keep a copy before playing. To add a fresh pre-Gym slot at any time, run `./Play-Dev.command --fresh sapphire` from the project. Substitute `firered`, `leafgreen`, `ruby` or `emerald` as needed. Add `--setup-only` to prepare the profile without opening the game.
+
+For a new [development checkout](#build-and-verify-locally), use LÖVE 11.5 at `.local/love.app` and the pinned engine in `.local/engine-0.4.21` or `.local/engine`. Put your own ROMs in `.local/inputs/` as `firered.gba`, `leafgreen.gba`, `ruby.gba`, `sapphire.gba`, `emerald.gba` and `pmd.gba` (Red Rescue Team). The launcher also checks `ROMs/`, the project's parent directory and a sibling `kanto-rush/ROMs/` for named copies. First-time import and preparation can take several minutes. Later launches reuse those imports.
+
 ## Optional macOS practice profiles
 
 These shortcuts are for a [configured development checkout](#build-and-verify-locally). Fresh practice saves skip story setup. Continue always loads your most recent save in that profile.
