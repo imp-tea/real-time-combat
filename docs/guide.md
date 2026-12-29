@@ -164,6 +164,8 @@ Emerald Gym rematches keep their leader’s court. The Champion battle against W
 
 ## Battle options and stamina
 
+The bottom-right panel shows the selected item and quantity. Ruby and Sapphire use native bag icons prepared locally when you open Emerald, FireRed or LeafGreen with RTC. With Ruby or Sapphire alone, RTC uses the game's ball and berry art and draws simple symbols for other items.
+
 Press **M → O** on the keyboard or **LB → Y** on a controller to open Battle Options. The choices live in the current save. Save the game on the field to keep them.
 
 * **Use item** switches between a press and a half-second hold. The hold runs in real time. Releasing early or changing selection cancels it.

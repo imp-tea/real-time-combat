@@ -35,6 +35,7 @@ local function build()
   local effects=moves(lib,progress)
   load("import/effects.lua",db,cache,load("import/variants.lua"))(lib,effects,progress)
   cache.finish()
+  Data.drawItemIcon=load("item_icon.lua",mod,load)
   library=lib
   state.rebuilt,state.reused=cache.rebuilt,cache.reused
   state.ready=true

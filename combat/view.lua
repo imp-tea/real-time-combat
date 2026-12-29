@@ -836,7 +836,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       local cue=actor.heldItemCue
       if cue and cue.untilTime>w.time and not actor.withdrawn then
         add(actor.x,actor.y-w.library.bodies[tostring(actor.species)].idle_height-13,function(x,y)
-          require("src.ui.game3.bag_chrome").drawItemIcon(cue.id,math.floor(x-6),math.floor(y-6),.5)
+          combatControls.drawItemIcon(cue.id,math.floor(x-6),math.floor(y-6),.5)
         end)
       end
     end

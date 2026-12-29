@@ -1,11 +1,10 @@
 -- Native menu art and four fixed input quadrants; presentation only.
-local Font=...
+local Font,drawItemIcon=...
 return function(K,Loadout,Items,Style,bindings,hold)
  local icons=bindings.icons
  local Pokemon=require('src.core.game3.pokemon')
- local BagChrome=require('src.ui.game3.bag_chrome')
  local g=love.graphics
- local C={width=159,height=30,footer=34,bindings=bindings}
+ local C={width=159,height=30,footer=34,bindings=bindings,drawItemIcon=drawItemIcon}
  local buttons=bindings.slots
  local function text(value,x,y,w,ink)
   if w and Font.measure(value,{small=true})>w then
@@ -253,7 +252,7 @@ return function(K,Loadout,Items,Style,bindings,hold)
    text('Trainer items off',ix,y+1,iw-12)
    icons.line({"Hold ",icons.action("back",s.keyboard,true)," Concede"},ix,y+13)
   else
-   if s.item then s.selectorHud.itemIcon=BagChrome.drawItemIcon(s.item,boxes[2].x+5,y+4)end
+   if s.item then s.selectorHud.itemIcon=drawItemIcon(s.item,boxes[2].x+5,y+4)end
    if s.itemHold then
     s.selectorHud.holdProgress=C.drawHold(s,ix,y+3,iw-36)
    else

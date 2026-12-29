@@ -56,6 +56,11 @@ return function(game)
   tap("x")
   assert(not out.book)
   local result
+  local checkItems=os.getenv("RTB_CASE")=="gen3"
+  if checkItems then
+    local bag=require("src.core.game3.bag")
+    for _,id in ipairs({13,4,139}) do assert(bag.add(session.bag,id,2)) end
+  end
   assert(Bridge.startWild(nil,game,{species=species(262),level=30},{done=function(r)result=r end}))
   for _=1,240 do if out.active then break end;U.wait(1) end
   local s=assert(out.active,"native battle fallback")
@@ -113,6 +118,19 @@ return function(game)
   U.wait(20)
   assert(w.time>0 and s.paintCamera and out.active==s and not s.failed,tostring(s.failed))
   assert(a.moves[1]=="254:MOVE_LEAF_BLADE",a.moves[1])
+  if checkItems then
+    for _,id in ipairs({13,4,139}) do
+      if id~=13 then
+        game:gamepadpressed(nil,"dpdown");U.wait(2);game:gamepadreleased(nil,"dpdown")
+      end
+      if id==139 then a.heldItemCue={id=id,untilTime=w.time+1} end
+      assert(U.shot(game,os.getenv("RTB_OUT").."/item-"..id..".png"))
+      assert(s.item==id and s.selectorHud.itemIcon,"missing item "..id.." selected "..tostring(s.item))
+    end
+    a.heldItemCue=nil
+    s.clock:set("selector",nil)
+    print("PASS battle item icons",profile.id)
+  end
   -- Exercise the real animation atlas and portrait crops on every host game.
   local art=s.portraits:artFor(1)
   for _,box in ipairs({assert(art.bounds),assert(art.trainerBounds)}) do
