@@ -113,7 +113,9 @@ function Arena.terrain.battleTerrainOn(id,def,x,y,elevation,warp,active)
   local ridge=Permissions.isLedge(col) and jumps[col%8]
   local walkable=active and C.isWalkable(x,y) or not active and Permissions.isWalkable(col)
   local free=wet or ridge or walkable and not C.elevationMismatchOn(def,P.surfing and 3 or elevation,x,y)
-  return free,wet,ridge,warp or ridge or C.isWarpMetatileBehavior(behavior),behavior
+  -- Spin arrows remain traversable. Keep throws and retreats off them.
+  local spin=(id=="FR_ROCKET_HIDEOUT_B2F" or id=="FR_ROCKET_HIDEOUT_B3F") and C.isSpinTile(behavior)
+  return free,wet,ridge,warp or ridge or spin or C.isWarpMetatileBehavior(behavior),behavior
 end
 
 -- Some fences block a side of a walkable tile. Use the same narrow wall
@@ -250,6 +252,9 @@ local function field(s,sim,region,ground,o)
     end
     local floor=ground.leagueFloors[id]
     local fixed=partner or not s.hoenn and Policy.holdsPosition(s.trainerClass or o.trainerClass)
+    -- Giovanni's desk blocks every straight lane from his post. Let both
+    -- trainers walk around it to the open floor in front of the desk.
+    if id=="FR_ROCKET_HIDEOUT_B4F" and s.trainerId==348 then fixed=false end
     ground.planTrainers(stage.dry,world,red,rival,cols,rows,sim,{
       fixedOpponent=fixed,
       redRetreat=fixed and id=="FR_PEWTER_CITY_GYM" and {x=0,y=1} or nil,

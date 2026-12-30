@@ -14,8 +14,16 @@ return function(game,U,out)
   local session=game.session
   session.modData.field_rush=session.modData.field_rush or {}
   session.modData.field_rush.arenaMode="field"
-  -- Map, speaker, trainer record. Only the swimmer needs a side approach.
-  local cases={
+  -- Map, speaker, trainer record. The lobby has no resident trainer.
+  local offices=os.getenv("RTB_CASE")=="headquarters"
+  local cases=offices and {
+    {"ROCKET_HIDEOUT_B1F",1,359},{"ROCKET_HIDEOUT_B2F",1,363},
+    {"ROCKET_HIDEOUT_B3F",2,364},{"ROCKET_HIDEOUT_B4F",5,367},{"ROCKET_HIDEOUT_B4F",1,348},
+    {"SILPH_CO_1F",0},{"SILPH_CO_2F",3,373},{"SILPH_CO_3F",1,375},{"SILPH_CO_3F",3,338,"unlocked"},
+    {"SILPH_CO_4F",1,377},{"SILPH_CO_5F",4,340},{"SILPH_CO_6F",10,381},
+    {"SILPH_CO_7F",1,432},{"SILPH_CO_8F",2,386},{"SILPH_CO_9F",4,387},
+    {"SILPH_CO_10F",1,345},{"SILPH_CO_11F",4,390},{"SILPH_CO_11F",3,349},
+  } or {
     {"CERULEAN_CITY_GYM",1,234},{"VERMILION_CITY_GYM",2,220},{"SAFFRON_CITY_GYM",1,282},
     {"FUCHSIA_CITY_GYM",7,418},{"SAFFRON_CITY_DOJO",1,321},
     {"SSANNE_1F_ROOM2",1,126},{"SSANNE_1F_ROOM5",1,422},{"SSANNE_1F_ROOM7",1,421},
@@ -26,7 +34,6 @@ return function(game,U,out)
     {"POKEMON_TOWER_5F",1,448},{"POKEMON_TOWER_6F",1,451},
     {"POKEMON_MANSION_1F",1,335},{"POKEMON_MANSION_2F",1,216},
     {"POKEMON_MANSION_3F",1,218},{"POKEMON_MANSION_B1F",2,219},
-    {"SILPH_CO_3F",1,375}, -- Rocket reinforcements retain their flat field.
   }
   local function checkPanels(s,shot)
     local stage,w=s.ground,s.world
@@ -57,9 +64,13 @@ return function(game,U,out)
     assert(hits==1 and a.y+a.r+stage.oy<=16*16+.01,"invisible wall contact")
     shot("-panel")
   end
-  local function scene(name,lid,tid)
+  local function scene(name,lid,tid,door)
     local id="FR_"..name
     local tag=name:lower().."-"..lid
+    if door then
+      Flags.setFlag(Space.store,nil,"FLAG_SILPH_3F_DOOR_1",true)
+      tag=tag.."-"..door
+    end
     print("Staging",tag,tid);io.stdout:flush()
     Map.load(nil,game,id,{x=4,y=4,facing="up"})
     -- Start the encounter explicitly below. Prevent a second trainer's
@@ -68,8 +79,9 @@ return function(game,U,out)
       local t=Sight.isTrainerType(other) and Sight.getTrainerId(other)
       if t then Flags.setFlag(Space.store,nil,Flags.trainerFlagId(t),true) end
     end
-    local npc=assert(Objects.find(lid))
-    local x,y,face=npc.cellX,npc.cellY+1,"up"
+    local npc=tid and assert(Objects.find(lid))
+    local x,y,face=17,16,"up"
+    if npc then x,y=npc.cellX,npc.cellY+1 end
     if tid==234 then x,y,face=npc.cellX-1,npc.cellY,"right" end
     assert(C.isWalkable(x,y) and not C.isWater(x,y) and not C.warpAt(x,y) and not Objects.at(x,y))
     session.x,session.y,session.facing=x,y,face
@@ -77,11 +89,20 @@ return function(game,U,out)
     P.targetX,P.targetY,P.facing=x,y,face
     P.updateElevation(x,y)
     U.wait(28)
-    local foe=assert(Trainers.foeFromId(tid))
-    assert(Bridge.start(nil,game,foe,{trainerId=tid,npcId=lid,done=function()end}))
+    if tid then
+      local foe=assert(Trainers.foeFromId(tid))
+      assert(Bridge.start(nil,game,foe,{trainerId=tid,npcId=lid,done=function()end}))
+    else
+      assert(Bridge.startWild(nil,game,{species=7,level=45},{}))
+    end
     local s=assert(out.active,tag)
     local stage=s.ground
-    assert(not stage.layout and stage.rival.npc==npc and s.trainerId==tid)
+    assert(not stage.layout)
+    if tid then assert(stage.rival.npc==npc and s.trainerId==tid) end
+    if tid==348 then
+      assert(stage.trainer.y>=7*16 and stage.rival.y>=7*16,"trainers trapped behind the desk")
+      assert(math.abs(stage.trainer.x-stage.rival.x)>=4*16)
+    end
     local function tile(cx,cy)
       return (cy-stage.oy/16)*stage.columns+cx-stage.ox/16
     end
@@ -89,9 +110,9 @@ return function(game,U,out)
       assert(stage.water[tile(8,12)] and not stage.water[tile(9,12)])
     elseif tid==220 then
       assert(not stage.passable[tile(5,6)] and not stage.passable[tile(3,10)],"gate or bin lost collision")
-    elseif tid==282 then
-      -- Two header entries beside the exit are ordinary floor. Use
-      -- the same active warp set as the engine's movement code.
+    elseif tid==282 or offices then
+      -- Two Saffron header entries beside the exit are ordinary floor.
+      -- Use the same active warp set as the engine's movement code.
       local active=0
       for _,pad in ipairs(game.data.maps[id].warps) do
         if C.warpAt(pad.x,pad.y) then
@@ -100,13 +121,30 @@ return function(game,U,out)
           active=active+1
         end
       end
-      assert(active==31) -- 30 pads and the central exit.
+      if tid==282 then assert(active==31) -- 30 pads and the central exit.
+      else assert(active>0) end
+      if name=="SILPH_CO_3F" then
+        -- The map script stamps the locked Card Key door over four floor tiles.
+        for y=12,13 do for x=9,10 do
+          assert((not not stage.passable[tile(x,y)])==(door=="unlocked"))
+        end end
+      end
+      if tid==363 or tid==364 then
+        local count=0
+        for cy=0,stage.rows-1 do for cx=0,stage.columns-1 do
+          if C.isSpinTile(C.behavior(cx,cy)) then
+            local k=tile(cx,cy)
+            assert(not stage.passable[k] or stage.noSpawn[k],"spin tile accepted a landing")
+            count=count+1
+          end
+        end end
+        assert(count==(tid==363 and 42 or 16))
+      end
     end
     local function shot(suffix)
       assert(U.still(game,os.getenv("RTB_OUT").."/"..tag..suffix..".png"))
       assert(not s.failed,tag)
       local cam=assert(s.paintCamera)
-      if tid==375 then assert(s.rocket and not cam.paper);return end
       assert(cam.paper and cam.depth,tag)
       for _,a in ipairs(s.world.actors) do
         local u,v,scale=api.project((a.x+stage.ox-8)/16,(a.y+stage.oy-8)/16)
@@ -128,9 +166,34 @@ return function(game,U,out)
     U.wait(16)
     shot("")
     if tid==418 then checkPanels(s,shot) end
+    if tid==363 or tid==375 then
+      -- Trigger the real deployment logic without waiting for the cooldown.
+      local w=s.world
+      for n=3,4 do
+        for i=2,n-1 do w.actors[i].hp=math.floor(w.actors[i].maxHP*.35) end
+        s.rocket.nextCall=w.time
+        for i=1,120 do
+          if s.transfer and s.transfer.time>.32 then break end
+          U.wait(1)
+        end
+        assert(#w.actors==n and s.transfer and s.transfer.actor==w.actors[n] and s.transfer.trainer==stage.rival)
+        local a=w.actors[n]
+        local k=math.floor(a.y/16)*stage.columns+math.floor(a.x/16)
+        assert(stage.passable[k] and not stage.noSpawn[k] and a.battler.mon==s.foes[n-1])
+        shot("-throw"..n)
+        for i=1,180 do
+          if not s.transfer and not s.tutorial and session.modData.field_rush.kantoGroupTutorialSeen then break end
+          if s.tutorial and s.tutorial.index>0 then game:keypressed("z");U.wait(1);game:keyreleased("z") end
+          U.wait(2)
+        end
+        U.wait(6)
+        assert(not s.transfer and not s.tutorial)
+        shot("-group"..n)
+      end
+    end
     s.finish("run");U.wait(90)
     assert(not out.active and not s.failed and session.map==id and P.cellX==x and P.cellY==y)
   end
   for _,row in ipairs(cases) do scene(unpack(row)) end
-  print("PASS Papermon indoor trainers",#cases)
+  print("PASS Papermon "..os.getenv("RTB_CASE"),#cases)
 end

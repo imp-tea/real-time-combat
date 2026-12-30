@@ -32,6 +32,13 @@ return function(game)
   mode=forceArena or autoLegend and "legend" or mode
   local doublesDemo=mode=="doubles-demo"
   local street=mode=="double" or mode=="twins" or mode=="route16"
+  local room=({
+    ["league-lorelei"]={"LORELEIS",410},["league-bruno"]={"BRUNOS",411},
+    ["league-agatha"]={"AGATHAS",412},["league-lance"]={"LANCES",413},
+    ["league-champion"]={"CHAMPIONS",438},["league-rematch"]={"CHAMPIONS",739},
+  })[mode]
+  if room then mode="league-room" end
+  local paperRocket=mode=="rocket" and game.mods.exports.papermon
   local league=mode=="league" or mode=="league-room"
   local projected=mode=="paired" or mode=="solo" or mode=="rival" or mode=="league" or mode=="challenge" or mode=="bench"
   local staged=mode=="owners" or mode=="tower-pair" or mode=="rematch"
@@ -55,7 +62,7 @@ return function(game)
   U.wait(240)
   local session = assert(game.session)
   -- Automatic chooses an arena for the point-blank Route 16 opening.
-  if forceArena or routeTrainer or paperTrainer or (mode=="route16" and game.mods.exports.papermon)
+  if forceArena or room or paperRocket or routeTrainer or paperTrainer or (mode=="route16" and game.mods.exports.papermon)
       or mode=="legend" and not autoLegend then
     session.modData.field_rush=session.modData.field_rush or {}
     session.modData.field_rush.arenaMode=forceArena and "always" or "field"
@@ -638,11 +645,39 @@ return function(game)
     local bridge=require("src.core.game3.battle_bridge")
     local calls={}
     local function complete(result) calls[#calls+1]=result end
-    if league then
+    done=function()return #calls==1 and calls[1]==out.result end
+    if room then
+      -- Start on the arrival warp. Let the native script walk the corridor
+      -- and close the entrance before starting the battle.
+      local Flags=require("src.core.game3.scripting.flags")
+      local Space=require("src.core.game3.scripting.space")
+      route="FR_POKEMON_LEAGUE_"..room[1].."_ROOM"
+      local champion=room[1]=="CHAMPIONS"
+      Flags.setVar(Space.store,nil,"VAR_MAP_SCENE_POKEMON_LEAGUE",champion and 4 or room[2]-410)
+      Flags.setVar(Space.store,nil,"VAR_STARTER_MON",2)
+      if room[2]==739 then
+        Flags.setFlag(Space.store,nil,"FLAG_SYS_GAME_CLEAR",true)
+        Flags.setFlag(Space.store,nil,"FLAG_SYS_CAN_LINK_WITH_RS",true)
+      end
+      if room[2]==413 then place(23,13) else place(6,champion and 19 or 12) end
+      if not champion then
+        for i=1,650 do if not Field.locked then break end;U.wait(1) end
+        local npc=assert(require("src.core.game3.objects").find(1))
+        print("League entry",Player.cellX,Player.cellY,npc.cellX,npc.cellY,Field.locked)
+        assert(not Field.locked and Player.cellX==npc.cellX)
+        if Player.cellY>npc.cellY+1 then U.hold(game,"up",10);U.wait(20) end
+        assert(Player.cellY==npc.cellY+1)
+      end
+      for i=1,400 do
+        if screen() or Battle.isActive() then break end
+        U.tap(game,"a");U.wait(4)
+      end
+      local flag="FLAG_DEFEATED_"..(champion and "CHAMP" or room[1]:sub(1,-2))
+      assert(not Flags.getFlag(Space.store,nil,flag))
+      done=function()return Flags.getFlag(Space.store,nil,flag) end
+    elseif league then
       if mode=="league-room" then
         route="FR_POKEMON_LEAGUE_LORELEIS_ROOM"
-        -- Loading the room runs its entry walk. Place Red at the end of
-        -- that walk for the bridge fixture.
         place(6,11)
       end
       local t=require("src.core.game3.scripting.trainers").foeFromId(410)
@@ -708,7 +743,6 @@ return function(game)
       assert(bridge.startWild(nil,game,{species=legend and 144 or 143,level=legend and 50 or 30,
         legendary=legend,wildScripted=true},{done=complete}))
     end
-    done=function()return #calls==1 and calls[1]==out.result end
   else
     if mode=="pack" or mode=="duo" then
       local onStep=Encounters.onStep
@@ -797,7 +831,7 @@ return function(game)
     elseif mode=="tower-single" then assert(s.ground.rival.npc.localId==3)
     elseif league then
       assert(s.ground.rival.npc.localId==1 and not s.ground.rival.npc.projected)
-      assert(Audio.currentSong().id==Audio.role("battleGymLeader"))
+      assert(Audio.currentSong().id==Audio.role(room and room[1]=="CHAMPIONS" and "battleChampion" or "battleGymLeader"))
     end
     assert(s.ground.rival and s.ground.rival.path and s.transfer,"missing trainer")
     local pair=street or staged or projected and s.double
@@ -816,15 +850,18 @@ return function(game)
     end
     for _=1,180 do if s.transfer.time>.32 then break end;U.wait(1) end
     assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-send.png"))
-    if gym then
+    if gym or room or paperRocket then
       local stage=s.ground
       local api=assert(game.mods.exports.papermon).battle
       assert(s.paintCamera.paper and s.paintCamera.depth and not stage.layout)
+      if room then
+        assert(s.trainerId==room[2] and stage.trainer.y-stage.rival.y>=32)
+      end
       for _,body in ipairs({stage.trainer,stage.rival}) do
         local u,v=api.project((body.x+stage.ox-8)/16,(body.y+stage.oy-8)/16)
         assert(u>.28 and u<.72 and v>.12 and v<.96,shotName.." trainer out of frame")
       end
-      if gym[3]==416 then
+      if gym and gym[3]==416 then
         for y=6,7 do assert(stage.passable[y*stage.columns+5],"Vermilion gate still closed") end
       end
     end
@@ -1179,6 +1216,21 @@ return function(game)
     assert(s.tutorial and s.tutorial.group)
     for _=1,2 do game:keypressed("z");U.wait(1);game:keyreleased("z");U.wait(4) end
     assert(U.shot(game,os.getenv("RTB_OUT").."/backup.png"))
+    if paperRocket then
+      for i=1,90 do
+        if not s.tutorial then break end
+        U.tap(game,"a")
+      end
+      U.wait(15)
+      assert(not s.tutorial and s.paintCamera.paper and s.paintCamera.depth and not s.failed)
+      local wide=s.paintCamera.tall
+      assert(U.still(game,os.getenv("RTB_OUT").."/rocket-group.png"))
+      w.actors[2].hp=0
+      resolveKO()
+      U.wait(30)
+      assert(w.actors[2].withdrawn and w.actors[3].hp>0 and s.paintCamera.tall<wide)
+      assert(U.still(game,os.getenv("RTB_OUT").."/rocket-survivor.png"))
+    end
     for _=1,#s.foes do
       if not screen() then break end
       for _,a in ipairs(w.actors) do if a.team==2 then a.hp=0 end end
@@ -1288,6 +1340,7 @@ return function(game)
     end
     for n=1,#s.foes do
       local enemy=s.world.actors[2]
+      if room then assert(s.paintCamera.paper and s.paintCamera.depth and not s.failed) end
       if gym then
         -- Some leaders use native four-move reserves.
         assert(#enemy.moves>0 and enemy.hp>0,("slot %d species %d HP %d"):format(n,enemy.species,enemy.hp))
@@ -1295,13 +1348,14 @@ return function(game)
       else assert(#enemy.moves==8 and enemy.hp>0) end
       if n==#s.foes then
         assert(enemy.battler.mon==ace)
-        if gym then assert(U.still(game,os.getenv("RTB_OUT").."/"..shotName.."-ace.png")) end
+        if gym or room then assert(U.still(game,os.getenv("RTB_OUT").."/"..shotName.."-ace.png")) end
       end
       enemy.hp=0
       resolveKO()
     end
     for _=1,110 do if done() then break end;U.tap(game,"a");U.wait(6)end
     assert(done() and not screen() and out.result=="win" and session.money>money and lead.exp>exp)
+    if room then assert(session.map==route and s.trainerId==room[2]) end
     if gym then assert(session.map==gym[1] and Player.cellX==session.x and Player.cellY==session.y) end
     print("PASS "..shotName);return
   end

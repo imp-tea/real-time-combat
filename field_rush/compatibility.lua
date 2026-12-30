@@ -21,17 +21,23 @@ local pitches={
   FR_CERULEAN_CITY_GYM=56, FR_VERMILION_CITY_GYM=56, FR_SAFFRON_CITY_GYM=56,
   FR_CELADON_CITY_GYM=62, FR_FUCHSIA_CITY_GYM=62, FR_CINNABAR_ISLAND_GYM=56,
   FR_VIRIDIAN_CITY_GYM=56, FR_SAFFRON_CITY_DOJO=56,
-  FR_SILPH_CO_3F=62, FR_SILPH_CO_7F=62,
+  FR_POKEMON_LEAGUE_LORELEIS_ROOM=56, FR_POKEMON_LEAGUE_BRUNOS_ROOM=56,
+  FR_POKEMON_LEAGUE_AGATHAS_ROOM=56, FR_POKEMON_LEAGUE_LANCES_ROOM=56,
+  FR_POKEMON_LEAGUE_CHAMPIONS_ROOM=56,
   FR_POKEMON_TOWER_3F=62, FR_POKEMON_TOWER_4F=62, FR_POKEMON_TOWER_5F=62, FR_POKEMON_TOWER_6F=62,
   FR_POKEMON_MANSION_1F=62, FR_POKEMON_MANSION_2F=62, FR_POKEMON_MANSION_3F=62, FR_POKEMON_MANSION_B1F=62,
   FR_SSANNE_1F_ROOM2=60, FR_SSANNE_1F_ROOM5=60, FR_SSANNE_1F_ROOM7=60,
   FR_SSANNE_2F_ROOM2=60, FR_SSANNE_2F_ROOM4=60,
   FR_SSANNE_B1F_ROOM1=60, FR_SSANNE_B1F_ROOM2=60, FR_SSANNE_B1F_ROOM3=60, FR_SSANNE_B1F_ROOM4=60,
 }
+-- These floors also support one Rocket sending several fighters at once.
+local rocketFloors={}
+for n=1,4 do rocketFloors["FR_ROCKET_HIDEOUT_B"..n.."F"]=62 end
+for n=1,11 do rocketFloors["FR_SILPH_CO_"..n.."F"]=62 end
 local function battleView(s)
   if Pipelines.worldPipeline()~=paperId or Pipelines.level(paperId)~=1 then return end
   local map=s.session.map
-  local pitch=pitches[map] or map:match("^FR_ROUTE_%d+$") and 46
+  local pitch=rocketFloors[map] or pitches[map] or map:match("^FR_ROUTE_%d+$") and 46
   if not pitch or s.ground.layout or s.terrain=="underwater" then return end
   -- Papermon applies the Flash mask to its map before RTC draws actors.
   -- Keep the native field mask until Flash has lit the entire chamber.
@@ -40,7 +46,7 @@ local function battleView(s)
     pitch=math.max(pitch,69)
   end
   -- Every trainer needs a known position for the throw, including both owners in pairs.
-  if s.special or s.roamer or s.staticNpc or s.lesson or s.rocket then return end
+  if s.special or s.roamer or s.staticNpc or s.lesson or s.rocket and not rocketFloors[map] then return end
   if s.double then
     if s.wild or not s.pairTrainers or not s.ground.partner
         or #s.world.actors~=(s.soloPairs and 3 or 4) then return end

@@ -28,14 +28,20 @@ local function camera(self,s,ctx)
   end
   -- Frame the landings before the first throw. Once play starts,
   -- recalled fighters should no longer hold the camera open.
+  local others=0
   for i=2,#s.world.actors do
     local b=s.world.actors[i]
-    if s.world.time==0 or not b.withdrawn then include(b) end
+    if s.world.time==0 or not b.withdrawn then include(b);others=others+1 end
   end
+  -- Rocket reserves join the same side mid-fight. Follow their throw
+  -- from the trainer, then tighten again as active opponents drop out.
+  local group=s.double or s.rocket and others>1
   local indoor=stage.tiles[1].def.mapType==8
   if s.world.time==0 and (s.double or indoor and stage.rival) then
     include(stage.trainer);include(stage.rival)
     if stage.partner then include(stage.partner) end
+  elseif s.rocket and s.transfer then
+    include(s.transfer.trainer)
   end
   local dx,dy=(right-left)/16,(bottom-top)/16
   -- S.S. Anne cabins are only six tiles wide. Keep the full opening
@@ -43,7 +49,7 @@ local function camera(self,s,ctx)
   local cabin=stage.columns<=8 and not s.double and s.world.time>0
   local tall=cabin and math.max(6.5,(dx+4)/aspect,dy+3.5)
     or math.min(14,math.max(8,(dx+5)/aspect,dy*.8+5))
-  if s.double then
+  if group then
     -- The near edge expands in perspective. Reserve extra width there,
     -- and keep the trainers between the portraits during the opening.
     local width=s.world.time==0 and .47 or .78
@@ -60,7 +66,7 @@ local function camera(self,s,ctx)
   end
   local x=(stage.ox+a.x-8)/16+follow(a.x,left,right,tall*aspect*.32)
   local y=(stage.oy+a.y-8)/16+follow(a.y,top,bottom,tall*.34)-(indoor and .4 or .7)
-  if s.double then y=y+math.max(0,math.min(1.5,(dy-5)*.15)) end
+  if group then y=y+math.max(0,math.min(1.5,(dy-5)*.15)) end
   local age=s.age
   local t=self.age and 1-math.exp(-9*math.max(0,age-self.age)) or 1
   self.age=age

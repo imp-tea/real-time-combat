@@ -13,7 +13,7 @@ from pack_field import OUTPUT, check_engine
 
 ROOT = Path(__file__).resolve().parent
 GEN3_DEFAULTS = ("gen3", "upgraded", "arenas", "regression")
-GEN3_OPTIONAL = ("arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "shore", "crowd", "visitors", "surfaces", "attacks", "scenery", "indoors")
+GEN3_OPTIONAL = ("arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "shore", "crowd", "visitors", "surfaces", "attacks", "scenery", "indoors", "headquarters")
 GEN3_CASES = (*GEN3_DEFAULTS, *GEN3_OPTIONAL)
 CASES = (*GEN3_DEFAULTS, "arena-fish", "arena-pack", "arena-double", "auto-legend", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
@@ -149,7 +149,8 @@ if __name__ == "__main__":
 
     selection.add_argument("--cases", choices=(*CASES, *GEN3_OPTIONAL, "route-trainer", "forest-trainer", "gym-trainer",
                            "gym-cerulean", "gym-vermilion", "gym-saffron", "gym-celadon", "gym-fuchsia",
-                           "gym-cinnabar", "gym-viridian"), nargs="+", default=CASES)
+                           "gym-cinnabar", "gym-viridian", "league-lorelei", "league-bruno", "league-agatha",
+                           "league-lance", "league-champion", "league-rematch"), nargs="+", default=CASES)
     if sys.platform != "darwin":
         parser.error("The temporary profile paths are specific to macOS.")
     args = parser.parse_args()
