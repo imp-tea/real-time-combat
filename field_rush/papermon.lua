@@ -37,7 +37,7 @@ local function camera(self,s,ctx)
   -- Widen for wild packs and Rocket reinforcements, then tighten
   -- again as active opponents drop out.
   local group=s.double or others>1
-  local indoor=stage.tiles[1].def.mapType==8
+  local indoor=stage.layout or stage.tiles[1].def.mapType==8
   if s.world.time==0 and (s.double or indoor and stage.rival) then
     include(stage.trainer);include(stage.rival)
     if stage.partner then include(stage.partner) end
@@ -91,7 +91,16 @@ local function camera(self,s,ctx)
   local blend=math.min(1,age/.45)
   if p then blend=p.toActor and p.age/p.duration or 1-p.age/p.duration end
   blend=blend*blend*(3-2*blend)
+  if stage.layout then blend=1 end
   local height=math.max(ctx.vh,ctx.vw/aspect)/16
+  if self.level==3 then
+    -- Use an almost parallel lens. The tiny nonzero perspective term
+    -- retains the depth information encoded in projected tile sizes.
+    local slope=48.68
+    local start=Player.py/16-.05-.054*height/math.sin(math.rad(slope))
+    return mix(Player.px/16,self.x,blend),mix(start,self.y,blend),
+      mix(height,self.tall,blend),math.rad(mix(slope,self.pitch,blend)),math.rad(.1)
+  end
   return mix(Player.px/16,self.x,blend),mix(Player.py/16-.05,self.y,blend),
     mix(height,self.tall,blend),math.rad(mix(49,self.pitch,blend)),math.rad(mix(16.18,29,blend))
 end
@@ -107,7 +116,7 @@ local function terrain(self,left,top,y,pitch)
     local key=j*16*(cols*16+1)+i*16
     if lookup[key] then return lookup[key] end
     local n=#points+1
-    local _,v,tile=self.api.project(left+i,top+j)
+    local _,v,tile=self.project(left+i,top+j)
     -- Undo screen Y = (forward * sin - elevation * cos) * tile.
     heights[n]=((top+j-y)*sin-(v-.5)/tile)/cos
     points[n]={i,j}
@@ -163,7 +172,7 @@ local function projectGrid(self,x,y,tall,pitch,fov)
   end
   for n,point in ipairs(self.points) do
     local i,j=point[1],point[2]
-    local u,v,unit=self.api.project(left+i,top+j)
+    local u,v,unit=self.project(left+i,top+j)
     self.mesh:setVertex(n,u*self.width,v*self.height,unit,i/self.cols,j/self.rows)
   end
 end
@@ -194,10 +203,10 @@ local function ray(self,a)
   if length<1 then return end
   local function endpoint(px,py,feet)
     local lift=(feet-py)/16
-    if not a.endFoot then return self.api.project(px/16,feet/16,lift) end
+    if not a.endFoot then return self.project(px/16,feet/16,lift) end
     -- Tethers attach to upright sprites. The emitter offset keeps its
     -- full height even when the camera looks almost straight down.
-    local u,v,size=self.api.project(px/16,feet/16)
+    local u,v,size=self.project(px/16,feet/16)
     return u,v-lift*size,size
   end
   local x,y,unit=endpoint(a.x,a.y,a.footY)
@@ -257,7 +266,7 @@ local function bystanders(self,stage,list)
   -- Avoid streaming distant sprites. Near the screen edge, check the
   -- actual sprite bounds before spending a depth pass on a figure.
   for _,a in ipairs(self.people) do
-    local u,v,size=self.api.project(a.x/16,a.y/16)
+    local u,v,size=self.project(a.x/16,a.y/16)
     local width=size*self.height/self.width
     local nearby=math.abs(u-.5)<=.5+4*width and math.abs(v-.5)<=.5+4*size
     local spr=nearby and Sprites.getDraw(a.graphicsId)
@@ -281,7 +290,7 @@ local function visitors(self,s,list,x,y)
     -- Papermon already supplies the grass, shadows and water surface.
     local native=type(a.kind)=="string" and a.kind:match("^field_effect_")
     if not native and (a.renderer or a.draw) and type(a.x)=="number" and type(a.y)=="number" then
-      local u,v,size=self.api.project(a.x/16,a.y/16)
+      local u,v,size=self.project(a.x/16,a.y/16)
       local w,h,k=48,48,1
       if a.renderer and a.renderer.drawSize and not a.draw then
         local ok,bw,bh,scale=pcall(a.renderer.drawSize,a.renderer,a.facing)
@@ -319,7 +328,7 @@ end
 
 local function upright(self,a)
   local foot=a.footY or a.y
-  local u,v,unit=self.api.project(a.x/16,foot/16)
+  local u,v,unit=self.project(a.x/16,foot/16)
   local scale=unit*self.height/16
   local depth=self.depth
   -- Compose the entire pose first so hit tints, status effects and
@@ -393,9 +402,50 @@ local function rectangles(self,boxes)
   if self.depth.active then self.depth:paint(mesh,0,0,.08) else g.draw(mesh) end
 end
 
-function Paper:draw(s,ctx)
+function Paper:draw(s,ctx,draw,id)
+  local stage=s.ground
+  local fade
+  if stage.layout then
+    local returning
+    returning,fade=s.arenaScene.transition(s)
+    if returning then
+      self.scene.ready=nil
+      local field=draw(id,ctx)
+      if not field then return end
+      -- The field can be a cached frame. Fade a private copy only.
+      if not self.canvas or fade<=0 then return field end
+      g.setCanvas(self.canvas)
+      g.origin()
+      g.setShader()
+      g.setScissor()
+      g.setColor(1,1,1,1)
+      g.setBlendMode("replace","premultiplied")
+      g.draw(field,0,0,0,self.width/field:getWidth(),self.height/field:getHeight())
+      g.setBlendMode("alpha","alphamultiply")
+      g.setColor(.05,.07,.12,fade)
+      g.rectangle("fill",0,0,self.width,self.height)
+      return self.canvas
+    end
+  end
   local x,y,tall,pitch,fov=camera(self,s,ctx)
-  local scene,depth,clip=self.depth:view(self.api,x,y,tall,pitch,fov)
+  -- Papermon keys streamed terrain by the width and height in tiles.
+  -- Animating those dimensions rebuilds the map several times per pan.
+  -- Hold the field footprint and crop in screen space, widening the lens
+  -- so the inverse focal distance (and thus perspective) is unchanged.
+  local span=tall
+  if not stage.layout and stage.tiles[1].def.mapType~=8 then
+    local field=math.max(ctx.vh,ctx.vw/(ctx.width/ctx.height))/16
+    if not self.span or self.field~=field then self.field,self.span=field,field end
+    -- A wider fight can grow once per framing tier. Do not shrink the
+    -- map as a fighter retreats, faints or moves back toward the lead.
+    if tall>self.span then self.span=tall<=14 and 14 or math.max(17,tall) end
+    span=self.span
+  end
+  local zoom=span/tall
+  self.zoom=zoom
+  local lens=zoom==1 and fov or 2*math.atan(math.tan(fov/2)*zoom)
+  if self.scene and not self.scene:prepare(draw,id,ctx,x,y,span,pitch,lens) then return end
+  local scene,depth,clip=self.depth:view(self.api,x,y,span,pitch,lens)
   if not scene then return end
   local w,h=scene:getDimensions()
   if not self.canvas or self.width~=w or self.height~=h then
@@ -403,7 +453,7 @@ function Paper:draw(s,ctx)
     self.width,self.height=w,h
     self.canvas=g.newCanvas(w,h,{dpiscale=1})
   end
-  self.depth:begin(depth,clip,w,h,tall,pitch,fov)
+  self.depth:begin(depth,clip,w,h,tall,pitch,fov,zoom)
   g.setCanvas(self.canvas)
   g.origin()
   g.setShader()
@@ -412,36 +462,39 @@ function Paper:draw(s,ctx)
   g.setMeshCullMode("none")
   g.setBlendMode("replace","premultiplied")
   g.setColor(1,1,1,1)
-  g.draw(scene)
+  g.draw(scene,w*.5,h*.5,0,zoom,zoom,w*.5,h*.5)
   g.setBlendMode("alpha","alphamultiply")
-  local stage=s.ground
-  local list={{kind="player",i=1,x=Player.px,y=Player.py,
-    surfing=stage.surfing,graphicsId=Sprites.playerGraphicsId(s.game,{surfing=stage.surfing}),facing=Player.facing,walkPhase=0}}
+  local list={{kind="player",i=1,x=stage.layout and stage.trainer.x-8 or Player.px,
+    y=stage.layout and stage.trainer.y-8 or Player.py,
+    surfing=stage.surfing,graphicsId=Sprites.playerGraphicsId(s.game,{surfing=stage.surfing}),facing=stage.layout and "right" or Player.facing,walkPhase=0}}
   local function trainer(body)
     local npc,i=body.npc,#list+1
-    list[i]={kind="npc",i=i,eventObject=npc,x=npc.px,y=npc.py,
-      graphicsId=npc.graphicsId or npc.def.graphicsId or npc.def.graphics,facing=npc.facing,walkPhase=0}
+    list[i]={kind="npc",i=i,eventObject=npc,
+      x=stage.layout and body.x-8 or npc.px,y=stage.layout and body.y-8 or npc.py,
+      graphicsId=npc.graphicsId or npc.def.graphicsId or npc.def.graphics,facing=stage.layout and "left" or npc.facing,walkPhase=0}
   end
   if stage.rival then trainer(stage.rival) end
   if stage.partner then trainer(stage.partner) end
-  bystanders(self,stage,list)
-  visitors(self,s,list,x,y)
+  if not stage.layout then
+    bystanders(self,stage,list)
+    visitors(self,s,list,x,y)
+  end
   local function project(px,py,screenY)
     local x,y=(px+stage.ox-8)/16,(py+stage.oy-8)/16
-    local u,v,size=self.api.project(x,y)
+    local u,v,size=self.project(x,y)
     if screenY then
       -- Projected tile size varies linearly up a screen-space vertical.
       -- Recover depth at the height of the arc above this point.
-      local _,up,raised=self.api.project(x,y,1)
+      local _,up,raised=self.project(x,y,1)
       if up~=v then size=mix(size,raised,(screenY/h-v)/(up-v)) end
     end
     return u*w,v*h,size*h/16
   end
   projectGrid(self,x,y,tall,pitch,fov)
-  s.paintCamera={paper=true,depth=self.depth.active,x=x,y=y,width=w,height=h,tall=tall,plane=self.plane}
+  s.paintCamera={paper=true,project=self.project,span=span,depth=self.depth.active,x=x,y=y,width=w,height=h,tall=tall,plane=self.plane}
   local drops,fires={},{}
   local function drop(px,py,lift,r,alpha,body,tip)
-    local u,v,size=self.api.project((px+stage.ox-8)/16,(py+stage.oy-8)/16,lift/16)
+    local u,v,size=self.project((px+stage.ox-8)/16,(py+stage.oy-8)/16,lift/16)
     local scale=size*h/16
     local side=(r+1)*scale
     drops[#drops+1]={u*w,v*h,size,side,side,body[1],body[2],body[3],alpha}
@@ -450,7 +503,7 @@ function Paper:draw(s,ctx)
   local riseScale=2*math.tan(fov/2)*math.tan(pitch)/16
   local function fire(px,py)
     -- Surface art is already relative to the map-space canvas.
-    local u,v,size=self.api.project((px+self.plane.x-8)/16,(py+self.plane.y-8)/16)
+    local u,v,size=self.project((px+self.plane.x-8)/16,(py+self.plane.y-8)/16)
     local scale=size*h/16
     return function(x,y,width,height,r,g,b,a)
       local rise=py-y-height*.5
@@ -460,6 +513,7 @@ function Paper:draw(s,ctx)
   end
   s.frame.collectActors(list,project,drop,fire)
   local floor,guides,figures,over,weather={},{},{},{}
+  if stage.layout then floor[1]={draw=s.courtMarkings} end
   local rings,waves={},{}
   local back,front={},{}
   for _,a in ipairs(list) do
@@ -525,6 +579,10 @@ function Paper:draw(s,ctx)
     end
     g.pop()
   end
+  if fade and fade>0 then
+    g.setColor(.05,.07,.12,fade)
+    g.rectangle("fill",0,0,w,h)
+  end
   return self.canvas
 end
 
@@ -539,6 +597,13 @@ function Paper:close()
   if self.canvas then self.canvas:release();self.canvas=nil end
 end
 
-return function(api,version,mod,pitch)
-  return setmetatable({api=api,mod=mod,pitch=pitch,depth=newDepth(version),fire={},seen={},people={}},Paper)
+return function(api,version,mod,pitch,level,scene)
+  local self=setmetatable({api=api,mod=mod,level=level,scene=scene,pitch=pitch,depth=newDepth(version),fire={},seen={},people={}},Paper)
+  -- Actors, decals and effects stay at full output resolution.
+  self.project=function(x,y,lift)
+    local u,v,size=api.project(x,y,lift)
+    local z=self.zoom
+    return .5+(u-.5)*z,.5+(v-.5)*z,size*z
+  end
+  return self
 end

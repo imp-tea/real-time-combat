@@ -2,7 +2,7 @@
 -- visible opponent, then bring the companion into the same battle.
 return function(game,U,out)
   local v=assert(game.mods.exports.wilds_of_hoenn)
-  local api=assert(game.mods.exports.papermon.battle)
+  assert(game.mods.exports.papermon.battle)
   local follower=require("src.world.game3.Follower")
   local effects=require("src.core.game3.field_effects")
   local session,dir=game.session,os.getenv("RTB_OUT")
@@ -31,7 +31,7 @@ return function(game,U,out)
   local function point(a,cx,cy,k)
     local x,y=love.graphics.transformPoint(a.x+8-cx,a.y+16-cy)
     local x1=love.graphics.transformPoint(a.x+9-cx,a.y+16-cy)
-    local u,v,tile=api.project(a.x/16,a.y/16)
+    local u,v,tile=out.active.paintCamera.project(a.x/16,a.y/16)
     local width,height=love.graphics.getCanvas():getDimensions()
     a.correct=math.abs(x-u*width)<.01 and math.abs(y-v*height)<.01 and math.abs(x1-x-k*tile*height/16)<.01
   end

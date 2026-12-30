@@ -39,9 +39,10 @@ local function fieldPitch(id,def)
   return pitches[id] or pitchByType[def.mapType]
 end
 local function battleView(s)
-  if s.hoenn or s.ground.layout or s.terrain=="underwater" then return end
-  if Pipelines.worldPipeline()~=paperId or Pipelines.level(paperId)~=1 then return end
-  local pitch=fieldPitch(s.session.map,s.ground.tiles[1].def)
+  if s.hoenn or s.terrain=="underwater" then return end
+  local level=Pipelines.level(paperId)
+  if Pipelines.worldPipeline()~=paperId or level~=1 and level~=3 then return end
+  local pitch=s.ground.layout and 56 or fieldPitch(s.session.map,s.ground.tiles[1].def)
   if not pitch then return end
   if s.ground.surfing or s.terrain=="water" or s.terrain=="surf" or (s.method and s.method:match("^rod")) then
     pitch=math.max(pitch,69)
@@ -58,7 +59,13 @@ local function battleView(s)
       and type(api.project)=="function") then return end
   newPaper=newPaper or load("papermon.lua",load("papermon_depth.lua",mod),load("papermon_flames.lua"))
   local installed=mod.find and mod.find("papermon")
-  return newPaper(api,installed and installed.version,mod,pitch)
+  local version=installed and installed.version
+  local scene
+  if s.ground.layout or level==3 then
+    scene=load("papermon_scene.lua")(s,version)
+    if not scene then return end
+  end
+  return newPaper(api,version,mod,pitch,level,scene)
 end
 
 -- The bridge copies party members. Vivid can display a reserve, even
@@ -126,16 +133,19 @@ function Compat.attach(s)
   local function filter(select)
     return function()
       local id,def=select()
-      if active() and flatBattle[id] and not (paper and id==paperId and Pipelines.level(id)==1) then return nil end
+      if active() and flatBattle[id] and not (paper and id==paperId and Pipelines.level(id)==paper.level) then return nil end
       return id,def
     end
   end
   local draw=Pipelines.drawWorld
   local function render(id,ctx)
-    if id~=paperId or not paper or not active() or ctx.game~=s.game or not s.frame
-        or s.evolving or s.returnedToField and not s.returnPan then return draw(id,ctx) end
+    if id~=paperId or not paper or not active() or ctx.game~=s.game then return draw(id,ctx) end
+    if not s.frame or s.evolving or s.returnedToField and not s.returnPan then
+      if paper.scene then paper.scene.ready=nil end
+      return draw(id,ctx)
+    end
     local fence=require("src.render.GraphicsFence")
-    local ok,image=pcall(fence.call,paper.draw,paper,s,ctx)
+    local ok,image=pcall(fence.call,paper.draw,paper,s,ctx,draw,id)
     if ok and image then return image end
     -- The API may decline a view on compact GPUs. Release ownership
     -- before display.lua asks again so this very frame can draw flat.

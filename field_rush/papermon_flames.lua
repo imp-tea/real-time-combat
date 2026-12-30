@@ -30,7 +30,7 @@ return function(view,stage,f)
   for _,p in pairs(f.inlets) do
     local foot=p.footY or p.groundY
     local x,y=(stage.ox+p.x-8)/16,(stage.oy+foot-8)/16
-    local _,v,tile=view.api.project(x,y)
+    local _,v,tile=view.project(x,y)
     -- Undo the perspective divide at the foot of each fuel source.
     points[#points+1]={x=p.x-f.frameX,y=p.y-f.frameY,foot=foot-f.frameY,
       level=((y-cam.y)*sin-(v-.5)/tile)/cos}

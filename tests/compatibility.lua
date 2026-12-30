@@ -94,7 +94,7 @@ return function(game,U,profile,out)
     assert(p.px==px and p.py==py and (a.x~=x or a.y~=y))
     assert(s.paintCamera.paper and (s.paintCamera.x~=cam.x or s.paintCamera.y~=cam.y))
     for _,fighter in ipairs(s.world.actors) do
-      local u,v,size=paper.project((s.ground.ox+fighter.x-8)/16,(s.ground.oy+fighter.y-8)/16)
+      local u,v,size=s.paintCamera.project((s.ground.ox+fighter.x-8)/16,(s.ground.oy+fighter.y-8)/16)
       assert(u>0 and u<1 and v>0 and v<1 and size>0)
     end
     shot("move")

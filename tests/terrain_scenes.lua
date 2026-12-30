@@ -1,6 +1,6 @@
 -- Stage the same patch of Route 8 at different points in a fight. These
 -- are the surface grid and obstacle callbacks used by the combat simulation.
-return function(s,place,shot,isolated,api)
+return function(s,place,shot,isolated)
   local w,grid=s.world,s.surfaces
   local a,b=w.actors[1],w.actors[2]
   place(a,37.8,5.6);place(b,42.2,4.6)
@@ -26,7 +26,7 @@ return function(s,place,shot,isolated,api)
       if part.obstacle and not piece then piece=part;return true end
     end)
     assert(piece,"missing obstacle")
-    local u,v,tile=api.project(piece.x/16,piece.y/16)
+    local u,v,tile=s.paintCamera.project(piece.x/16,piece.y/16)
     local width,height=data:getDimensions()
     local x,y,scale=u*width,v*height,tile*height/16
     local function boundary(delta)

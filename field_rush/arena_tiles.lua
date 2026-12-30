@@ -155,7 +155,7 @@ local function obstacle(kind,x,y,rng)
     end
   end
 end
-local function markings(t)
+function Tiles.markings(t)
   local c=accents[t.leader]
   local x,y=t.columns*8,t.rows*8
   g.setLineStyle("rough");g.setLineWidth(2)
@@ -187,7 +187,7 @@ local function bake(s,t)
   for i=0,t.columns*t.rows-1 do
     floorTile(t,i,i%t.columns*16,math.floor(i/t.columns)*16,rng,image,quads)
   end
-  if t.leader then markings(t) end
+  if t.leader then Tiles.markings(t) end
   for i=0,t.columns*t.rows-1 do
     local kind=t.blocks[i]
     if kind then

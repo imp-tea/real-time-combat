@@ -239,7 +239,7 @@ return function(game,U,out)
       for i=1,40 do w.afterStep(1/60) end
     end
     if case=="surfaces" then
-      dofile(os.getenv("RTB_PREPARE"):gsub("prepare.lua$","terrain_scenes.lua"))(s,place,shot,isolated,api)
+      dofile(os.getenv("RTB_PREPARE"):gsub("prepare.lua$","terrain_scenes.lua"))(s,place,shot,isolated)
     elseif case=="ridge" then
       dofile(os.getenv("RTB_PREPARE"):gsub("prepare.lua$","fire_scenes.lua"))(
         s,place,shot,attack,measure,api,ctx,isolated)
@@ -318,7 +318,7 @@ return function(game,U,out)
       place(a,x,44)
       s.age=s.age+5
       local n,_,_,centre=pixels("aim_indicator")
-      local _,v,tile=api.project(x,44)
+      local _,v,tile=s.paintCamera.project(x,44)
       print("Bridge error in tiles",x,math.abs(centre-v)/tile)
       assert(n>4 and math.abs(centre-v)<tile*.045,"terrain projection drift")
     end
@@ -337,7 +337,7 @@ return function(game,U,out)
       place(a,10,y)
       s.age=s.age+5
       local n,_,_,centre=pixels("aim_indicator")
-      local _,v,tile=api.project(10,y)
+      local _,v,tile=s.paintCamera.project(10,y)
       print("Cliff error in tiles",y,math.abs(centre-v)/tile)
       assert(n>4 and math.abs(centre-v)<tile*.045,"mark stretched over cliff")
     end

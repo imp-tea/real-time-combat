@@ -58,8 +58,8 @@ return function(s,place,shot,attack,measure,api,ctx,isolated)
       return part.combatant and part.x==bx*16
     end)
     a.lockTarget=target
-    local _,deck=api.project(x,y)
-    local u,v,tile=api.project(bx,y)
+    local _,deck=s.paintCamera.project(x,y)
+    local u,v,tile=s.paintCamera.project(bx,y)
     if wet==0 then assert(math.abs(v-deck)<.001,"uneven deck")
     else assert(v>deck,"expected lower water") end
     local cx,cy,scale=u*ctx.width,v*ctx.height,tile*ctx.height/16

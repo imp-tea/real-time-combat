@@ -6,7 +6,7 @@ return function(game,U,out)
   local Map=require("src.core.game3.map")
   local Bridge=require("src.core.game3.battle_bridge")
   local Field=require("src.core.game3.field")
-  local api=assert(game.mods.exports.papermon).battle
+  assert(game.mods.exports.papermon.battle)
   local session=game.session
   session.modData.field_rush=session.modData.field_rush or {}
   session.modData.field_rush.arenaMode="field"
@@ -58,7 +58,7 @@ return function(game,U,out)
       assert(cam.paper and cam.depth,tag)
       if suffix=="" then
         for _,a in ipairs(s.world.actors) do
-          local u,v,scale=api.project((a.x+s.ground.ox-8)/16,(a.y+s.ground.oy-8)/16)
+          local u,v,scale=s.paintCamera.project((a.x+s.ground.ox-8)/16,(a.y+s.ground.oy-8)/16)
           assert(u>0 and u<1 and v>0 and v<1 and scale>0,tag.." off screen")
           if mode=="dark" and a==s.world.actors[1] then
             assert(math.abs(u-.5)<.07 and math.abs(v-.5)<.1,"lead outside the light")

@@ -53,6 +53,7 @@ vec4 position(mat4 transform, vec4 p) {
 local source=vertex..[[
 #ifdef PIXEL
 extern highp Image scenery;
+extern highp float zoom;
 extern highp vec4 lens; // height, inverse distance, tan(pitch), 2/clip scale
 extern highp vec4 pose; // foot row, tile height (zero for terrain), reveal, ray end size
 extern highp vec3 trail[17]; // transfer stroke in screen pixels and pixels per native pixel
@@ -62,7 +63,7 @@ vec4 effect(vec4 tint, Image image, vec2 uv, vec2 pixel) {
   // Additive glows can have nonzero colour with zero alpha.
   if (all(equal(ink,vec4(0.)))) return ink;
   highp vec2 screen=pixel/love_ScreenSize.xy;
-  highp float surface=(.5-Texel(scenery,screen).r)*lens.w;
+  highp float surface=(.5-Texel(scenery,(screen-.5)/zoom+.5).r)*lens.w;
   highp float size=tile;
   highp float bias=pose.z;
   if (pose.w<0.) {
@@ -116,6 +117,7 @@ vec4 effect(vec4 tint, Image image, vec2 uv, vec2 pixel) {
 local waveSource=[[
 #ifdef PIXEL
 extern highp Image scenery;
+extern highp float zoom;
 extern Image floorTex;
 extern highp vec4 lens;
 extern vec4 plane;
@@ -126,11 +128,11 @@ vec4 effect(vec4 tint, Image image, vec2 uv, vec2 pixel) {
   highp vec2 screen=pixel/love_ScreenSize.xy;
   highp float k=max(.25,1./(tile*lens.x)-.2*lens.y);
   highp float limit=(1./k-1.)/lens.y;
-  if ((.5-Texel(scenery,screen).r)*lens.w>limit) discard;
+  if ((.5-Texel(scenery,(screen-.5)/zoom+.5).r)*lens.w>limit) discard;
   highp vec2 sampleUV=screen+vec2(0.,crest.x*tile/16.);
   // Moving down the screen also moves closer to the lens on level ground.
   highp float stepDepth=crest.x/(16.*lens.z);
-  if ((.5-Texel(scenery,sampleUV).r)*lens.w>limit+stepDepth/(k*k)) sampleUV=screen;
+  if ((.5-Texel(scenery,(sampleUV-.5)/zoom+.5).r)*lens.w>limit+stepDepth/(k*k)) sampleUV=screen;
   return shadeRidge(Texel(floorTex,sampleUV),crest.y);
 }
 #endif
@@ -146,6 +148,7 @@ function Depth:wave(canvas,mesh,plane,a)
   local shader=self.warp
   shader:send("scenery",self.scenery)
   shader:send("lens",self.lens)
+  shader:send("zoom",self.zoom)
   shader:send("plane",{plane.width,plane.height,a.x+8-plane.x,a.y+8-plane.y})
   shader:send("wave",{wave.front,wave.width,wave.height})
   g.push("all")
@@ -160,7 +163,7 @@ function Depth:wave(canvas,mesh,plane,a)
   shader:send("scenery",self.body)
 end
 
-local function prepare(self,depth,clip,w,h,tall,pitch,fov)
+local function prepare(self,depth,clip,w,h,tall,pitch,fov,zoom)
   if depth:getFormat()~="depth24" or not depth:isReadable()
       or depth:getWidth()~=w or depth:getHeight()~=h then return end
   if not self.shader then self.shader=g.newShader(source) end
@@ -168,6 +171,8 @@ local function prepare(self,depth,clip,w,h,tall,pitch,fov)
   self.shader:send("scenery",depth)
   self.scenery=depth
   self.lens={tall,2*math.tan(fov/2)/tall,math.tan(pitch),2/clip}
+  self.zoom=zoom
+  self.shader:send("zoom",zoom)
   self.shader:send("lens",self.lens)
   return true
 end

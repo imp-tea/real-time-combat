@@ -857,13 +857,13 @@ return function(game)
     assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-send.png"))
     if gym or room or paperRocket then
       local stage=s.ground
-      local api=assert(game.mods.exports.papermon).battle
+      assert(game.mods.exports.papermon.battle)
       assert(s.paintCamera.paper and s.paintCamera.depth and not stage.layout)
       if room then
         assert(s.trainerId==room[2] and stage.trainer.y-stage.rival.y>=32)
       end
       for _,body in ipairs({stage.trainer,stage.rival}) do
-        local u,v=api.project((body.x+stage.ox-8)/16,(body.y+stage.oy-8)/16)
+        local u,v=s.paintCamera.project((body.x+stage.ox-8)/16,(body.y+stage.oy-8)/16)
         assert(u>.28 and u<.72 and v>.12 and v<.96,shotName.." trainer out of frame")
       end
       if gym and gym[3]==416 then
@@ -876,7 +876,7 @@ return function(game)
       assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-second.png"))
       if paperPair and mode=="double" then
         for _,owner in ipairs(s.pairTrainers) do
-          local u=game.mods.exports.papermon.battle.project((owner.x+s.ground.ox-8)/16,(owner.y+s.ground.oy-8)/16)
+          local u=s.paintCamera.project((owner.x+s.ground.ox-8)/16,(owner.y+s.ground.oy-8)/16)
           assert(u>.28 and u<.72,"trainer behind a portrait during send-out")
         end
       end
@@ -1386,7 +1386,7 @@ return function(game)
     local a=s.world.actors
     if s.paintCamera.paper then
       local function framed()
-        local project=game.mods.exports.papermon.battle.project
+        local project=s.paintCamera.project
         for j,f in ipairs(a) do
           local u,v,tile=project((f.x+s.ground.ox-8)/16,(f.y+s.ground.oy-8)/16)
           print("Frame",j,u,v,tile)

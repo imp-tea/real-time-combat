@@ -9,7 +9,7 @@ return function(game,U,out)
   local Objects=require("src.core.game3.objects")
   local Bridge=require("src.core.game3.battle_bridge")
   local Encounters=require("src.core.game3.encounters")
-  local api=assert(game.mods.exports.papermon).battle
+  assert(game.mods.exports.papermon.battle)
   local session=game.session
   session.modData.field_rush=session.modData.field_rush or {}
   session.modData.field_rush.arenaMode="field"
@@ -43,7 +43,7 @@ return function(game,U,out)
     local cam=assert(s.paintCamera)
     assert(cam.paper and cam.depth and not s.failed,tag.." no depth")
     for _,a in ipairs(s.world.actors) do
-      local u,v,scale=api.project((a.x+s.ground.ox-8)/16,(a.y+s.ground.oy-8)/16)
+      local u,v,scale=s.paintCamera.project((a.x+s.ground.ox-8)/16,(a.y+s.ground.oy-8)/16)
       assert(u>0 and u<1 and v>0 and v<1 and scale>0,tag.." off screen")
     end
     s.finish("run")

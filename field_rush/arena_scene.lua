@@ -43,15 +43,26 @@ local function render(s,width,height,opts)
   end
 end
 
+function Scene.transition(s)
+  local p=s.returnPan
+  if not p then return false,math.max(0,1-s.age/.26) end
+  local t=p.age/p.duration
+  return (not p.toActor and t>=.5) or (p.toActor and t<.5),1-math.abs(2*t-1)
+end
+
 function Scene.attach(s)
   local prior=View.draw
+  s.arenaScene=Scene
+  s.courtMarkings=function(_,cx,cy)
+    g.push("all")
+    g.translate(-cx,-cy)
+    Tiles.markings(s.ground.layout)
+    g.pop()
+  end
   local function draw(game,width,height,opts)
     if game~=s.game or not s.frame or s.failed or s.closed or s.evolving or s.returnedToField and not s.returnPan
       or opts and opts.prepareOnly then return prior(game,width,height,opts) end
-    local p=s.returnPan
-    local t=p and p.age/p.duration
-    local field=p and ((not p.toActor and t>=.5) or (p.toActor and t<.5))
-    local opacity=p and 1-math.abs(2*t-1) or math.max(0,1-s.age/.26)
+    local field,opacity=Scene.transition(s)
     width,height=width or 240,height or 160
     if field then prior(game,width,height,opts)
     else
