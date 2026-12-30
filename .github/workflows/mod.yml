@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - name: Get the unmodified engine and LuaJIT
         run: |
-          git clone --depth 1 --branch v0.4.21 https://github.com/bryanthaboi/gen1recomp.git .local/engine
+          git clone --depth 1 --branch v0.4.24 https://github.com/bryanthaboi/gen1recomp.git .local/engine
           sudo apt-get update
           sudo apt-get install -y luajit
       - name: Verify both the clean build and the checked-in download

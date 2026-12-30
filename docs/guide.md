@@ -1,6 +1,6 @@
-# Real Time Combat 1.0.0 for Gen 3
+# Real Time Combat 1.0.1 for Gen 3
 
-[Install the mod](../INSTALL.md) with gen1recomp v0.4.21 or v0.4.20. Use a separate save slot. Give the mod your Red Rescue Team `.gba` through **Imported files**. The game prepares graphics and combat records locally on first launch, with automatic resume.
+[Install the mod](../INSTALL.md) with gen1recomp v0.4.24 or another 0.4.x release from v0.4.20 onward. Use a separate save slot. Give the mod your Red Rescue Team `.gba` through **Imported files**. The game prepares graphics and combat records locally on first launch, with automatic resume.
 
 ## Game coverage
 
@@ -341,7 +341,7 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 Python 3.11 or newer and Git are sufficient to package the mod. The pinned checkout supplies the stock opponent constructor. The packer verifies its revision and a clean working tree. It reads no private game files.
 
 ```sh
-git clone --depth 1 --branch v0.4.21 https://github.com/bryanthaboi/gen1recomp.git .local/engine
+git clone --depth 1 --branch v0.4.24 https://github.com/bryanthaboi/gen1recomp.git .local/engine
 python3 pack_field.py
 python3 tests/field_package.py --luajit luajit
 ```
@@ -383,7 +383,7 @@ The following checks run with LuaJIT from the project root. Extract the public Z
 mod=build/check
 profile="/path/to/FireRed-profile"
 reference="/path/to/kanto-rush-dev/mods/kanto_field"
-unzip -o build/real-time-combat-1.0.0.zip -d "$mod"
+unzip -o build/real-time-combat-1.0.1.zip -d "$mod"
 luajit tests/field_rules.lua "$mod" .local/engine build/combat.rtc
 luajit tests/field_music.lua "$mod"
 luajit tests/arena_layout.lua "$mod"

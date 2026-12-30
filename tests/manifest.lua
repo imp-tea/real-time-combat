@@ -7,10 +7,24 @@ local raw=assert(require("src.link.Json").decode(file:read("*a")))
 file:close()
 local manifest=require("src.mods.Manifest").validate(raw,dir)
 local semver=require("src.mods.Semver")
-assert(semver.satisfies("0.4.20",manifest.game_version))
-assert(semver.satisfies("0.4.21",manifest.game_version))
-assert(not semver.satisfies("0.4.22",manifest.game_version))
-assert(not semver.satisfies("0.4.18",manifest.game_version))
+-- Source checkouts skip the version gate. Exercise the release launcher in memory.
+local version=require("src.core.Version")
+local launcher=require("src.mods.LauncherMods")
+local original=version.engine
+local function checkRelease(release,accepted)
+  version.engine=release
+  assert(semver.satisfies(release,manifest.game_version)==accepted,release)
+  for _,game in ipairs(raw.games) do
+    local row=launcher.deriveList({manifest},{},game)[1]
+    assert(row.status==(accepted and "ok" or "warn"),game.." "..release.." "..row.status)
+  end
+end
+for _,release in ipairs({"0.4.20","0.4.21","0.4.22","0.4.23","0.4.24","0.4.99"}) do
+  checkRelease(release,true)
+end
+checkRelease("0.4.19",false)
+checkRelease("0.5.0",false)
+version.engine=original
 assert(#manifest.required_imports==1 and manifest.required_imports[1].id=="pmd")
 print("PASS engine manifest and Lua syntax",#arg-3)
 
