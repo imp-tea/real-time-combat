@@ -643,6 +643,11 @@ local function revealBarrier(wall,world,actor)
   if not last or now-last>.12 then wall.revealedAt=now end
   wall.contacts[actor]=now
 end
+function Ground.addBarrier(barriers,wall)
+  wall.onBodyContact=revealBarrier
+  wall.contacts={}
+  barriers[#barriers+1]=wall
+end
 -- These are centers of the walkable fighting floors, in map tiles. Lance's
 -- entry corridor and the Champion's entrance extend well outside their arena.
 local leagueFloors={
@@ -737,9 +742,7 @@ function Ground.stage(game, world,opponent,sim,fixedOpponent,staticNpc,hook,regi
         if barriers and cx>=0 and cy>=0 and cx<map.width and cy<map.height then
           local tile=map.midLayout:cellAt(cx,cy)
           if tile.coll==7 and map.kantoMazeFloors[tile.mid] then
-            wall.onBodyContact=revealBarrier
-            wall.contacts={}
-            barriers[#barriers+1]=wall
+            Ground.addBarrier(barriers,wall)
           end
         end
         -- Merge ordinary neighboring wall tiles without merging Koga's

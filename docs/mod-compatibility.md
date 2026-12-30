@@ -1,6 +1,6 @@
 # Playing Real Time Combat with other mods
 
-These results apply to **RTC on `dev`**, tested with released mod ZIPs on gen1recomp **v0.4.21** on macOS. The published **RTC 1.0.0** predates these changes. With that download, use the flat renderer and set Papermon to **OFF** with **F7** before a fight.
+These results apply to **RTC on `dev`**, tested with released mod ZIPs on gen1recomp **v0.4.21** on macOS. The indoor tests also used **v0.4.24** with Papermon **1.14.2**. The published **RTC 1.0.1** predates these changes. With that download, use the flat renderer and set Papermon to **OFF** with **F7** before a fight.
 
 ## What works and where to contribute
 
@@ -34,10 +34,15 @@ Use **Papermon HD-2D 1.14.1 or 1.14.2** and select **3D** with **F7** while expl
 | Pallet, Viridian, Pewter, Cerulean, Vermilion, Lavender, Celadon, Fuchsia, Saffron and Cinnabar | 3D outdoors |
 | Mt. Moon 1F, B1F and B2F and the exterior of Mt. Ember | 3D |
 | Safari Zone Center, North, East and West | 3D for scripted RTC encounters outside a visit. Paid visits keep the game's Safari battle, balls and step counter. |
-| Player's house 1F and Pewter Gym | 3D. Small rooms can show the dark space beyond the walls. Select **Overworld only** for Brock. **Automatic** selects his custom arena. |
+| All eight Kanto Gyms | 3D on the gym floor. Select **M → O → Battlefield → Overworld only** for the leaders. **Automatic** can select a custom arena. |
+| Player's house 1F and Saffron Fighting Dojo | 3D |
+| S.S. Anne trainer cabins | 3D on 1F in rooms 2, 5 and 7, on 2F in rooms 2 and 4, and on B1F in rooms 1–4 |
+| Silph Co. 3F and 7F, Pokémon Tower 3F–6F, Pokémon Mansion B1F and 1F–3F | 3D for ordinary encounters. Rocket reinforcements and special encounters stay in 2D. |
 | Rock Tunnel 1F and B1F | 3D after Flash. In darkness, the 2D field keeps the native light circle and fighters outside it can be invisible. Use Flash before fighting here. |
 
 * **In 3D** fight one wild Pokémon, a trainer with reserves or a trainer pair. The **Route 8 twins** work with Automatic and both 2 vs 2 and 1 vs 2 settings. The Route 16 pair starts close enough to trigger an arena in our test. Select **Overworld only** to try it in 3D.
+* **Gym puzzles** keep their field collision. Cerulean distinguishes the pool from the walkway. Vermilion respects the switch gate and bins. Fighters cannot land on Saffron's active warp pads. In Fuchsia, touching an invisible wall briefly reveals that panel in both 2D and 3D.
+* **Indoor camera** framing includes both trainers during the opening throws. In the narrow S.S. Anne cabins the camera moves closer when the fighters are near each other. You can still see dark space beyond the walls, and portraits can cover trainers once the camera follows the fighters.
 * **Camera** framing includes both opposing trainers and all landing spots for the opening throws. It then follows the active fighters, widens as they spread out and tightens after recalls. At extreme distances the camera stays near your lead, so a distant fighter can leave the frame. Portraits fade when they cover a fighter.
 * **In 2D** for temporary arenas, wild packs, doubles without two known trainers, underwater battles, special encounters and unlisted maps. Papermon's Original and HGSS views also use 2D combat. If Papermon cannot supply its battle view, RTC continues the same fight on the flat field. Nothing changes the selected exploration renderer.
 * **Fishing and surfing** use a steeper camera on supported maps. RTC keeps the rod animation and the surf mount. **Automatic** can still choose an arena in tight spaces. Water during a 3D fight uses Papermon's surface height. Over a quarter second, a fighter sinks until roughly a quarter of its idle sprite is below the ripples. The 2D view keeps its usual one-third depth. A raised dock in front can hide more of the sprite. Movement penalties are unchanged.
@@ -119,6 +124,11 @@ For the visual suite, use FireRed and only Papermon with `--cases attacks scener
 * [attacks](../tests/attacks.lua) stages 19 moves twice on Route 1. Compare each `-open.png` with its `-trees.png`. Extra frames capture wind-ups, Teleport and a dodge during Double Team. The driver checks real casts, selected status and weather states, and the depth renderer. It counts changed pixels for three terrain waves and compares exposed and covered tethers. Inspect the other images visually.
 * [scenery](../tests/scenery.lua) captures the opening and live play across 27 cases. It checks the camera, fighter positions on screen, player position after exit and Rock Tunnel before and after Flash. The test stages wild encounters even in places without wild spawns. It also uses the native fishing entry point in Pallet Town.
 * [forest-trainer and gym-trainer](../tests/field.lua) play the actual trainer battles with **Overworld only**. The `fish` case checks the normal rod sequence and escape, and `safari` checks a paid visit with native capture rules.
+
+For the gym and interior suite, use FireRed with Papermon alone and `--cases gym-trainer gym-cerulean gym-vermilion gym-saffron gym-celadon gym-fuchsia gym-cinnabar gym-viridian indoors`.
+
+* The [leader cases](../tests/field.lua) use **Overworld only** and start battles through the leaders' scripts. The seven new cases mark earlier trainers defeated and preset Vermilion's switches for Lt. Surge. They check the opening camera, 3D depth through party changes, the final opponent, rewards and return to the field. Knockouts are forced to exercise the whole roster quickly.
+* [indoors](../tests/indoors.lua) starts 25 encounters through the trainer bridge. It checks 24 in 3D and one Rocket fallback in 2D, captures throws and live play, and verifies fighter placement and the player's return position. It checks the unsolved Vermilion gate, Cerulean pool, Fuchsia panel contact and Saffron's 31 active warps (30 pads and one exit). The engine treats two other entries beside the exit as ordinary floor.
 
 The `cover` case stages attacks on Route 1 and counts pixels with scenery masking on and off. It checks Flamethrower along an open path and behind trees, the advancing and collapsing Hydro Pump wave, Water Gun impacts and airborne droplets. It also checks a seven-tile send-out on open ground and compares a throw, recall and Poké Ball at the tree line. The elevation case measures ground marks against Papermon’s projection at the Route 12 bridge edge and on either side of a simulated two-tile drop.
 

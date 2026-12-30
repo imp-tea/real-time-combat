@@ -32,17 +32,23 @@ local function camera(self,s,ctx)
     local b=s.world.actors[i]
     if s.world.time==0 or not b.withdrawn then include(b) end
   end
-  if s.double and s.world.time==0 then
-    include(stage.trainer);include(stage.rival);include(stage.partner)
+  local indoor=stage.tiles[1].def.mapType==8
+  if s.world.time==0 and (s.double or indoor and stage.rival) then
+    include(stage.trainer);include(stage.rival)
+    if stage.partner then include(stage.partner) end
   end
   local dx,dy=(right-left)/16,(bottom-top)/16
-  local tall=math.min(14,math.max(8,(dx+5)/aspect,dy*.8+5))
+  -- S.S. Anne cabins are only six tiles wide. Keep the full opening
+  -- framing for both throws, then ease in when the fighters are close.
+  local cabin=stage.columns<=8 and not s.double and s.world.time>0
+  local tall=cabin and math.max(6.5,(dx+4)/aspect,dy+3.5)
+    or math.min(14,math.max(8,(dx+5)/aspect,dy*.8+5))
   if s.double then
     -- The near edge expands in perspective. Reserve extra width there,
     -- and keep the trainers between the portraits during the opening.
     local width=s.world.time==0 and .47 or .78
     tall=math.min(17,math.max(10,(dx+1.25)/(aspect*width)+dy*.18,dy*1.15+3))
-  elseif stage.rival then
+  elseif stage.rival and not cabin then
     -- Leave room for the retreat and the throw between the two HUD panels.
     local span=math.abs(stage.rival.x-stage.trainer.x)/16+1.5
     tall=math.max(tall,math.min(12.5,span/(aspect*.45)))
@@ -53,7 +59,7 @@ local function camera(self,s,ctx)
     return math.max(-limit,math.min(limit,((lo+hi)/2-origin)/16))
   end
   local x=(stage.ox+a.x-8)/16+follow(a.x,left,right,tall*aspect*.32)
-  local y=(stage.oy+a.y-8)/16+follow(a.y,top,bottom,tall*.34)-.7
+  local y=(stage.oy+a.y-8)/16+follow(a.y,top,bottom,tall*.34)-(indoor and .4 or .7)
   if s.double then y=y+math.max(0,math.min(1.5,(dy-5)*.15)) end
   local age=s.age
   local t=self.age and 1-math.exp(-9*math.max(0,age-self.age)) or 1

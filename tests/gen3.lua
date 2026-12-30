@@ -38,7 +38,7 @@ return function(game)
   Player.targetX,Player.targetY,Player.facing=x,y,"right"
   U.wait(90)
   print("Map",profile.id,session.map,Player.cellX,Player.cellY)
-  if visitors or case=="attacks" or case=="scenery" then
+  if visitors or case=="attacks" or case=="scenery" or case=="indoors" then
     return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$",case..".lua"))(game,U,out)
   end
   if cover or elevation or os.getenv("RTB_CASE")=="occlusion" then

@@ -14,8 +14,19 @@ return function(game)
   local shotName=assert(os.getenv("RTB_CASE"))
   local mode=shotName
   local routeTrainer=mode=="route-trainer"
-  local paperTrainer=mode=="forest-trainer" or mode=="gym-trainer"
-  if routeTrainer or paperTrainer then mode=mode=="gym-trainer" and "boss" or "trainer" end
+  -- Use the native leader scripts, including the local speaker and win flag.
+  local gyms={
+    ["gym-cerulean"]={"FR_CERULEAN_CITY_GYM",3,415},
+    ["gym-vermilion"]={"FR_VERMILION_CITY_GYM",1,416},
+    ["gym-saffron"]={"FR_SAFFRON_CITY_GYM",7,420},
+    ["gym-celadon"]={"FR_CELADON_CITY_GYM",7,417},
+    ["gym-fuchsia"]={"FR_FUCHSIA_CITY_GYM",7,418},
+    ["gym-cinnabar"]={"FR_CINNABAR_ISLAND_GYM",8,419},
+    ["gym-viridian"]={"FR_VIRIDIAN_CITY_GYM",8,350},
+  }
+  local gym=gyms[mode]
+  local paperTrainer=mode=="forest-trainer" or mode=="gym-trainer" or gym
+  if routeTrainer or paperTrainer then mode=(gym or mode=="gym-trainer") and "boss" or "trainer" end
   local forceArena=mode:match("^arena%-(.+)")
   local autoLegend=mode=="auto-legend"
   mode=forceArena or autoLegend and "legend" or mode
@@ -77,7 +88,7 @@ return function(game)
   if mode~="reload" then
   session.party = {}
   Rng.SeedRng(0x2026)
-  Party.giveMon(session, mode=="water" and 7 or mode=="metapod" and 10 or 4, ({metapod=6,tm=15,tutor=15,candy=6,rocket=50,boss=45,league=75,["league-room"]=75,bench=39,water=14,trainer=25,mother=66,roamer=64,scripted=60,legend=60,double=39,twins=39,route16=39,owners=39,rematch=39,["tower-pair"]=42,["doubles-demo"]=39,rival=5,learn=6,["full-moves"]=6,evolve=15,between=15,stop=15})[mode] or 10)
+  Party.giveMon(session, mode=="water" and 7 or mode=="metapod" and 10 or 4, ({metapod=6,tm=15,tutor=15,candy=6,rocket=50,boss=gym and 80 or 45,league=75,["league-room"]=75,bench=39,water=14,trainer=25,mother=66,roamer=64,scripted=60,legend=60,double=39,twins=39,route16=39,owners=39,rematch=39,["tower-pair"]=42,["doubles-demo"]=39,rival=5,learn=6,["full-moves"]=6,evolve=15,between=15,stop=15})[mode] or 10)
   if doublesDemo or street or staged or mode=="paired" or mode=="solo" then Party.giveMon(session,7,37) end
   if mode=="bench" then Party.giveMon(session,7,37);Party.giveMon(session,1,37) end
   if mode=="legend" or mode=="scripted" then assert(Bag.add(session.bag,1,1)) end
@@ -265,18 +276,30 @@ return function(game)
     local Flags = require("src.core.game3.scripting.flags")
     local Trainers = require("src.core.game3.scripting.trainers")
     local locations={rocket="FR_ROCKET_HIDEOUT_B1F",boss="FR_PEWTER_CITY_GYM",double="FR_ROUTE_8",twins="FR_ROUTE_8",route16="FR_ROUTE_16"}
+    if gym then
+      locations.boss=gym[1]
+      if gym[3]==416 then Flags.setFlag(Space.store,nil,"FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES",true) end -- Both switches found.
+    end
     if routeTrainer then locations.trainer="FR_ROUTE_3" end
     route=doublesDemo and locations.double or locations[mode] or "FR_VIRIDIAN_FOREST"
     Map.load(nil, game, route, {x = 5, y = 5, facing = "down"})
+    -- Clear earlier challengers so their sight scripts cannot preempt the leader.
+    if gym then
+      for _,npc in pairs(Objects._byId) do
+        local tid=Sight.isTrainerType(npc) and Sight.getTrainerId(npc)
+        if tid and tid~=gym[3] then Flags.setFlag(Space.store,nil,Flags.trainerFlagId(tid),true) end
+      end
+    end
     U.wait(120)
+    local leaderId,leaderObject=gym and gym[3] or 414,gym and gym[2] or 1
     local function choose()
       for n = 2, 1, -1 do
         for _, lid in ipairs(Objects._order) do
           local o = Objects._byId[lid]
-          local id = mode=="boss" and lid==1 and 414 or o and tonumber(o.trainerType) == 1 and Sight.getTrainerId(o)
+          local id = mode=="boss" and lid==leaderObject and leaderId or o and tonumber(o.trainerType) == 1 and Sight.getTrainerId(o)
           local t = id and Trainers.foeFromId(id)
           local target=mode=="twins" and 13 or mode=="route16" and 8
-          if (not target or lid==target) and (mode~="boss" or id==414) and t and t.party
+          if (not target or lid==target) and (mode~="boss" or id==leaderId) and t and t.party
             and #t.party>=n and (not not t.doubleBattle)==(doublesDemo or street) then
             for _, dir in ipairs({{0, 1, "up"}, {0, -1, "down"}, {1, 0, "left"}, {-1, 0, "right"}}) do
               local x, y = o.cellX+dir[1], o.cellY+dir[2]
@@ -793,6 +816,18 @@ return function(game)
     end
     for _=1,180 do if s.transfer.time>.32 then break end;U.wait(1) end
     assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-send.png"))
+    if gym then
+      local stage=s.ground
+      local api=assert(game.mods.exports.papermon).battle
+      assert(s.paintCamera.paper and s.paintCamera.depth and not stage.layout)
+      for _,body in ipairs({stage.trainer,stage.rival}) do
+        local u,v=api.project((body.x+stage.ox-8)/16,(body.y+stage.oy-8)/16)
+        assert(u>.28 and u<.72 and v>.12 and v<.96,shotName.." trainer out of frame")
+      end
+      if gym[3]==416 then
+        for y=6,7 do assert(stage.passable[y*stage.columns+5],"Vermilion gate still closed") end
+      end
+    end
     if pair then
       for _=1,90 do if s.transfer.actor.id==other and s.transfer.time>.31 then break end;U.wait(1) end
       assert(s.transfer.actor.id==other and s.transfer.trainer==s.pairTrainers[2])
@@ -1231,11 +1266,14 @@ return function(game)
   end
   if mode=="boss" or league then
     assert(s.boss and s.aiTeam and s.aiSkill=="gym")
-    assert(#s.foes==(mode=="boss" and 3 or 6))
+    if gym then
+      assert(s.trainerId==gym[3] and s.ground.rival.npc.localId==gym[2] and not s.ground.rival.npc.projected)
+      assert(s.paintCamera.depth and #s.foes>=2)
+    else assert(#s.foes==(mode=="boss" and 3 or 6)) end
     local ace=s.foes[#s.foes]
     local a=s.world.actors[2]
     assert(#s.aiTeam.list(a)==#s.foes-2 and not s.aiTeam.valid(a,ace))
-    if mode=="boss" then
+    if mode=="boss" and not gym then
       assert(s.foes[2].species==75 and ace.species==95)
       -- Let the policy choose a legal switch under a Perish Song countdown.
       local initial=a.brain
@@ -1250,14 +1288,22 @@ return function(game)
     end
     for n=1,#s.foes do
       local enemy=s.world.actors[2]
-      assert(#enemy.moves==8 and enemy.hp>0)
-      if n==#s.foes then assert(enemy.battler.mon==ace) end
+      if gym then
+        -- Some leaders use native four-move reserves.
+        assert(#enemy.moves>0 and enemy.hp>0,("slot %d species %d HP %d"):format(n,enemy.species,enemy.hp))
+        assert(s.paintCamera.paper and s.paintCamera.depth and not s.failed)
+      else assert(#enemy.moves==8 and enemy.hp>0) end
+      if n==#s.foes then
+        assert(enemy.battler.mon==ace)
+        if gym then assert(U.still(game,os.getenv("RTB_OUT").."/"..shotName.."-ace.png")) end
+      end
       enemy.hp=0
       resolveKO()
     end
     for _=1,110 do if done() then break end;U.tap(game,"a");U.wait(6)end
     assert(done() and not screen() and out.result=="win" and session.money>money and lead.exp>exp)
-    print("PASS "..mode);return
+    if gym then assert(session.map==gym[1] and Player.cellX==session.x and Player.cellY==session.y) end
+    print("PASS "..shotName);return
   end
   if mode=="twins" or mode=="route16" then
     local a=s.world.actors

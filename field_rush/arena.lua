@@ -196,6 +196,9 @@ local function field(s,sim,region,ground,o)
     s.staticNpc=Policy.wildObject(id,world.actors[2].species,Objects,P.cellX,P.cellY)
   end
   if s.trainerId then stage.dry={} end
+  -- Fuchsia's invisible panels share a floor pattern. Keep each blocked
+  -- metatile separate so contact reveals only the panel the fighter hit.
+  if id=="FR_FUCHSIA_CITY_GYM" then stage.barriers={} end
   local skip=opponent or s.staticNpc
   for y=0,tiles[1].h-1 do
     local run
@@ -211,6 +214,11 @@ local function field(s,sim,region,ground,o)
       if stage.dry and free and not wet and not restricted
           and not (x==P.cellX and y==P.cellY) then stage.dry[key]=true end
       if free then stage.passable[key]=true;run=nil
+      elseif stage.barriers and m:midAt(x,y)==0x282 and not C.isWalkable(x,y) then
+        local panel={x=(x-left)*16,y=(y-top)*16,w=16,h=16}
+        ground.addBarrier(stage.barriers,panel)
+        world.walls[#world.walls+1]=panel
+        run=nil
       elseif run then run.w=run.w+16
       else
         run={x=(x-left)*16,y=(y-top)*16,w=16,h=16}
