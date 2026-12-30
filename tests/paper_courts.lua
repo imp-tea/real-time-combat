@@ -51,6 +51,18 @@ return function(game,U,out)
     shot(tag)
     assert(s.world.time>0 and not s.failed,tostring(s.failed))
     assert(s.paintCamera.paper and s.paintCamera.depth and not s.floorCanvas,tag)
+    -- Gen 3 Colors adds a presentation pass on newer engines. Exercise it
+    -- with the battle view and HUD active, then return to native colors.
+    if not gym and love.filesystem.getInfo("src/core/ds/Colors.lua") then
+      local colors=require("src.core.ds.Colors")
+      if colors.key(3)=="gen3Colors" then
+        colors.apply({gen3Colors="og"},3)
+        assert(colors.active())
+        shot(tag.."-palette")
+        colors.reset()
+        assert(s.paintCamera.paper and s.paintCamera.depth and not s.failed)
+      end
+    end
     assert(session.map==map and game.data.maps[map]==def and def.midLayout==layout)
     assert(x==P.px and y==P.py and pipes.level(id)==level)
     for _,a in ipairs(s.world.actors) do
@@ -91,4 +103,5 @@ return function(game,U,out)
   run(1,false)
   run(3,false)
   pipes.setLevel(id,original)
+  print("PASS Papermon courts and field cameras")
 end

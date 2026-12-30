@@ -40,7 +40,8 @@ return function(game)
   print("Map",profile.id,session.map,Player.cellX,Player.cellY)
   if case=="headquarters" then case="indoors" end
   if case=="islands" then case="atlas" end
-  if case=="paper_arenas" or case=="paper_courts" or visitors or case=="attacks" or case=="moves3d" or case=="scenery" or case=="indoors" or case=="atlas" then
+  if case=="party_perf" or case=="paper_perf" or case=="paper_arenas" or case=="paper_courts"
+     or visitors or case=="attacks" or case=="moves3d" or case=="scenery" or case=="indoors" or case=="atlas" then
     return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$",case..".lua"))(game,U,out)
   end
   if cover or elevation or os.getenv("RTB_CASE")=="occlusion" then

@@ -19,7 +19,7 @@ local function checkRelease(release,accepted)
     assert(row.status==(accepted and "ok" or "warn"),game.." "..release.." "..row.status)
   end
 end
-for _,release in ipairs({"0.4.20","0.4.21","0.4.22","0.4.23","0.4.24","0.4.99"}) do
+for _,release in ipairs({"0.4.20","0.4.21","0.4.22","0.4.23","0.4.24","0.4.25","0.4.26","0.4.99"}) do
   checkRelease(release,true)
 end
 checkRelease("0.4.19",false)

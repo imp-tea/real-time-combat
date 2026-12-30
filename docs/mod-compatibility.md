@@ -1,10 +1,12 @@
 # Playing Real Time Combat with other mods
 
-These results apply to **RTC on `dev`**, tested with released mod ZIPs on gen1recomp **v0.4.21** on macOS. On **v0.4.24** the FireRed and LeafGreen map sweeps used Papermon **1.14.2** and the move sweeps used **1.15.2**. The published **RTC 1.0.1** predates these changes. With that download, use the flat renderer and set Papermon to **OFF** with **F7** before a fight.
+**Real Time Combat 1.1.0** works on its own. To try 3D battles, install **Papermon HD-2D 1.15.2** alongside RTC, enable both for **FireRed** or **LeafGreen** and press **F7** on the field. The released Papermon ZIP works without an engine patch or the Battle Scenes add-on.
+
+We tested the 1.1.0 ZIP on macOS with gen1recomp **v0.4.26** and Papermon **1.15.2**. FireRed and LeafGreen each passed 44 arena checks across 3D and HGSS and 706 casts in 3D. The earlier 412-map sweeps used **v0.4.24** and Papermon **1.14.2**. See [how to repeat the checks](#reproduce-the-checks) for coverage and limitations.
 
 ## What works and where to contribute
 
-| Mod tested | Behavior on this branch | Work remaining and likely upstream needs |
+| Mod and versions | Behavior in 1.1.0 | Work remaining and likely upstream needs |
 | --- | --- | --- |
 | [Papermon HD-2D 1.14.1](https://github.com/Nexhas28/papermon/releases/tag/v1.14.1) through [1.14.2](https://github.com/Nexhas28/papermon/releases/tag/v1.14.2) and [1.15.0](https://github.com/Nexhas28/papermon/releases/tag/v1.15.0) through [1.15.2](https://github.com/Nexhas28/papermon/releases/tag/v1.15.2) | RTC can use [3D scenery across Kanto and the Sevii Islands](#papermon-3d-battles), including Surf, fishing, packs and scripted encounters. | No PR required. A small [optional depth accessor](#optional-papermon-change) would remove the dependency on renderer internals. |
 | [Vivid Worlds 2.4.6](https://github.com/poooooby/wilds-of-hoenn/releases/tag/v2.4.6) | Ordinary visible encounters can use RTC. Herd leaders with support, wild doubles and Sweet Scent encounters stay turn-based. | No PR needed for ordinary encounters. Medium to high effort for special encounters. Ask for a supported way to read encounter details before implementing them. |
@@ -15,20 +17,22 @@ These results apply to **RTC on `dev`**, tested with released mod ZIPs on gen1re
 
 Use **one field renderer**. [Papermon declares a conflict with SuperVoxel69](https://github.com/Nexhas28/papermon/blob/v1.14.1/mods/papermon/manifest.json). Finish any first-run prompts before testing. Keep a backup of your save.
 
-Two FireRed combinations passed the same encounter, replacement, renderer restoration and TM checks.
+These FireRed combinations passed the encounter, replacement, renderer restoration and TM checks on gen1recomp **v0.4.26**.
 
 | Renderer | Encounters | Menus | QoL |
 | --- | --- | --- | --- |
-| Papermon HD-2D | Vivid Worlds | WoobOS | CapnJames95 QoL Suite |
+| Papermon HD-2D 1.15.2 | Vivid Worlds | WoobOS | CapnJames95 QoL Suite |
 | SuperVoxel69 | Vivid Worlds | WoobOS | Theeohn QoL Comp |
 
 ## Papermon 3D battles
 
-Use **Papermon HD-2D 1.15.2** (also supported on 1.14.1, 1.14.2, 1.15.0 and 1.15.1) and select **3D** or **HGSS** with **F7** while exploring in FireRed or LeafGreen. Leave **Battlefield** on **Automatic** for normal play. Choose **M → O → Battlefield → Overworld only** to keep a fight in its original room, including leader and League battles. **Automatic** can choose a temporary arena when space is tight or a boss has a custom arena. Papermon Battle Scenes is a separate optional add-on for turn-based battles.
+Select **3D** or **HGSS** with **F7** while exploring. RTC recognizes Papermon **1.14.1–1.14.2** and **1.15.0–1.15.2**. The tests used 1.14.1, 1.14.2 and 1.15.2. Support for 1.15.0 and 1.15.1 is based on source review. Leave **Battlefield** on **Automatic** for normal play. Choose **M → O → Battlefield → Overworld only** to keep a fight in its original room, including leader and League battles. **Automatic** can choose a temporary arena when space is tight or a boss has a custom arena. Papermon Battle Scenes is a separate optional add-on for turn-based battles.
 
 **HGSS** uses Papermon’s [orthographic field camera](https://github.com/Nexhas28/papermon/blob/v1.15.2/mods/papermon/camera.lua#L156-L165). It keeps the 3D lighting and shadows, so switching modes may have little effect on frame rate. Papermon’s [Battle Views](https://github.com/Nexhas28/papermon/blob/v1.15.2/mods/papermon/main.lua#L106-L135) only accept the perspective camera. RTC uses a 0.1° lens during HGSS fights. This preserves a small variation in sprite scale for depth testing while keeping distant fighters virtually the same size as nearby ones.
 
-**Temporary arenas** work in both modes. Use **Automatic** for the eight custom Kanto Gym Leader courts or **Always arenas** to try generated terrain in regular fights. RTC [maps each layout](../field_rush/papermon_arena.lua) onto tiles from the player's imported game. Papermon builds the scenery, water, lighting and shadows. RTC keeps its own collisions, breakable cover, court lines, conductive strips and timed hazards. Some scenery is an approximation. For example, industrial arenas use Vermilion Gym fixtures and ruins use Cerulean Cave stone.
+**Gen 3 Colors.** In gen1recomp 0.4.26, the grayscale setting recolors the field and fighters. RTC draws its health bars, portraits and move prompts in color over the scene.
+
+**Temporary arenas** work in both modes. Use **Automatic** for the eight custom Kanto Gym Leader courts or **Always arenas** to try generated terrain in regular fights. RTC [maps each layout](../field_rush/papermon_arena.lua) onto tiles from the player's imported game. Papermon builds the scenery, water, lighting and shadows. RTC keeps its own collisions, breakable cover, court lines, conductive strips and timed hazards. Some scenery is an approximation. Industrial arenas use Vermilion Gym fixtures and ruins use Cerulean Cave stone. On fishing maps, dock obstacles look like cargo and open-water obstacles use gray reefs.
 
 HGSS and temporary arenas use [a private rendering context](../field_rush/papermon_scene.lua) passed through Papermon’s world pipeline before the first battle view. Only the arena context sees a replacement map definition. The original map, player, scripts and selected pipeline level stay in place. This relies on Papermon retaining the last field context. RTC enables it only on reviewed versions. Check the context handoff in `main.lua`, the arena suite and the depth tests below before adding a new version.
 
@@ -110,7 +114,7 @@ RTC teaches moves through its own lesson flow. It now reads [Suite's enabled com
 ```sh
 python3 verify_field.py --game firered \
   --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" \
-  --with-mod "/path/to/papermon-1.14.1.zip" \
+  --with-mod "/path/to/papermon-1.15.2.zip" \
   --with-mod "/path/to/vivid-worlds-v2.4.6.zip" \
   --with-mod "/path/to/woob_os-1.5.6.zip" \
   --with-mod "/path/to/frlg-qol-suite-0.3.16.zip" \
@@ -134,6 +138,10 @@ For the visual suite, use FireRed and only Papermon with `--cases attacks scener
 * [forest-trainer and gym-trainer](../tests/field.lua) play the actual trainer battles with **Overworld only**. The `fish` case checks the normal rod sequence and escape, and `safari` checks a paid visit with native capture rules.
 
 Use `--cases paper_arenas` with Papermon alone on FireRed or LeafGreen for the [arena sweep](../tests/paper_arenas.lua). It captures all eight Kanto courts and all 14 generated themes in 3D and HGSS, checks that both fighters project into the frame, exercises pool entry and exit and triggers the five courts with pads. It forces the encounter terrain for generated layouts, including a synthetic underwater case. The latter checks the seabed renderer only. Papermon does not render RTC’s Hoenn battles.
+
+To measure camera transitions, run [`--cases paper_perf`](../tests/paper_perf.lua) with Papermon alone and no other tests in progress. The Route 1 driver runs 3D, HGSS, HGSS and 3D in that order to expose first-use costs. Omit `--with-mod` for two flat encounters. Use the same window size when comparing runs.
+
+In `paper_perf.log`, `FRAME_MS` shows the first frame, median, 95th percentile and longest interval for the field, battle entry, 240 live combat frames and the return pan. It measures one rendered frame per simulation step, including presentation. The first entry frame includes encounter setup. `START_WILD_MS` reports the time spent inside the battle bridge, which is already included in that frame. Timings vary with hardware and background activity.
 
 With Papermon alone, run `--cases paper_courts` on FireRed or LeafGreen. The [camera and arena test](../tests/paper_courts.lua) captures Brock’s court in Pewter Gym and a Route 1 encounter with 3D and HGSS selected. It checks camera scale, depth, stable scenery coverage through a pan, return to the field, re-entry, and restoration of the original map, player and pipeline. Run `--cases boss` on FireRed to exercise Brock’s normal script and reserves.
 
@@ -168,6 +176,6 @@ The compatibility case moves the lead while checking the trainer stays put, insp
 
 The [compatibility case](../tests/compatibility.lua) checks loaded mods, the field shortcut, a staged wild encounter, a forced knockout with EXP, a separate arena escape, event counts and cleanup. It captures screenshots for inspection. With the relevant mods it also checks a wounded spawn's identity, stats and item, despawn, native special encounter starts, the journal, forced replacement and TM consumption with each setting. Special encounters are aborted after verifying native handoff. The TM check uses FireRed or LeafGreen's item API.
 
-In FireRed, Route 1 Ember and Water Gun tests and the Route 3 trainer battle ran in 3D. The Papermon combination above also passed the compatibility case with Battle Scenes 1.14.1 enabled. Earlier runs covered the eight Kanto Gym layouts in 2D with Papermon and Battle Scenes and separate wild and Known Moves checks for each QoL package. Emerald covered Vivid Worlds. The engine logged a SuperVoxel69 warning about an undeclared `src.link.Json` import. Its map build and rendering checks still passed.
+In FireRed, Route 1 Ember and Water Gun tests and the Route 3 trainer battle ran in 3D. An earlier Papermon 1.14.1 combination also passed the compatibility case with Battle Scenes 1.14.1 enabled. Earlier runs covered the eight Kanto Gym layouts in 2D with Papermon and Battle Scenes and separate wild and Known Moves checks for each QoL package. Emerald covered Vivid Worlds. The engine logged a SuperVoxel69 warning about an undeclared `src.link.Json` import. Its map build and rendering checks still passed.
 
 These are targeted tests. Other games, platforms, renderer levels, combinations, extended species, full campaigns and the full set of optional settings remain unverified.

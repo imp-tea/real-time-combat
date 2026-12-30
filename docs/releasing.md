@@ -12,13 +12,13 @@ Work on `dev` and keep `main` on the stable release. Prepare and test the next v
 python3 pack_field.py
 python3 tests/field_package.py --luajit luajit
 python3 pack_field.py --release
-python3 tests/field_package.py --zip dist/real-time-combat-1.0.1.zip --luajit luajit
-python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --zip dist/real-time-combat-1.0.1.zip --reference build/combat.rtc --keep-going
+python3 tests/field_package.py --zip dist/real-time-combat-1.1.0.zip --luajit luajit
+python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --zip dist/real-time-combat-1.1.0.zip --reference build/combat.rtc --keep-going
 ```
 
-4. Import the intact ZIP, supply Red Rescue Team in the launcher and play a wild and trainer battle on a disposable save. Try an update over an existing installation. Confirm both a preserved assignment and an enabled companion mod.
+4. Import the intact ZIP, supply Red Rescue Team in the launcher and play a wild and trainer battle on a disposable save. Try an update over an existing installation. Run the [FireRed upgrade check](guide.md#build-and-verify-locally) with the previous release ZIP and a companion. Confirm the save, assignment, enabled companion, Red Rescue Team import and cache survive replacement. Run the default suite in all five games, then repeat the [two FireRed mod combinations](mod-compatibility.md#reproduce-the-checks). Check Papermon camera transitions separately with `--cases paper_perf` on an idle machine.
 5. Review the Git diff, including untracked files. Commit the source, tests, docs, workflow and the audited ZIP and checksum on `dev`. Keep only the current version tracked in `dist/`. The [workflow](../.github/workflows/mod.yml) runs its public checks on pull requests and pushes to `main`.
-6. Once approved, push `dev`, merge it into `main`, push `main` and wait for the **check** job on that commit to pass. In GitHub Desktop, select **History** on `main`, right-click that verified commit, choose **Create Tag**, enter the version with a leading `v` (for example `v1.0.1`) and **Push origin**. Alternatively use `git tag -a v1.0.1 -m "Real Time Combat v1.0.1" main` followed by `git push origin refs/tags/v1.0.1`. Use the current version in both commands.
+6. Once approved, push `dev`, merge it into `main`, push `main` and wait for the **check** job on that commit to pass. In GitHub Desktop, select **History** on `main`, right-click that verified commit, choose **Create Tag**, enter the version with a leading `v` (for example `v1.1.0`) and **Push origin**. Alternatively use `git tag -a v1.1.0 -m "Real Time Combat v1.1.0" main` followed by `git push origin refs/tags/v1.1.0`. Use the current version in both commands.
    Wait for the tag’s **check** and **release** jobs. The workflow compares both downloads byte for byte with the checked-in ZIP and checksum. An existing release passes only if it is public, stable and has exactly those two matching files. Re-run a transient failure from Actions. If a published ZIP is wrong, fix it on `dev` and issue a new patch version.
 7. Return to `dev` and bring it up to date with the released commit before starting the next change.
 

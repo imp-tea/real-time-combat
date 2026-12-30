@@ -3,6 +3,25 @@ return function()
   local launcher = require("src.mods.LauncherMods")
   local id = os.getenv("RTB_MOD") or "field_rush"
   local version = assert(os.getenv("POKEPORT_VERSION"))
+  local previous = os.getenv("RTB_PREVIOUS")
+  if previous then
+    -- Check replacement without re-enabling mods or importing PMD again.
+    local function check(expected)
+      local rows = {}
+      for _,row in ipairs(launcher.list(version)) do rows[row.id] = row end
+      local rtc = assert(rows[id])
+      assert(rtc.enabled and rtc.manifest.version == expected, expected)
+      assert(rtc.status == "ok" and rtc.missingRequiredImports == 0, rtc.status)
+      for name in (os.getenv("RTB_EXPECT") or ""):gmatch("[^,]+") do
+        assert(rows[name] and rows[name].enabled, name)
+      end
+    end
+    check(previous)
+    assert(launcher.installZip(assert(os.getenv("RTB_ZIP")), {expectId=id, replace=true}))
+    check(assert(os.getenv("RTB_TARGET")))
+    print("PASS replaced", previous, os.getenv("RTB_TARGET"))
+    return
+  end
   local companions=os.getenv("RTB_COMPANIONS")
   if companions then
     local packages=require("src.link.Json").decode(companions)
