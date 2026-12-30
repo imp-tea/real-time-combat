@@ -135,6 +135,22 @@ package.loaded[prefix.."map"]={}
 package.loaded[prefix.."tileset_native"]={ready=function(pair)return pair~=nil end}
 local paper=read("papermon_arena")
 local catalog=setmetatable({},{__index=function(_,id)return {pair=id} end})
+local function checkCoast(t,grid,k,x,y)
+  local mid=grid:midAt(x,y)
+  if t.floor[k]=="plank" and not t.blocks[k] then
+    assert(mid==0x1c6,"missing pier panel")
+  elseif t.blocks[k]=="crate" then
+    assert(grid.pair=="FR_SSANNE_EXTERIOR" and mid==0x31f,"missing dock cargo")
+  elseif t.blocks[k]=="reef" then
+    assert(mid==0x110 or mid==0x111 or mid==0x118 or mid==0x119,"missing offshore rock")
+    -- The native model sits on the shared corner of four cells.
+    local left,top=x-(mid-0x110)%8,y-math.floor((mid-0x110)/8)
+    for j=top,top+1 do for i=left,left+1 do
+      assert(grid:midAt(i,j)~=0x1c6,"reef overlaps trainer platform")
+    end end
+  end
+  assert(mid~=0x9f,"land boulder at sea")
+end
 local function checkPaper(stage,supported)
   local t=stage.layout
   local before=signature(t)
@@ -147,6 +163,9 @@ local function checkPaper(stage,supported)
     local x,y=k%t.columns+dx,math.floor(k/t.columns)+dy
     local c=grid:collAt(x,y)
     assert(grid:midAt(x,y) and (c~=7)==(stage.passable[k]==true))
+    if not t.leader and (t.theme=="ocean" or t.theme=="harbor") then
+      checkCoast(t,grid,k,x,y)
+    end
     -- The seabed uses a dry cave mesh under RTC's trench layer.
     local wet=t.theme~="underwater" and stage.water[k]==true
     assert((c==0x29)==wet and (grid:elevAt(x,y)==1)==wet)

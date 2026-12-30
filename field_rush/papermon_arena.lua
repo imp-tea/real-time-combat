@@ -16,14 +16,16 @@ local courts={
   blaine={"CINNABAR_ISLAND_GYM",0x281,0x2b0},
   giovanni={"VIRIDIAN_CITY_GYM",0x281,0x29b},
 }
+local splitReef=0x110
 local themes={
   route={"ROUTE_1",0x001,5,3},
   forest={"VIRIDIAN_FOREST",0x001,5,3},
   urban={"SAFFRON_CITY",0x2e9,5,3},
   mountain={"ROUTE_9",0xd9,0x79,3},
   beach={"ROUTE_19",0x115,0x9f,3},
-  ocean={"ROUTE_19",0x12b,0x9f,3},
-  harbor={"ROUTE_12",0x1c6,0x9f,3},
+  ocean={"ROUTE_19",0x12b,splitReef,3},
+  -- S.S. Anne's exterior supplies wooden pier panels and cargo crates.
+  harbor={"SSANNE_EXTERIOR",0x1c6,0x31f,3},
   desert={"ROUTE_19",0x115,0x9f,3},
   cave={"MT_MOON_1F",0x281,0x282,4},
   ruins={"CERULEAN_CAVE_1F",0x281,0x283,4},
@@ -44,6 +46,26 @@ local function pool(t,x,y)
   if t.blocks[i] then return t.blocks[i+t.columns] and 0x2d0 or 0x2d2,7 end
   if t.floor[i]=="water" then return 0x291,0x29 end
   return t.floor[i]=="plank" and 0x2c1 or 0x281,0
+end
+
+-- Papermon anchors an offshore rock to the shared corner of up to
+-- four blocked water cells. Prefer other reef cells to open water.
+-- At a narrow inlet, touch the sand before the trainer's platform.
+local function reef(t,x,y)
+  local function score(u,v)
+    if u<0 or v<0 or u>=t.columns or v>=t.rows then return 0 end
+    local i=v*t.columns+u
+    if t.floor[i]=="plank" then return -16 end
+    if t.floor[i]=="sand" then return -4 end
+    return t.blocks[i] and 1 or 0
+  end
+  local best,mid=-math.huge
+  for j=0,1 do for i=0,1 do
+    local u,v=x+1-2*i,y+1-2*j
+    local n=score(u,y)+score(x,v)+score(u,v)
+    if n>best then best,mid=n,splitReef+i+8*j end
+  end end
+  return mid
 end
 
 local function tile(t,bank,x,y)
@@ -70,6 +92,17 @@ local function tile(t,bank,x,y)
   end
   if block then
     if t.leader=="giovanni" and t.blocks[i-t.columns] then return 0x2a3,7 end
+    if block=="reef" then return reef(t,x,y),7 end
+    -- The outer ring keeps the layout's base material even where
+    -- the beach or the pier gives way to open water.
+    if (t.theme=="harbor" or t.theme=="beach") and not t.leader
+        and (x==0 or y==0 or x==t.columns-1 or y==t.rows-1) then
+      local u=math.max(1,math.min(t.columns-2,x))
+      local v=math.max(1,math.min(t.rows-2,y))
+      if t.floor[v*t.columns+u]=="water" then
+        return splitReef+(x==0 and 1 or 0)+(y==0 and 8 or 0),7
+      end
+    end
     return bank[3],7
   end
   if t.leader then
@@ -112,17 +145,13 @@ return function(s)
     local i=y*w+x
     mids[i],collision[i]=tile(t,bank,x-dx,y-dy)
   end end
-  -- Native trees and reefs span four tiles. Never grow one over a
-  -- passable cell, a trainer platform or a breakable object.
-  if not t.leader and (t.theme=="forest" or t.theme=="ocean") then
-    local tree=t.theme=="forest"
-    local kind=tree and "tree" or "reef"
-    local top,base=tree and 0x1c or 0x110,tree and 0x14 or 0x118
+  -- Only place full trees inside a solid 2x2 footprint.
+  if not t.leader and t.theme=="forest" then
     for y=0,t.rows-2 do for x=0,t.columns-2 do
       local i,j=y*t.columns+x,(y+dy)*w+x+dx
-      if t.blocks[i]==kind and t.blocks[i+1]==kind and t.blocks[i+t.columns]==kind
-          and t.blocks[i+t.columns+1]==kind and mids[j]==bank[3] then
-        mids[j],mids[j+1],mids[j+w],mids[j+w+1]=top,top+1,base,base+1
+      if t.blocks[i]=="tree" and t.blocks[i+1]=="tree" and t.blocks[i+t.columns]=="tree"
+          and t.blocks[i+t.columns+1]=="tree" and mids[j]==bank[3] then
+        mids[j],mids[j+1],mids[j+w],mids[j+w+1]=0x1c,0x1d,0x14,0x15
       end
     end end
   end
