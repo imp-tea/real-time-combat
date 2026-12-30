@@ -826,9 +826,11 @@ return function(game)
   local function resolveKO()
     U.wait(10)
     local clock=s.world.time
+    local function resumed()
+      return not (s.cut or s.transfer or s.introPrompt or s.pending or s.world.winner)
+    end
     for _=1,650 do
-      if not screen() then return end
-      if not (s.cut or s.transfer or s.introPrompt or s.pending or s.world.winner) then return end
+      if not screen() or resumed() then return end
       if s.evolving or s.learn[1] and not s.cut then return end
       if s.transfer and s.transfer.actor.team==2 and s.pairTrainers then
         local owner=s.transfer.actor.id==2 and 1 or 2
@@ -863,7 +865,12 @@ return function(game)
       if s.lossText or s.introPrompt or s.cut and (s.cut.phase=="faintText" or s.cut.phase=="rewards" or s.cut.phase=="dialogue" or s.cut.phase=="announce") then
         game:keypressed("z");U.wait(1);game:keyreleased("z")
       end
-      U.wait(2)
+      -- A double battle can reach another KO on the first live tick.
+      -- End this clock check as soon as control returns, even between taps.
+      for _=1,2 do
+        if resumed() then return end
+        U.wait(1)
+      end
     end
     error("KO sequence did not resume")
   end
