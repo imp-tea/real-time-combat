@@ -464,7 +464,7 @@ function W.collect(s,add,drop)
   local w=s.world
   local function surface(x,y,paint,sortY)
     local entry=add(x,y,paint,sortY)
-    if drop then entry.surfaceLift=0 end
+    if drop then entry.onTerrain=true end
     return entry
   end
   -- Rays are emitted in angular order. Bridge one missing ray on contact,

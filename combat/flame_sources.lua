@@ -50,7 +50,9 @@ local function feed(f,x,y,radius,vx,vy,strength,groundY)
   f.left,f.top=math.min(f.left,x),math.min(f.top,y)
   f.right,f.bottom=math.max(f.right,x),math.max(f.bottom,y)
   if groundY then f.hasLight=true end
-  f.sources[#f.sources+1]={x=x,y=y,radius=radius,vx=vx,vy=vy,strength=strength,groundY=groundY}
+  local source={x=x,y=y,radius=radius,vx=vx,vy=vy,strength=strength,groundY=groundY}
+  f.sources[#f.sources+1]=source
+  return source
 end
 
 local function projectile(s,p,spec)
@@ -58,13 +60,17 @@ local function projectile(s,p,spec)
   local tune=sim.config(w.library.moves[p.key])
   local x,y,progress=emitters.projectilePosition(w,p,tune,sim)
   local f=field(s,p.attack or p,spec,p.y+(p.emission and p.emission.groundOffset or 0)+.01)
-  -- Keep the launch plane through cooling, even when the last live
-  -- projectile has left this cast's shared texture.
-  f.lift=p.grounded and 0 or sim.projectileGroundOffset(w,p)
   local vx,vy=p.dx*spec.jet,p.dy*spec.jet
   if p.grounded then vx,vy=0,-10 end
-  feed(f,x,y,spec.radius+(spec.spread or 0)*progress,vx,vy,1)
-  if spec.travels then f.follow,f.cx,f.cy=p,x,y end
+  local source=feed(f,x,y,spec.radius+(spec.spread or 0)*progress,vx,vy,1)
+  -- The simulation stores airborne Y. Keep the foot of each projectile
+  -- even when the art is lifted for a mouth offset or a landing arc.
+  local foot=p.y+sim.projectileGroundOffset(w,p)
+  if spec.travels then
+    f.follow,f.cx,f.cy,f.footY=p,x,y,foot
+  else
+    source.footY=foot
+  end
 end
 
 local function ring(s,z)

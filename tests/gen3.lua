@@ -16,7 +16,8 @@ return function(game)
   session.party={}
   require("src.core.game3.rng").SeedRng(0x2026)
   local function species(dex)return assert(Pokemon.speciesFromNational(dex)) end
-  local cover=os.getenv("RTB_CASE")=="cover"
+  local case=os.getenv("RTB_CASE")
+  local cover=case=="cover" or case=="surfaces" or case=="ridge"
   for _,dex in ipairs({cover and 4 or 254,257,260,386,351}) do Party.giveMon(session,species(dex),55) end
   -- Seed known native moves, as on an imported party.
   local starterMoves={cover and 53 or 348,299,330,354}
@@ -26,6 +27,8 @@ return function(game)
   local x,y=9,10
   if profile.family=="frlg" then y=18 end
   local elevation=os.getenv("RTB_CASE")=="elevation"
+  if case=="surfaces" then route,x,y="FR_ROUTE_8",43,3 end
+  if case=="ridge" then route,x,y="FR_ROUTE_12",14,107 end
   if elevation then route,x,y="FR_ROUTE_12",8,42 end
   Map.load(nil,game,route,{x=x,y=y,facing="right"})
   session.x,session.y,session.facing=x,y,"right"

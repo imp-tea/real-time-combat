@@ -199,7 +199,7 @@ end
 -- Publish palette-mapped frames on the battle clock. Traveling shots and
 -- melee attacks carry their held image. A multi-source jet or a cooling wake holds
 -- its frame in arena space, including while the camera moves.
-local function present(f)
+local function present(f,paper)
   local index=math.floor((f.tick-1)*appearanceHz/solverHz)
   if index~=f.frameIndex then
     if not f.frame or f.frame:getWidth()~=f.size then
@@ -214,6 +214,18 @@ local function present(f)
     f.frameIndex,f.frameX,f.frameY=index,f.x,f.y
     f.offsetX,f.offsetY=0,0
     f.lights=f.hasLight and f.sources or nil
+    if paper and f.sources[1] and (f.profile.floor or f.sources[1].footY) then
+      -- Match the held frame. Keep old inlets under cooling gas when
+      -- projectiles move, hit or expire. One sample per half-tile suffices.
+      f.inlets=f.inlets or {}
+      for k,p in pairs(f.inlets) do
+        if f.tick-p.tick>solverHz*.5 then f.inlets[k]=nil end
+      end
+      for _,p in ipairs(f.sources) do
+        p.tick=f.tick
+        f.inlets[math.floor(p.x/8)..","..math.floor(p.y/8)]=p
+      end
+    end
     f.anchor,f.anchorX,f.anchorY=f.follow,f.cx,f.cy
   end
   if f.follow and f.follow==f.anchor then
@@ -241,7 +253,7 @@ local function step(s,coolingOnly)
       table.remove(layers,i)
     else
       simulate(f)
-      present(f)
+      present(f,s.paintCamera and s.paintCamera.paper)
     end
   end
   g.pop()
@@ -274,7 +286,9 @@ end
 function Flame.collect(s,add,project)
   for _,f in ipairs(s.flameFields or empty) do
     local left,top=f.frameX+f.offsetX,f.frameY+f.offsetY
-    local center=left+f.frame:getWidth()/2
+    -- A traveling sprite's canvas still spans its cooling wake. Anchor
+    -- the projection at the live shot, preserving the artwork's offset.
+    local center=project and f.profile.travels and f.cx or left+f.frame:getWidth()/2
     local function light(x,y)
       g.setBlendMode("add","alphamultiply")
       local dx,dy=x-center+f.offsetX,y-f.sortY+f.offsetY
@@ -289,18 +303,19 @@ function Flame.collect(s,add,project)
       if f.profile.floor and f.lights then light(x,y) end
       g.setColor(1,1,1,1)
       g.setBlendMode("alpha","premultiplied")
-      g.draw(f.frame,math.floor(x-f.frame:getWidth()/2+.5),math.floor(y+top-f.sortY+.5))
+      g.draw(f.frame,math.floor(x+left-center+.5),math.floor(y+top-f.sortY+.5))
     end
-    if f.profile.floor then
+    if f.profile.floor and not (project and f.inlets) then
       floor(add(center,f.sortY,draw,-math.huge))
     else
       if f.lights then floor(add(center,f.sortY,light,-math.huge)) end
       local entry=add(center,f.sortY,draw,f.sortY)
       if project then
-        if f.lift and not f.profile.travels then
-          entry.surfaceLift=f.lift
+        if f.inlets then
+          entry.plume=f
+          if f.profile.floor then floor(entry) end
         else
-          entry.footY=entry.y
+          entry.footY=entry.y+((f.footY or f.sortY)-f.sortY)
         end
       end
     end

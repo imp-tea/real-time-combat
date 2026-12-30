@@ -7,9 +7,10 @@ return function(game,U,out)
   local draw=pipes.drawWorld
   local session=game.session
   local api=assert(game.mods.exports.papermon,"Papermon required").battle
-  local cover=os.getenv("RTB_CASE")=="cover"
+  local case=os.getenv("RTB_CASE")
+  local cover=case=="cover" or case=="surfaces" or case=="ridge"
   local bridge=session.map=="FR_ROUTE_12"
-  assert((bridge or session.map=="FR_ROUTE_1") and pipeline=="papermon:hd")
+  assert((bridge or session.map=="FR_ROUTE_1" or session.map=="FR_ROUTE_8") and pipeline=="papermon:hd")
   -- Exercise cleanup even when a view throws before it can return a canvas.
   local newDepth=assert(love.filesystem.load("mods/field_rush/papermon_depth.lua"))()
   local observer=newDepth("1.14.1")
@@ -124,7 +125,9 @@ return function(game,U,out)
     return {key=key,x=x,y=y,owner=1,dx=1,dy=0,age=.11,duration=.36,attack={},
       length=b.x-a.x,distance=x-a.x,range=b.x-a.x,shot=1,facing=2,groundOffset=8}
   end
-  if cover then
+  if case=="surfaces" then
+    dofile(os.getenv("RTB_PREPARE"):gsub("prepare.lua$","terrain_scenes.lua"))(s,place,shot)
+  elseif cover then
     -- Preserve the real depth buffer, but measure attack pixels alone
     -- against a transparent colour canvas. Leave the game captures intact.
     local clear=g.newCanvas(ctx.width,ctx.height,{dpiscale=1})
@@ -132,7 +135,7 @@ return function(game,U,out)
     g.setCanvas(clear)
     g.clear(0,0,0,0)
     g.pop()
-    local function measure(onlyDrops)
+    local function measure(onlyDrops,trace)
       local view,collect=api.draw,s.frame.collectActors
       api.draw=function(...) assert(view(...));return clear end
       s.frame.collectActors=function(list,project,drop)
@@ -140,7 +143,7 @@ return function(game,U,out)
         collect(all,project,drop)
         list[1]=nil
         for _,part in ipairs(all) do
-          if part.surfaceLift or part.trail or part.rayX or (s.ball and part.footY) then
+          if part.plume or part.onTerrain or part.trail or part.rayX or (s.ball and part.footY) then
             if onlyDrops then
               local paint=part.draw
               part.draw=function(...)
@@ -161,7 +164,14 @@ return function(game,U,out)
       for y=0,ctx.height-1,2 do
         for x=0,ctx.width-1,2 do
           local r,g,b=data:getPixel(x,y)
-          if r+g+b>.05 then n=n+1 end
+          if r+g+b>.05 then
+            n=n+1
+            if trace then
+              local col=trace[x] or {sum=0,n=0}
+              col.sum,col.n=col.sum+y,col.n+1
+              trace[x]=col
+            end
+          end
         end
       end
       data:release()
@@ -202,51 +212,75 @@ return function(game,U,out)
       w.projectiles={}
       for i=1,40 do w.afterStep(1/60) end
     end
-    place(a,12,17);place(b,12,24)
-    fire(0,6,"flames-open","open")
-    place(a,7,23.1);place(b,13,22)
-    fire(6,-.85,"flames")
-    local water={}
-    place(a,7,22);place(b,13,21);s.age=s.age+5
-    for i=-6,6 do
-      local angle=i*.085
-      local p=attack("009:MOVE_HYDRO_PUMP",a.x+48+math.sin(angle)*76,a.y+8+(math.cos(angle)-1)*76)
-      p.shot,p.water,p.attack,p.distance=i+7,true,water,76
-      p.dx,p.dy=math.sin(angle),math.cos(angle)
-      w.projectiles[#w.projectiles+1]=p
+    if case=="ridge" then
+      dofile(os.getenv("RTB_PREPARE"):gsub("prepare.lua$","fire_scenes.lua"))(
+        s,place,shot,attack,measure,api,ctx)
+    else
+      place(a,12,17);place(b,12,24)
+      fire(0,6,"flames-open","open")
+      place(a,7,23.1);place(b,13,22)
+      fire(6,-.85,"flames")
+      -- Travel far enough that the centre of the texture lags behind
+      -- the live projectile. Only the live shot should anchor the pose.
+      local blast=attack("004:MOVE_FIRE_BLAST",a.x,a.y-8)
+      w.projectiles={blast}
+      for i=1,14 do
+        blast.x,blast.distance=a.x+4*i,4*i
+        w.afterStep(1/60)
+      end
+      local parts={}
+      s.frame.collectActors(parts,api.project)
+      local anchored=false
+      for _,part in ipairs(parts) do
+        if part.footY and math.abs(part.x+8-stage.ox-blast.x)<.01
+            and math.abs(part.footY+8-stage.oy-a.y)<.01 then anchored=true end
+      end
+      assert(anchored,"Fire Blast lost the projectile's ground position")
+      shot("fire-blast")
+      w.projectiles={}
+      for _=1,40 do w.afterStep(1/60) end
+      local water={}
+      place(a,7,22);place(b,13,21);s.age=s.age+5
+      for i=-6,6 do
+        local angle=i*.085
+        local p=attack("009:MOVE_HYDRO_PUMP",a.x+48+math.sin(angle)*76,a.y+8+(math.cos(angle)-1)*76)
+        p.shot,p.water,p.attack,p.distance=i+7,true,water,76
+        p.dx,p.dy=math.sin(angle),math.cos(angle)
+        w.projectiles[#w.projectiles+1]=p
+      end
+      compareCover("wave","water")
+      s.vfx.splashes={{name="HYDRO_PUMP",first=w.projectiles[1],last=w.projectiles[#w.projectiles],age=.06}}
+      w.projectiles={}
+      compareCover("splash","water")
+      s.vfx.splashes={}
+      for i=1,4 do
+        local p=attack("007:MOVE_WATER_GUN",a.x+18*i,a.y+14)
+        s.vfx.splashes[i]={name="WATER_GUN",x=p.x,y=p.y,lift=8,shot=p,
+          dx=0,dy=1,span=48,age=.105}
+      end
+      compareCover("spray","water")
+      s.vfx.splashes={}
+      local red=stage.trainer
+      local x,y,path=red.x,red.y,red.path
+      red.path=nil
+      s.transfer={actor=a,trainer=red,mode="send",side=-1,duration=.9,time=.295}
+      -- The hand is seven tiles closer than the landing. Using the
+      -- landing depth for the whole curve hides the start of this throw.
+      place(red,12,24);place(b,14,24);place(a,12,17)
+      s.age=s.age+5
+      compareCover("throw-open","open")
+      place(red,12.1,24.35);place(b,14,22);place(a,7,24.35)
+      s.age=s.age+5
+      compareCover("throw")
+      s.transfer.mode,s.transfer.duration,s.transfer.time="recall",.7,.675
+      compareCover("recall")
+      s.transfer=nil
+      place(a,14,22);place(b,7,24.35)
+      s.ball={itemId=4,start=s.age-.15,actor=b}
+      compareCover("ball")
+      s.ball=nil
+      red.x,red.y,red.path=x,y,path
     end
-    compareCover("wave","water")
-    s.vfx.splashes={{name="HYDRO_PUMP",first=w.projectiles[1],last=w.projectiles[#w.projectiles],age=.06}}
-    w.projectiles={}
-    compareCover("splash","water")
-    s.vfx.splashes={}
-    for i=1,4 do
-      local p=attack("007:MOVE_WATER_GUN",a.x+18*i,a.y+14)
-      s.vfx.splashes[i]={name="WATER_GUN",x=p.x,y=p.y,lift=8,shot=p,
-        dx=0,dy=1,span=48,age=.105}
-    end
-    compareCover("spray","water")
-    s.vfx.splashes={}
-    local red=stage.trainer
-    local x,y,path=red.x,red.y,red.path
-    red.path=nil
-    s.transfer={actor=a,trainer=red,mode="send",side=-1,duration=.9,time=.295}
-    -- The hand is seven tiles closer than the landing. Using the
-    -- landing depth for the whole curve hides the start of this throw.
-    place(red,12,24);place(b,14,24);place(a,12,17)
-    s.age=s.age+5
-    compareCover("throw-open","open")
-    place(red,12.1,24.35);place(b,14,22);place(a,7,24.35)
-    s.age=s.age+5
-    compareCover("throw")
-    s.transfer.mode,s.transfer.duration,s.transfer.time="recall",.7,.675
-    compareCover("recall")
-    s.transfer=nil
-    place(a,14,22);place(b,7,24.35)
-    s.ball={itemId=4,start=s.age-.15,actor=b}
-    compareCover("ball")
-    s.ball=nil
-    red.x,red.y,red.path=x,y,path
     clear:release()
   elseif bridge then
     -- Measure the position of a two-pixel mark on each shoulder of
@@ -330,5 +364,5 @@ return function(game,U,out)
   s.finish("run");U.wait(100)
   assert(not out.active and not s.failed and draw==pipes.drawWorld and g.setCanvas==bind)
   if depth then assert(not depth(),"stale depth after returning to the field") end
-  print(cover and "PASS Papermon effect occlusion" or bridge and "PASS Papermon elevation" or "PASS Papermon scenery occlusion")
+  print(cover and "PASS Papermon "..case or bridge and "PASS Papermon elevation" or "PASS Papermon scenery occlusion")
 end

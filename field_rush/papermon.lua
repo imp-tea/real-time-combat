@@ -2,7 +2,7 @@
 -- the exact projection of a cell's feet and the scale at that depth.
 -- Keep all positions in RTC pixels until draw time. No simulation or
 -- player coordinates are changed by this camera.
-local newDepth=...
+local newDepth,flames=...
 local g=love.graphics
 local Sprites=require("src.core.game3.ow_sprites")
 local Player=require("src.core.game3.player")
@@ -128,30 +128,19 @@ local function projectGrid(self,x,y,tall,pitch,fov)
   if not self.mesh or self.plane.x~=left*16+8 or self.plane.y~=top*16+8 then
     terrain(self,left,top,y,pitch)
   end
-  self.meshLift=nil
-end
-
--- A stream can cross several rows of terrain in a single texture.
--- Put each vertex at the cast's height over its own patch of ground.
-local function positionMesh(self,lift)
-  if self.meshLift==lift then return end
-  self.meshLift=lift
-  local left,top=(self.plane.x-8)/16,(self.plane.y-8)/16
   for n,point in ipairs(self.points) do
     local i,j=point[1],point[2]
-    local u,v,unit=self.api.project(left+i,top+j,lift/16)
+    local u,v,unit=self.api.project(left+i,top+j)
     self.mesh:setVertex(n,u*self.width,v*self.height,unit,i/self.cols,j/self.rows)
   end
 end
 
-local function plane(self,list,bias,lift)
+local function plane(self,list,bias)
   if #list==0 then return end
-  lift=lift or 0
-  positionMesh(self,lift)
   g.setCanvas(self.layer)
   g.clear(0,0,0,0)
   g.setBlendMode("alpha","alphamultiply")
-  for _,a in ipairs(list) do a:draw(self.plane.x,self.plane.y-lift) end
+  for _,a in ipairs(list) do a:draw(self.plane.x,self.plane.y) end
   g.setCanvas(self.canvas)
   g.setColor(1,1,1,1)
   g.setBlendMode("alpha","premultiplied")
@@ -219,20 +208,19 @@ local function upright(self,a)
   end
 end
 
--- Spray is small enough to project each drop independently. Put all
--- coloured rectangles in one draw, with the same depth at all four corners.
-local function spray(self,drops)
-  if #drops==0 then return end
-  local n=#drops*12
-  if not self.spray or self.spray:getVertexCount()<n then
-    if self.spray then self.spray:release() end
+-- Ground flames and airborne spray share a streaming colour mesh. Each
+-- rectangle has its own projected depth, with one draw per layer.
+local function rectangles(self,boxes)
+  if #boxes==0 then return end
+  local n=#boxes*6
+  if not self.colors or self.colors:getVertexCount()<n then
+    if self.colors then self.colors:release() end
     local format={{"VertexPosition","float",3},{"VertexColor","byte",4}}
-    self.spray=g.newMesh(format,math.max(384,n*2),"triangles","stream")
+    self.colors=g.newMesh(format,math.max(384,n*2),"triangles","stream")
   end
-  local mesh,index=self.spray,0
-  local function rect(d,w,h,c)
-    local x,y,z=d.x,d.y,d.size
-    local r,g,b,a=c[1],c[2],c[3],d.alpha
+  local mesh,index=self.colors,0
+  for _,box in ipairs(boxes) do
+    local x,y,z,w,h,r,g,b,a=unpack(box)
     mesh:setVertex(index+1,x,y,z,r,g,b,a)
     mesh:setVertex(index+2,x+w,y,z,r,g,b,a)
     mesh:setVertex(index+3,x,y+h,z,r,g,b,a)
@@ -240,11 +228,6 @@ local function spray(self,drops)
     mesh:setVertex(index+5,x+w,y,z,r,g,b,a)
     mesh:setVertex(index+6,x+w,y+h,z,r,g,b,a)
     index=index+6
-  end
-  for _,d in ipairs(drops) do
-    local scale=d.size*self.height/16
-    rect(d,(d.r+1)*scale,(d.r+1)*scale,d.body)
-    rect(d,d.r*scale,scale,d.tip)
   end
   mesh:setDrawRange(1,n)
   g.setColor(1,1,1,1)
@@ -295,13 +278,28 @@ function Paper:draw(s,ctx)
   end
   projectGrid(self,x,y,tall,pitch,fov)
   s.paintCamera={paper=true,depth=self.depth.active,x=x,y=y,width=w,height=h,tall=tall,plane=self.plane}
-  local drops={}
+  local drops,fires={},{}
   local function drop(px,py,lift,r,alpha,body,tip)
     local u,v,size=self.api.project((px+stage.ox-8)/16,(py+stage.oy-8)/16,lift/16)
-    drops[#drops+1]={x=u*w,y=v*h,size=size,r=r,alpha=alpha,body=body,tip=tip}
+    local scale=size*h/16
+    local side=(r+1)*scale
+    drops[#drops+1]={u*w,v*h,size,side,side,body[1],body[2],body[3],alpha}
+    drops[#drops+1]={u*w,v*h,size,r*scale,scale,tip[1],tip[2],tip[3],alpha}
   end
-  s.frame.collectActors(list,project,drop)
+  local riseScale=2*math.tan(fov/2)*math.tan(pitch)/16
+  local function fire(px,py)
+    -- Surface art is already relative to the map-space canvas.
+    local u,v,size=self.api.project((px+self.plane.x-8)/16,(py+self.plane.y-8)/16)
+    local scale=size*h/16
+    return function(x,y,width,height,r,g,b,a)
+      local rise=py-y-height*.5
+      local tile=size/(1-rise*size*riseScale)
+      fires[#fires+1]={u*w+(x-px)*scale,v*h+(y-py)*scale,tile,width*scale,height*scale,r,g,b,a}
+    end
+  end
+  s.frame.collectActors(list,project,drop,fire)
   local floor,guides,figures,over,weather={},{},{},{}
+  local rings={}
   local back,front={},{}
   for _,a in ipairs(list) do
     if a.kind=="attack_indicator" or a.kind=="aim_indicator" then
@@ -309,6 +307,8 @@ function Paper:draw(s,ctx)
     elseif a.rayX and a.kind=="combat_vfx" then
       local pass=(a.subpriority or 0)>=512 and back or front
       pass[#pass+1]=a
+    elseif a.kind=="combat_ground" and a.plume then
+      rings[#rings+1]=a.plume
     elseif a.kind=="combat_ground"
         or a.kind=="combat_vfx" and (a.subpriority or 0)>=512 then
       floor[#floor+1]=a
@@ -319,24 +319,25 @@ function Paper:draw(s,ctx)
   -- Lift decals slightly above the surface and allow sparks to clear
   -- short grass. Keep aiming cues readable under a canopy.
   plane(self,floor,.2)
+  rectangles(self,fires)
+  for _,ring in ipairs(rings) do flames(self,stage,ring) end
   plane(self,guides)
   for _,a in ipairs(back) do upright(self,a) end
   table.sort(figures,behind)
-  -- Preserve the cast's place in the actor order. Adjacent effects at
-  -- the same height can share the existing map texture and depth pass.
+  -- Keep the cast's place in the actor order. Adjacent waves can
+  -- share one terrain pass, but a plume has its own continuous mesh.
   local batch={}
-  local lift
   for _,a in ipairs(figures) do
-    if lift and a.surfaceLift~=lift then
-      plane(self,batch,.25,lift)
-      batch={}
+    if a.onTerrain then
+      batch[#batch+1]=a
+    else
+      if #batch>0 then plane(self,batch,.25);batch={} end
+      if a.plume then flames(self,stage,a.plume) else upright(self,a) end
     end
-    lift=a.surfaceLift
-    if lift then batch[#batch+1]=a else upright(self,a) end
   end
-  if lift then plane(self,batch,.25,lift) end
+  plane(self,batch,.25)
   for _,a in ipairs(front) do upright(self,a) end
-  spray(self,drops)
+  rectangles(self,drops)
   plane(self,over,.8)
   self.depth:finish()
   if weather then
@@ -352,12 +353,13 @@ end
 function Paper:close()
   self.projection=nil
   self.depth:close()
+  for n,mesh in pairs(self.fire) do mesh:release();self.fire[n]=nil end
   if self.mesh then self.mesh:release();self.mesh=nil end
   if self.layer then self.layer:release();self.layer=nil end
-  if self.spray then self.spray:release();self.spray=nil end
+  if self.colors then self.colors:release();self.colors=nil end
   if self.canvas then self.canvas:release();self.canvas=nil end
 end
 
 return function(api,version)
-  return setmetatable({api=api,depth=newDepth(version)},Paper)
+  return setmetatable({api=api,depth=newDepth(version),fire={}},Paper)
 end

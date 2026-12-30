@@ -178,7 +178,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
   end
 
   -- Hand each sprite to FireRed so fighters can cross behind Red and the grass.
-  local function actors(s,list,project,drop)
+  local function actors(s,list,project,drop,fire)
     s.hud.bodyBoxes={}
     local w=s.world
     if s.staticNpc then
@@ -274,7 +274,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       if not drop then return add(x,y,paint,sortY) end
       local entry
       entry=add(x,y,function(px,py)
-        local lift=entry.surfaceLift or (entry.footY or entry.y)-entry.y
+        local lift=(entry.footY or entry.y)-entry.y
         paint(px,py,function(dx,dy,z,...)
           drop(x+dx-px,y+dy-py+lift,z+lift,...)
         end)
@@ -327,7 +327,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     if s.surfaces then
       -- Puddles, ice, flames and shocks change the rules, so they draw even
       -- with the optional effects layer disabled.
-      local surfaces=add(0,0,function(x,y)s.surfaces:draw(x,y)end,-math.huge)
+      local surfaces=add(0,0,function(x,y)s.surfaces:draw(x,y,fire)end,-math.huge)
       surfaces.kind='combat_ground';surfaces.fixedPriority,surfaces.priority,surfaces.subpriority=true,2,math.huge
     end
     if fx then moveArt.GROUND.floorWaves(fx,add) end
@@ -511,7 +511,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             drawClip(lib.effects[tostring(id)],f.facing,f.age,x,y,true,math.min(1,(f.duration-f.age)/.5),0)
           end
         end,f.y-.1)
-        if project and fx and f.kind=="water" then field.surfaceLift=0 end
+        if project and fx and f.kind=="water" then field.onTerrain=true end
       end
       for _,f in ipairs(w.sGroundFX or {})do
         local target=f.target;local px,py=target and target.x or f.x,target and target.y or f.y
@@ -939,7 +939,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     for _,f in ipairs(w.pShotFX or {})do
       if fx and f.kind=="water" then
         local pulse=addWater(f.x,f.y,function(x,y,emit) waterMoves.pulse(f,x,y,emit) end)
-        if project then pulse.surfaceLift=0 end
+        if project then pulse.onTerrain=true end
       elseif not (fx and f.kind=="voice") then
         add(f.x,f.y,function(x,y)
           shotMoves.drawFX(w,f,x,y,drawClip,lib.effects[tostring(f.effect)],lib.timebase.seconds_per_tick)
@@ -1304,7 +1304,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     return clip and clip.directions[actor.facing+1].duration_ticks*lib.timebase.seconds_per_tick or 0
   end
   function view.field(s)
-    return confusionView(s,{collectActors=function(list,project,drop) actors(s,list,project,drop) end})
+    return confusionView(s,{collectActors=function(list,project,drop,fire) actors(s,list,project,drop,fire) end})
   end
   function view.hud(s,viewport)
     local p=s.returnPan
