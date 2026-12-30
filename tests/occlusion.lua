@@ -39,10 +39,18 @@ return function(game,U,out)
   end
   assert(s.world.time>0 and s.paintCamera.depth,"no battle depth")
   local stage=s.ground
+  local ground=assert(love.filesystem.load("mods/field_rush/ground.lua"))()
+  local water=assert(love.filesystem.load("mods/field_rush/water.lua"))()
   local function place(a,x,y)
     assert(stage.passable[(math.floor(y+.5)-stage.oy/16)*stage.columns+math.floor(x+.5)-stage.ox/16])
     a.x=(x+.5)*16-stage.ox
     a.y=(y+.5)*16-stage.oy
+    -- These are instant placements. No movement ticks run to finish a
+    -- shoreline crossing, so initialize the same way as a fresh spawn.
+    if a.waterBlend~=nil then
+      a.waterBlend=nil
+      water.sync(a,ground.inWater(stage,a.x,a.y))
+    end
   end
   local depth=api.depth
   local function unavailable() end
@@ -125,17 +133,15 @@ return function(game,U,out)
     return {key=key,x=x,y=y,owner=1,dx=1,dy=0,age=.11,duration=.36,attack={},
       length=b.x-a.x,distance=x-a.x,range=b.x-a.x,shot=1,facing=2,groundOffset=8}
   end
-  if case=="surfaces" then
-    dofile(os.getenv("RTB_PREPARE"):gsub("prepare.lua$","terrain_scenes.lua"))(s,place,shot)
-  elseif cover then
-    -- Preserve the real depth buffer, but measure attack pixels alone
+  if cover then
+    -- Preserve the real depth buffer, but measure selected actors alone
     -- against a transparent colour canvas. Leave the game captures intact.
     local clear=g.newCanvas(ctx.width,ctx.height,{dpiscale=1})
     g.push("all")
     g.setCanvas(clear)
     g.clear(0,0,0,0)
     g.pop()
-    local function measure(onlyDrops,trace)
+    local function isolated(include)
       local view,collect=api.draw,s.frame.collectActors
       api.draw=function(...) assert(view(...));return clear end
       s.frame.collectActors=function(list,project,drop)
@@ -143,23 +149,28 @@ return function(game,U,out)
         collect(all,project,drop)
         list[1]=nil
         for _,part in ipairs(all) do
-          if part.plume or part.onTerrain or part.trail or part.rayX or (s.ball and part.footY) then
-            if onlyDrops then
-              local paint=part.draw
-              part.draw=function(...)
-                g.push("all")
-                g.setColorMask(false,false,false,false)
-                paint(...)
-                g.pop()
-              end
-            end
-            list[#list+1]=part
-          end
+          if include(part) then list[#list+1]=part end
         end
       end
       local image=assert(pipes.drawWorld(pipeline,ctx))
       api.draw,s.frame.collectActors=view,collect
-      local data=image:newImageData()
+      return image:newImageData()
+    end
+    local function measure(onlyDrops,trace)
+      local data=isolated(function(part)
+        if part.plume or part.onTerrain or part.trail or part.rayX or (s.ball and part.footY) then
+          if onlyDrops then
+            local paint=part.draw
+            part.draw=function(...)
+              g.push("all")
+              g.setColorMask(false,false,false,false)
+              paint(...)
+              g.pop()
+            end
+          end
+          return true
+        end
+      end)
       local n=0
       for y=0,ctx.height-1,2 do
         for x=0,ctx.width-1,2 do
@@ -212,9 +223,11 @@ return function(game,U,out)
       w.projectiles={}
       for i=1,40 do w.afterStep(1/60) end
     end
-    if case=="ridge" then
+    if case=="surfaces" then
+      dofile(os.getenv("RTB_PREPARE"):gsub("prepare.lua$","terrain_scenes.lua"))(s,place,shot,isolated,api)
+    elseif case=="ridge" then
       dofile(os.getenv("RTB_PREPARE"):gsub("prepare.lua$","fire_scenes.lua"))(
-        s,place,shot,attack,measure,api,ctx)
+        s,place,shot,attack,measure,api,ctx,isolated)
     else
       place(a,12,17);place(b,12,24)
       fire(0,6,"flames-open","open")

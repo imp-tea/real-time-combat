@@ -173,6 +173,25 @@ local function ray(self,a)
   return {x*self.width,y*self.height,dx/span,dy/span},unit,last
 end
 
+-- Rasterize placed cover at the same 16 pixels per tile as the fighters.
+-- Leave room above the base for falling stones and below it for the timer.
+local function obstacle(self,a,v,unit)
+  if not self.cover then
+    self.cover=g.newCanvas(64,64,{dpiscale=1,msaa=0})
+    self.cover:setFilter("nearest","nearest")
+  end
+  local x,y=32,48
+  g.push("all")
+  g.setCanvas(self.cover)
+  g.origin()
+  g.clear(0,0,0,0)
+  a:draw(a.x+8-x,a.y+8-y)
+  g.pop()
+  g.setBlendMode("alpha","premultiplied")
+  g.translate(-x,-y)
+  if self.depth.active then self.depth:paint(self.cover,v,unit,0) else g.draw(self.cover) end
+end
+
 local function upright(self,a)
   local foot=a.footY or a.y
   local u,v,unit=self.api.project(a.x/16,foot/16)
@@ -192,7 +211,9 @@ local function upright(self,a)
   if not axis then
     g.translate(u*self.width,v*self.height)
     g.scale(scale)
-    if a.draw then
+    if a.obstacle then
+      obstacle(self,a,v,unit)
+    elseif a.draw then
       a:draw(a.x+8,foot+8)
     else
       g.setColor(.07,.11,.12,.32)
@@ -356,6 +377,7 @@ function Paper:close()
   for n,mesh in pairs(self.fire) do mesh:release();self.fire[n]=nil end
   if self.mesh then self.mesh:release();self.mesh=nil end
   if self.layer then self.layer:release();self.layer=nil end
+  if self.cover then self.cover:release();self.cover=nil end
   if self.colors then self.colors:release();self.colors=nil end
   if self.canvas then self.canvas:release();self.canvas=nil end
 end

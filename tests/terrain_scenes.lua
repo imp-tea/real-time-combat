@@ -1,6 +1,6 @@
 -- Stage the same patch of Route 8 at different points in a fight. These
 -- are the surface grid and obstacle callbacks used by the combat simulation.
-return function(s,place,shot)
+return function(s,place,shot,isolated,api)
   local w,grid=s.world,s.surfaces
   local a,b=w.actors[1],w.actors[2]
   place(a,37.8,5.6);place(b,42.2,4.6)
@@ -18,6 +18,46 @@ return function(s,place,shot)
     s.vfx:update(2)
     w.effects={}
   end
+  -- On this clear path every colour change should fall on a projected
+  -- sprite pixel boundary. Isolate one piece so neighbours can't overlap.
+  local function checkPixels()
+    local piece
+    local data=isolated(function(part)
+      if part.obstacle and not piece then piece=part;return true end
+    end)
+    assert(piece,"missing obstacle")
+    local u,v,tile=api.project(piece.x/16,piece.y/16)
+    local width,height=data:getDimensions()
+    local x,y,scale=u*width,v*height,tile*height/16
+    local function boundary(delta)
+      return math.abs(delta-scale*math.floor(delta/scale+.5))<.55
+    end
+    local above,edges={},0
+    for row=math.floor(y-28*scale),math.floor(y+10*scale) do
+      local left
+      for col=math.floor(x-19*scale),math.floor(x+19*scale) do
+        local r,g,b,a=data:getPixel(col,row)
+        local color=((r*256+g)*256+b)*256+a
+        if left and left~=color then
+          assert(boundary(col-x),"obstacle detail between pixel columns")
+          edges=edges+1
+        end
+        if above[col] and above[col]~=color then
+          assert(boundary(row-y),"obstacle detail between pixel rows")
+        end
+        left,above[col]=color,color
+      end
+    end
+    data:release()
+    assert(edges>100,"empty obstacle")
+  end
+  local function capture(name)
+    shot(name)
+    checkPixels()
+    s.vfx.enabled=false
+    checkPixels()
+    s.vfx.enabled=true
+  end
   local tomb=assert(w.library.moves["027:MOVE_ROCK_TOMB"])
   local cast={groundX=x,groundY=y,dx=1,dy=0,facing=2,key=tomb.id}
   w.placeGround(a,cast,tomb)
@@ -25,11 +65,11 @@ return function(s,place,shot)
   stepRock()
   local stone=w.solidBodies[#w.solidBodies]
   assert(stone and stone.breakable and stone.x==x and stone.hp==2,"Rock Tomb did not land")
-  shot("boulders")
+  capture("boulders")
   local scratch=assert(w.library.moves["004:MOVE_SCRATCH"])
   assert(w.hitObstacle(stone,scratch,{}) and stone.hp==1)
   stepRock()
-  shot("cracked")
+  capture("cracked")
   assert(w.hitObstacle(stone,scratch,{}) and stone.hp==0)
   stepRock()
   for _,pair in ipairs({{"087:MOVE_SHEER_COLD","ice"},
@@ -40,7 +80,7 @@ return function(s,place,shot)
     assert(#w.solidBodies>n and w.solidBodies[n+1].material==pair[2],pair[1])
     w.time=w.time+.65
     stepRock()
-    shot("cover-"..pair[2])
+    capture("cover-"..pair[2])
     w.time=w.time+8
     stepRock()
     assert(#w.solidBodies==n)

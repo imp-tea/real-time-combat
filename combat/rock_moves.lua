@@ -523,12 +523,13 @@ function T.collect(s,add,visible)
   for _,rock in ipairs(w.solidBodies) do
     if rock.breakable then
       -- Keep placed cover in normal Y-sort order, like the native boulder.
-      add(rock.x,rock.y,function(x,y)
+      local entry=add(rock.x,rock.y,function(x,y)
         if rock.material then return cover.draw(rock,x,y,true) end
         g.translate(x,y);g.setLineStyle("rough")
         color(ink,.47);g.ellipse("fill",0,0,rock.r+3,4)
         keystone(0,rock.hp<=1,w.time)
       end)
+      entry.obstacle=true
     end
   end
   cover.collect(s,add)

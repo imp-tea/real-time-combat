@@ -181,6 +181,9 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
   local function actors(s,list,project,drop,fire)
     s.hud.bodyBoxes={}
     local w=s.world
+    -- A projected view already places feet at the water's elevation.
+    -- Keep its ripples, but only dip and crop sprites on the flat field.
+    local flat=not project
     if s.staticNpc then
       for i=#list,1,-1 do
         if list[i].eventObject==s.staticNpc then table.remove(list,i);break end
@@ -359,9 +362,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         for i,p in ipairs(trickMoves.copies(w,actor))do
           add(p.x,p.y,function(x,y)
             local size=mistyStats.visualScale(actor)
-            local wet=ground.inWater(s.ground,p.x,p.y)
             g.push('all')
-            if wet then
+            if flat and ground.inWater(s.ground,p.x,p.y) then
               water.clip(x,y)
               y=y+water.dip(lib.bodies[tostring(p.species)],size,1,w.time,p.species,p.facing)
             end
@@ -457,9 +459,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       for _,trail in ipairs(w.trails) do
         add(trail.x,trail.y,function(x,y)
           local size=trail.mistyScale or 1
-          local wet=ground.inWater(s.ground,trail.x,trail.y)
           g.push('all')
-          if wet then
+          if flat and ground.inWater(s.ground,trail.x,trail.y) then
             water.clip(x,y)
             y=y+water.dip(lib.bodies[tostring(trail.species)],size,1,w.time-trail.age,trail.species,trail.facing)
           end
@@ -590,7 +591,9 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           g.setColor(.10,.15,.08,.32*alpha*(1-wet))
           g.ellipse("fill",x,y,6,2)
         end
-        y=y+water.dip(body,not material and mistyStats.visualScale(actor)or 1,wet,w.time,actor.species,actor.facing)
+        if flat and wet>0 then
+          y=y+water.dip(body,not material and mistyStats.visualScale(actor)or 1,wet,w.time,actor.species,actor.facing)
+        end
         y=y+buried*(height+4)-leap
         if not material then y=y-water.Ledges.lift(actor)end
         local phase=kernel.behaviors.phaseAmount(actor)
@@ -711,7 +714,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         dx,dy=dx+shakeX,dy+shakeY
         if actor.splashHop then dy=dy-4*math.sin(math.pi*actor.splashHop.age/actor.splashHop.duration)end
         g.push('all')
-        if wet>0 then water.clip(x,waterline)end
+        if flat and wet>0 then water.clip(x,waterline)end
         if phase>0 then
           if actor.attack.phaseKind=="sky" then
             g.translate(0,-math.floor(24*phase+.5))
@@ -1057,12 +1060,13 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     if not fx then
       for _,rock in ipairs(w.solidBodies) do
         if rock.breakable then
-          add(rock.x,rock.y,function(x,y)
+          local entry=add(rock.x,rock.y,function(x,y)
             if rock.material then return moveArt.ROCK.draw(rock,x,y) end
             g.setColor(.14,.10,.06,.55)
             g.ellipse("fill",x,y,rock.r,4)
             boulder(rock.sprite,x,y,0,rock.hp)
           end)
+          entry.obstacle=true
         end
       end
     end
