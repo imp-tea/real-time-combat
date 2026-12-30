@@ -48,6 +48,13 @@ end
 
 local function tile(t,bank,x,y)
   if t.leader=="misty" then return pool(t,x,y) end
+  -- Vermilion's rear wall needs a cap row above the solid boundary
+  -- for Papermon to join the corners. Leave the bins on the court.
+  if t.leader=="surge" and y<=0 then
+    if x==0 then return y<0 and 0x288 or 0x290,7 end
+    if x==t.columns-1 then return y<0 and 0x28f or 0x297,7 end
+    return 0x292,7
+  end
   local outside=x<0 or y<0 or x>=t.columns or y>=t.rows
   local i=y*t.columns+x
   local block=not outside and t.blocks[i]
@@ -97,7 +104,7 @@ return function(s)
   -- Surround outdoor arenas with their own terrain. The suspended
   -- player's real connected maps must not intrude into the camera.
   local dx=bank[4] and 14 or 0
-  local dy=t.leader=="misty" and 2 or dx
+  local dy=t.leader=="misty" and 2 or t.leader=="surge" and 1 or dx
   local w,h=t.columns+2*dx,t.rows+dy+dx
   local layout={pair=pair,width=w,height=h}
   local mids,collision={},{}

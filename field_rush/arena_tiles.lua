@@ -186,6 +186,20 @@ local function startLayer(t)
   return canvas
 end
 
+local function conductivePlate(x,y)
+  -- Leave the gym floor visible between walkable contacts.
+  box(0x786341,x+1,y+1,14,14,.8)
+  box(0xffef9a,x+1,y+14,14,1)
+  box(0x495060,x+2,y+2,12,12,.8)
+  box(0x8d8b79,x+3,y+3,10,10)
+  local bolt=0xffeb60
+  for j=0,3 do
+    box(bolt,x+8-j,y+3+j,3,1)
+    box(bolt,x+8-j,y+9+j,4-j,1)
+  end
+  box(bolt,x+4,y+7,8,2)
+end
+
 -- Papermon supplies the scenery. Bake only RTC's markings and materials
 -- missing from the room's tileset, leaving the moving water unobstructed.
 function Tiles.decals(t)
@@ -195,7 +209,9 @@ function Tiles.decals(t)
     local kind=t.floor[i]
     if not t.blocks[i] and (kind=="wire" or kind=="mat" or t.leader=="erika" and kind=="grass"
         or t.theme=="underwater") then
-      floorTile(t,i,i%t.columns*16,math.floor(i/t.columns)*16,rng)
+      local x,y=i%t.columns*16,math.floor(i/t.columns)*16
+      if t.leader=="surge" and kind=="wire" then conductivePlate(x,y)
+      else floorTile(t,i,x,y,rng) end
     end
   end
   if t.leader then

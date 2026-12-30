@@ -90,6 +90,17 @@ return function(game,U,out)
       for i=1,22 do s:update(1/60) end
       assert(a.waterBlend==0 and a.waterTerrain==0,"pool exit")
     elseif #t.pads>0 then
+      if name=="surge" then
+        local contacts=0
+        for k,material in pairs(t.floor) do
+          if material=="wire" then
+            local px,py=(k%t.columns+.5)*16,(math.floor(k/t.columns)+.5)*16
+            assert(s.ground.passable[k] and s.surfaces:conductive(s.surfaces:index(px,py)))
+            contacts=contacts+1
+          end
+        end
+        assert(contacts==16)
+      end
       local pad=t.pads[1]
       local hp,sp=a.hp,a.stamina
       a.x,a.y=pad.x+2,pad.y
