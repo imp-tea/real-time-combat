@@ -140,7 +140,10 @@ return function(game)
   local done
   local function screen()return out and out.active end
   local function ready(s)
-    if forceArena then assert(s.ground.layout and s.ground.layout.rating.ok) end
+    if forceArena then
+      assert(s.ground.layout and s.ground.layout.rating.ok)
+      if game.mods.exports.papermon then assert(s.paintCamera.paper and s.paintCamera.depth) end
+    end
     local pages,sends=0,{}
     local opening=s.paintCamera
     for _=1,360 do
@@ -768,7 +771,7 @@ return function(game)
     return
   end
   local s=assert(screen(),"no takeover")
-  local paperPair=game.mods.exports.papermon~=nil and street and not forceArena
+  local paperPair=game.mods.exports.papermon~=nil and street
   if street then
     assert(s.paintCamera and (not not s.paintCamera.paper)==paperPair,"wrong doubles renderer")
   end

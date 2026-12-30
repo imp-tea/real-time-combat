@@ -34,13 +34,19 @@ return function(game,U,profile,out)
     assert(out.active==s and not s.failed,tostring(s.failed))
     return s
   end
+  local function rendered(s)
+    if profile.family=="frlg" and game.mods.exports.papermon then
+      return s.paintCamera and s.paintCamera.paper and s.paintCamera.depth and not s.floorCanvas
+    end
+    return s.floorCanvas and s.paintCamera
+  end
   local function play(s)
     for _=1,500 do
       if s.world.time>0 then break end
       if s.introPrompt or s.tutorial then tap("z") end
       U.wait(2)
     end
-    assert(s.world.time>0 and not s.failed and s.floorCanvas and s.paintCamera,tostring(s.failed))
+    assert(s.world.time>0 and not s.failed and rendered(s),tostring(s.failed))
     assert(s.ground.layout.rating.ok and s.world.w==384 and s.world.h==288)
     assert(session.map==map and x==P.px and y==P.py)
     assert(U.shot(game,os.getenv("RTB_OUT").."/arena-"..(s.ground.layout.leader or s.ground.layout.theme)..".png"))
@@ -94,7 +100,7 @@ return function(game,U,profile,out)
   local back
   s.toField(function()s.resumeCapture(function()back=true end)end)
   U.wait(106)
-  assert(back and s.surfaces:wetAt(grass.x,grass.y) and s.floorCanvas)
+  assert(back and s.surfaces:wetAt(grass.x,grass.y) and rendered(s))
   finish(s)
   prefs.arenaMode="auto"
   local ids=profile.family=="frlg" and {414,415,416,417,418,419,420,350} or {265,266,267,268,269,270,271,272}

@@ -6,7 +6,7 @@ local Gen3=require("src.mods.Gen3Compat")
 local Compat={}
 
 local paperId="papermon:hd"
-local newPaper
+local newPaper,newScene
 -- Tailor the pitch for open floors, tall roofs, dense trees and cliffs.
 local pitches={
   FR_VIRIDIAN_FOREST=69, FR_THREE_ISLAND_BERRY_FOREST=69, FR_SIX_ISLAND_PATTERN_BUSH=69,
@@ -39,7 +39,7 @@ local function fieldPitch(id,def)
   return pitches[id] or pitchByType[def.mapType]
 end
 local function battleView(s)
-  if s.hoenn or s.terrain=="underwater" then return end
+  if s.hoenn or s.terrain=="underwater" and not s.ground.layout then return end
   local level=Pipelines.level(paperId)
   if Pipelines.worldPipeline()~=paperId or level~=1 and level~=3 then return end
   local pitch=s.ground.layout and 56 or fieldPitch(s.session.map,s.ground.tiles[1].def)
@@ -62,7 +62,8 @@ local function battleView(s)
   local version=installed and installed.version
   local scene
   if s.ground.layout or level==3 then
-    scene=load("papermon_scene.lua")(s,version)
+    newScene=newScene or load("papermon_scene.lua",load("papermon_arena.lua"))
+    scene=newScene(s,version)
     if not scene then return end
   end
   return newPaper(api,version,mod,pitch,level,scene)

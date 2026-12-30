@@ -53,11 +53,21 @@ end
 function Scene.attach(s)
   local prior=View.draw
   s.arenaScene=Scene
-  s.courtMarkings=function(_,cx,cy)
-    g.push("all")
-    g.translate(-cx,-cy)
-    Tiles.markings(s.ground.layout)
-    g.pop()
+  local t=s.ground.layout
+  local decals
+  if t.leader or t.theme=="industrial" or t.theme=="indoor" or t.theme=="underwater" then
+    s.courtMarkings=function(_,cx,cy)
+      decals=decals or Tiles.decals(t)
+      g.push("all")
+      g.translate(-cx,-cy)
+      g.setBlendMode("alpha","premultiplied")
+      g.setColor(1,1,1,1)
+      g.draw(decals)
+      g.setBlendMode("alpha","alphamultiply")
+      if t.theme=="underwater" then Tiles.ripples(s,0,0,s.world.w,s.world.h) end
+      Tiles.pads(t,s.world.time)
+      g.pop()
+    end
   end
   local function draw(game,width,height,opts)
     if game~=s.game or not s.frame or s.failed or s.closed or s.evolving or s.returnedToField and not s.returnPan
@@ -79,6 +89,7 @@ function Scene.attach(s)
   View.draw=draw
   s.detach=function()
     if View.draw==draw then View.draw=prior end
+    if decals then decals:release();decals=nil end
     if s.floorCanvas then s.floorCanvas:release();s.floorCanvas=nil end
   end
 end

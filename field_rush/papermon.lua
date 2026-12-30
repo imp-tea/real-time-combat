@@ -60,6 +60,7 @@ local function camera(self,s,ctx)
     local span=math.abs(stage.rival.x-stage.trainer.x)/16+1.5
     tall=math.max(tall,math.min(12.5,span/(aspect*.45)))
   end
+  if stage.layout then tall=math.max(11.5,tall) end
   -- Large stationary flyers can extend three tiles above their feet.
   if s.legendary then
     local minimum=s.session.map=="FR_NAVEL_ROCK_SUMMIT" and 12 or 10
@@ -72,6 +73,9 @@ local function camera(self,s,ctx)
   end
   local x=(stage.ox+a.x-8)/16+follow(a.x,left,right,tall*aspect*.32)
   local y=(stage.oy+a.y-8)/16+follow(a.y,top,bottom,tall*.34)-(indoor and .4 or .7)
+  -- The second arena trainer stands farther out than the first.
+  -- Keep both throws clear of the lower right portrait.
+  if stage.layout and stage.partner and s.world.time==0 then x=x+1.25 end
   if s.legendary then y=y-.45 end
   if group then y=y+math.max(0,math.min(1.5,(dy-5)*.15)) end
   -- In darkness frame the lead first. The light circle is fixed in screen
@@ -433,8 +437,8 @@ function Paper:draw(s,ctx,draw,id)
   -- Hold the field footprint and crop in screen space, widening the lens
   -- so the inverse focal distance (and thus perspective) is unchanged.
   local span=tall
-  if not stage.layout and stage.tiles[1].def.mapType~=8 then
-    local field=math.max(ctx.vh,ctx.vw/(ctx.width/ctx.height))/16
+  if stage.layout and self.scene.streamed or not stage.layout and stage.tiles[1].def.mapType~=8 then
+    local field=stage.layout and 14 or math.max(ctx.vh,ctx.vw/(ctx.width/ctx.height))/16
     if not self.span or self.field~=field then self.field,self.span=field,field end
     -- A wider fight can grow once per framing tier. Do not shrink the
     -- map as a fighter retreats, faints or moves back toward the lead.
@@ -444,8 +448,9 @@ function Paper:draw(s,ctx,draw,id)
   local zoom=span/tall
   self.zoom=zoom
   local lens=zoom==1 and fov or 2*math.atan(math.tan(fov/2)*zoom)
-  if self.scene and not self.scene:prepare(draw,id,ctx,x,y,span,pitch,lens) then return end
-  local scene,depth,clip=self.depth:view(self.api,x,y,span,pitch,lens)
+  local sx,sy=x+self.dx,y+self.dy
+  if self.scene and not self.scene:prepare(draw,id,ctx,sx,sy,span,pitch,lens) then return end
+  local scene,depth,clip=self.depth:view(self.api,sx,sy,span,pitch,lens)
   if not scene then return end
   local w,h=scene:getDimensions()
   if not self.canvas or self.width~=w or self.height~=h then
@@ -513,7 +518,7 @@ function Paper:draw(s,ctx,draw,id)
   end
   s.frame.collectActors(list,project,drop,fire)
   local floor,guides,figures,over,weather={},{},{},{}
-  if stage.layout then floor[1]={draw=s.courtMarkings} end
+  if s.courtMarkings then floor[1]={draw=s.courtMarkings} end
   local rings,waves={},{}
   local back,front={},{}
   for _,a in ipairs(list) do
@@ -600,8 +605,9 @@ end
 return function(api,version,mod,pitch,level,scene)
   local self=setmetatable({api=api,mod=mod,level=level,scene=scene,pitch=pitch,depth=newDepth(version),fire={},seen={},people={}},Paper)
   -- Actors, decals and effects stay at full output resolution.
+  self.dx,self.dy=scene and scene.dx or 0,scene and scene.dy or 0
   self.project=function(x,y,lift)
-    local u,v,size=api.project(x,y,lift)
+    local u,v,size=api.project(x+self.dx,y+self.dy,lift)
     local z=self.zoom
     return .5+(u-.5)*z,.5+(v-.5)*z,size*z
   end

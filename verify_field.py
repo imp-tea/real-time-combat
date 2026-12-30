@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 GEN3_DEFAULTS = ("gen3", "upgraded", "arenas", "regression")
 GEN3_OPTIONAL = ("arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "shore", "crowd", "visitors", "surfaces", "attacks", "scenery", "indoors", "headquarters")
 GEN3_CASES = (*GEN3_DEFAULTS, *GEN3_OPTIONAL)
-KANTO_FIELDS = ("atlas", "islands", "moves3d", "paper_courts")
+KANTO_FIELDS = ("atlas", "islands", "moves3d", "paper_courts", "paper_arenas")
 CASES = (*GEN3_DEFAULTS, "arena-fish", "arena-pack", "arena-double", "auto-legend", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",

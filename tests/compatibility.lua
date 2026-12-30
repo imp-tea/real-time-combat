@@ -118,9 +118,22 @@ return function(game,U,profile,out)
   assert(bridge.startWild(nil,game,{species=25,level=5},{}))
   s=assert(out.active)
   U.wait(35)
-  assert(s.floorCanvas and s.paintCamera and not s.failed,tostring(s.failed))
-  assert(not pipes.worldPipeline() and not pipes.fieldOwner())
+  assert(s.paintCamera and not s.failed,tostring(s.failed))
+  if paper and paper.api==1 and level==1 then
+    assert(s.paintCamera.paper and s.paintCamera.depth and not s.floorCanvas)
+    assert(pipes.worldPipeline()==pipeline and pipes.fieldOwner()==pipeline)
+  else
+    assert(s.floorCanvas and not pipes.worldPipeline() and not pipes.fieldOwner())
+  end
   shot("arena")
+  if s.paintCamera.paper then
+    local original=paper.draw
+    paper.draw=function()return nil end
+    U.wait(10)
+    paper.draw=original
+    assert(out.active==s and not s.paintCamera.paper and s.floorCanvas and not s.failed)
+    assert(not pipes.worldPipeline() and not pipes.fieldOwner())
+  end
   if journal then
     -- WoobOS renders the replacement prompt itself. Drive its actual
     -- menu and check the chosen battler instead of native menu state.

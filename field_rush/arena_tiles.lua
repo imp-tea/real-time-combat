@@ -178,12 +178,43 @@ function Tiles.markings(t)
     box(c,x+d*40-9,y-1,18,2,.65)
   end
 end
-local function bake(s,t)
-  local image,quads=nativeTiles(s,t)
-  local rng=Layout.random(t.seed)
+local function startLayer(t)
   local canvas=g.newCanvas(t.columns*16,t.rows*16,{dpiscale=1})
   canvas:setFilter("nearest","nearest")
   g.push("all");g.setCanvas(canvas);g.origin();g.setShader();g.setScissor()
+  g.clear(0,0,0,0)
+  return canvas
+end
+
+-- Papermon supplies the scenery. Bake only RTC's markings and materials
+-- missing from the room's tileset, leaving the moving water unobstructed.
+function Tiles.decals(t)
+  local canvas=startLayer(t)
+  local rng=Layout.random(t.seed)
+  for i=0,t.columns*t.rows-1 do
+    local kind=t.floor[i]
+    if not t.blocks[i] and (kind=="wire" or kind=="mat" or t.leader=="erika" and kind=="grass"
+        or t.theme=="underwater") then
+      floorTile(t,i,i%t.columns*16,math.floor(i/t.columns)*16,rng)
+    end
+  end
+  if t.leader then
+    Tiles.markings(t)
+    g.setBlendMode("replace","premultiplied")
+    for i=0,t.columns*t.rows-1 do
+      if t.blocks[i] or t.floor[i]=="water" then
+        box(0,i%t.columns*16,math.floor(i/t.columns)*16,16,16,0)
+      end
+    end
+  end
+  g.pop()
+  return canvas
+end
+
+local function bake(s,t)
+  local image,quads=nativeTiles(s,t)
+  local rng=Layout.random(t.seed)
+  local canvas=startLayer(t)
   for i=0,t.columns*t.rows-1 do
     floorTile(t,i,i%t.columns*16,math.floor(i/t.columns)*16,rng,image,quads)
   end
@@ -209,6 +240,12 @@ function Tiles.draw(s,cx,cy,width,height)
   box(0x293349,0,0,width,height)
   g.setColor(1,1,1,1);g.draw(s.floorCanvas,-cx,-cy)
   g.push("all");g.translate(-cx,-cy);g.setLineStyle("rough")
+  Tiles.ripples(s,cx,cy,width,height)
+  Tiles.pads(t,time)
+  g.pop()
+end
+function Tiles.ripples(s,cx,cy,width,height)
+  local t,time=s.ground.layout,s.world.time
   for j=math.max(0,math.floor(cy/16)),math.min(t.rows-1,math.floor((cy+height)/16)) do
     for i=math.max(0,math.floor(cx/16)),math.min(t.columns-1,math.floor((cx+width)/16)) do
       if t.theme=="underwater" and (i*7+j*3)%23==0 then
@@ -232,6 +269,8 @@ function Tiles.draw(s,cx,cy,width,height)
       end
     end
   end
+end
+function Tiles.pads(t,time)
   for _,pad in ipairs(t.pads) do
     local c=padColors[pad.kind]
     local x,y=pad.x,pad.y
@@ -250,6 +289,5 @@ function Tiles.draw(s,cx,cy,width,height)
       for k=1,6 do box(c,x+k*5-18,y+8-((time*47+k*13)%26),2,5,power) end
     end
   end
-  g.pop()
 end
 return Tiles
