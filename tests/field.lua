@@ -12,6 +12,8 @@ return function(game)
   local Rng = require("src.core.game3.rng")
   local Stack = require("src.ui.game3.stack")
   local mode = assert(os.getenv("RTB_CASE"))
+  local routeTrainer=mode=="route-trainer"
+  if routeTrainer then mode="trainer" end
   local forceArena=mode:match("^arena%-(.+)")
   local autoLegend=mode=="auto-legend"
   mode=forceArena or autoLegend and "legend" or mode
@@ -39,7 +41,7 @@ return function(game)
   game:_handleBootAction({action=(mode=="reload" or mode=="tm-reload" or mode=="continue" or mode=="doubles-continue") and "continue" or "new_game", name="RED"})
   U.wait(240)
   local session = assert(game.session)
-  if forceArena or mode=="legend" and not autoLegend then
+  if forceArena or routeTrainer or mode=="legend" and not autoLegend then
     session.modData.field_rush=session.modData.field_rush or {}
     session.modData.field_rush.arenaMode=forceArena and "always" or "field"
   end
@@ -259,6 +261,7 @@ return function(game)
     local Flags = require("src.core.game3.scripting.flags")
     local Trainers = require("src.core.game3.scripting.trainers")
     local locations={rocket="FR_ROCKET_HIDEOUT_B1F",boss="FR_PEWTER_CITY_GYM",double="FR_ROUTE_8",twins="FR_ROUTE_8",route16="FR_ROUTE_16"}
+    if routeTrainer then locations.trainer="FR_ROUTE_3" end
     route=doublesDemo and locations.double or locations[mode] or "FR_VIRIDIAN_FOREST"
     Map.load(nil, game, route, {x = 5, y = 5, facing = "down"})
     U.wait(120)
@@ -699,6 +702,9 @@ return function(game)
     return
   end
   local s=assert(screen(),"no takeover")
+  if game.mods.exports.papermon and (routeTrainer or mode=="win" or mode=="water") then
+    assert(s.paintCamera and s.paintCamera.paper,"missing 3D battle")
+  end
   assert(s.world.actors[1].battler.ability==0 and s.world.actors[1].battler.customPassive)
   assert(s.world.actors[2].battler.ability==0)
   print("Encounter",s.method,#s.foes,s.trainerId,s.boss)
@@ -1249,6 +1255,7 @@ return function(game)
     print("PASS "..mode);return
   end
   if mode=="double" then
+    assert(not s.paintCamera.paper,"doubles must use the flat renderer")
     local a=s.world.actors
     assert(s.double and #a==4 and a[1].team==a[3].team and a[2].team==a[4].team)
     assert(a[1].lockTarget==2)

@@ -6,7 +6,7 @@ These results apply to **RTC on `dev`**, tested with released mod ZIPs on gen1re
 
 | Mod tested | Behavior on this branch | Work remaining and likely upstream needs |
 | --- | --- | --- |
-| [Papermon HD-2D 1.14.1](https://github.com/Nexhas28/papermon/releases/tag/v1.14.1) | Explore in 3D, fight in 2D, return to the previous view. FireRed and LeafGreen are the common games. | No PR needed for this mode. A 3D fighter prototype looks feasible in RTC. Full effects, camera and terrain support are a large project that may need new Papermon hooks. |
+| [Papermon HD-2D 1.14.1](https://github.com/Nexhas28/papermon/releases/tag/v1.14.1) | Wild and trainer singles on numbered Kanto routes can use Papermon’s 3D view. Other fights use 2D. | No PR needed for this scope. Correct occlusion by scenery would benefit from access to Papermon’s depth buffer. |
 | [Vivid Worlds 2.4.6](https://github.com/poooooby/wilds-of-hoenn/releases/tag/v2.4.6) | Ordinary visible encounters can use RTC. Herd leaders with support, wild doubles and Sweet Scent encounters stay turn-based. | No PR needed for ordinary encounters. Medium to high effort for special encounters. Ask for a supported way to read encounter details before implementing them. |
 | [CapnJames95 QoL Suite 0.3.16](https://github.com/CapnJames95/gen1recomp-qol-suite/releases/tag/v0.3.16) | Field combat, Known Moves and the Reusable TMs setting work in FireRed. | Low effort for core support. Port any desired battle shortcuts or pacing changes individually in RTC. |
 | [Theeohn QoL Comp 1.7.5](https://github.com/Theeohn/QoL-Comp/releases/tag/1.7.5) | Same checks passed with its own Keep TMs setting. | Low effort for core support. Features such as picking a lead during the native intro would need an RTC equivalent. |
@@ -22,13 +22,21 @@ Two FireRed combinations passed the same encounter, replacement, renderer restor
 | Papermon HD-2D | Vivid Worlds | WoobOS | CapnJames95 QoL Suite |
 | SuperVoxel69 | Vivid Worlds | WoobOS | Theeohn QoL Comp |
 
-## Why 2D battles work
+## Papermon 3D battles
 
-The clipping in Papermon is real. The [generic effect path](https://github.com/Nexhas28/papermon/blob/v1.14.1/mods/papermon/actors.lua#L624-L652) draws a callback into a 16-pixel-wide slot up to 16 pixels high. RTC uses those callbacks for fighters and effects. Papermon's [custom actor path](https://github.com/Nexhas28/papermon/blob/v1.14.1/mods/papermon/actors.lua#L312-L351) accepts a renderer with `drawSize` and a box up to 128×128. A first 3D experiment could draw two fighters this way on flat ground. It would still need to place attacks on the ground, handle occlusion and track both fighters with the camera. Temporary arenas use their own map and can keep the 2D fallback.
+Use **Papermon HD-2D 1.14.1** and select **3D** with **F7** while exploring in FireRed or LeafGreen. Leave **Battlefield** on **Automatic** for normal play. To try the 3D camera on Route 1 without an arena taking over, choose **M → O → Battlefield → Overworld only**. Papermon Battle Scenes is a separate optional add-on for turn-based battles. The 3D tests below used FireRed. LeafGreen shares the Kanto map IDs and still needs a playtest.
+
+* **In 3D** on numbered Kanto routes, a single wild Pokémon or a trainer with one active opponent can fight on the map. Trainers can send out reserves. The camera follows both fighters, widens as they separate and pans back at the end. At extreme separation it gives priority to the player.
+* **In 2D** for temporary arenas, doubles, wild packs, surfing, fishing, special encounters, interiors and other maps. Papermon's Original and HGSS views also use 2D combat. If Papermon cannot supply its battle view, RTC continues the same fight on the flat field. Nothing changes the selected exploration renderer.
+* **Visual limits.** Papermon supplies the lit 3D map without people or field weather. RTC draws the combatants and trainers as upright sprites, so unrelated NPCs and followers disappear during the fight. The engine still handles collision. The public API supplies no depth buffer for these sprites. A fighter can appear in front of a tree, tall grass or a cliff that should partly hide it. Large effects across steep changes in elevation can also look uneven.
+
+Papermon's [field effect callback](https://github.com/Nexhas28/papermon/blob/v1.14.1/mods/papermon/actors.lua#L624-L652) has a 16×16 limit. RTC instead uses the public [Battle Views API](https://github.com/Nexhas28/papermon/blob/v1.14.1/docs/Battle%20Views.md). The [RTC renderer](../field_rush/papermon.lua) asks Papermon to draw the map, projects each sprite at its feet and maps ground effects onto a mesh sampled from the same terrain. This avoids the atlas limit for fighters, projectiles and attacks. It keeps the original combat simulation, field coordinates and HUD.
+
+## 2D fallback and SuperVoxel69
 
 [SuperVoxel69 requires its world pipeline](https://github.com/bryanthaboi/supervoxel69/blob/v0.1.16/main.lua#L125-L165) and draws its own actors. Its [actor API](https://github.com/bryanthaboi/supervoxel69/blob/v0.1.16/lib/ActorCards.lua#L197-L223) offers cards, extra actors and meshes. The extra-actor provider has one slot. [Vivid's card integration](https://github.com/poooooby/wilds-of-hoenn/blob/v2.4.6/lib/voxel_cards.lua#L108-L126) shows how to submit a sprite during capture without taking that slot.
 
-[RTC's adapter](../field_rush/compatibility.lua) temporarily bypasses the two named renderers in both [engine selectors](https://github.com/bryanthaboi/gen1recomp/blob/v0.4.21/src/render/Pipelines.lua#L373-L394). Leaving a field owner active without a drawing pass can produce a black frame. The adapter restores the selectors on teardown without changing saved levels or rebuilding the world. The player's **Battlefield** setting still decides between an overworld fight and an arena. Papermon Battle Scenes is a separate add-on for the native battle engine.
+[RTC's adapter](../field_rush/compatibility.lua) temporarily bypasses the relevant renderer during a 2D fight in both [engine selectors](https://github.com/bryanthaboi/gen1recomp/blob/v0.4.21/src/render/Pipelines.lua#L373-L394). Leaving a field owner active without a drawing pass can produce a black frame. The adapter restores the selectors on teardown without changing saved levels or rebuilding the world. The player's **Battlefield** setting still decides between an overworld fight and an arena.
 
 ## Vivid Worlds and WoobOS
 
@@ -60,8 +68,10 @@ python3 verify_field.py --game firered \
   --out build/compat/stack
 ```
 
+For a dedicated FireRed check, use only the Papermon ZIP with the same game and ROM arguments and add `--cases compatibility win water route-trainer catch switch forced double`. The compatibility case moves the lead while checking the trainer stays put, inspects both fighters’ projected positions and simulates a declined view mid-fight. The Route 3 trainer case forces the overworld and checks a two-opponent victory, rewards and the trainer flag. The Route 8 double battle checks that all four fighters use the flat view.
+
 The [compatibility case](../tests/compatibility.lua) checks loaded mods, the field shortcut, a staged wild encounter, a forced knockout with EXP, a separate arena escape, event counts and cleanup. It captures screenshots for inspection. With the relevant mods it also checks a wounded spawn's identity, stats and item, despawn, native special encounter starts, the journal, forced replacement and TM consumption with each setting. Special encounters are aborted after verifying native handoff. The TM check uses FireRed or LeafGreen's item API.
 
-Additional FireRed runs covered a wild victory using Ember, a trainer and all eight Kanto Gym layouts with Papermon and Battle Scenes, and separate wild and Known Moves checks for each QoL package. Emerald covered Vivid Worlds. The engine logged a SuperVoxel69 warning about an undeclared `src.link.Json` import. Its map build and rendering checks still passed.
+In FireRed, Route 1 Ember and Water Gun tests and the Route 3 trainer battle ran in 3D. The Papermon combination above also passed the compatibility case with Battle Scenes 1.14.1 enabled. Earlier runs covered the eight Kanto Gym layouts in 2D with Papermon and Battle Scenes and separate wild and Known Moves checks for each QoL package. Emerald covered Vivid Worlds. The engine logged a SuperVoxel69 warning about an undeclared `src.link.Json` import. Its map build and rendering checks still passed.
 
 These are targeted tests. Other games, platforms, renderer levels, combinations, extended species, full campaigns and the full set of optional settings remain unverified.

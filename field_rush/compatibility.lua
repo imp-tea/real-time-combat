@@ -1,31 +1,72 @@
 -- Interoperate with other Gen 3 mods at the native encounter boundary.
+local mod,load=...
 local Pipelines=require("src.render.Pipelines")
 local Runtime=require("src.mods.Runtime")
 local Gen3=require("src.mods.Gen3Compat")
 local Compat={}
 
+local paperId="papermon:hd"
+local newPaper
+local function battleView(s)
+  if Pipelines.worldPipeline()~=paperId or Pipelines.level(paperId)~=1 then return end
+  -- Only ordinary land singles on Kanto's numbered routes. A trainer
+  -- may have reserves but must have a known position for the throw.
+  if not s.session.map:match("^FR_ROUTE_%d+$") or s.ground.layout or s.ground.surfing
+      or s.terrain=="water" or s.terrain=="surf" or s.terrain=="underwater"
+      or (s.method and s.method:match("^rod")) then return end
+  if s.special or s.double or s.roamer or s.staticNpc or s.lesson or s.rocket
+      or s.ground.partner or #s.world.actors~=2 then return end
+  if (s.wild and #s.foes~=1) or (not s.wild and not s.ground.rival) then return end
+  local paper=s.game.mods.exports.papermon
+  local api=paper and paper.battle
+  if not (type(api)=="table" and api.api==1 and type(api.draw)=="function"
+      and type(api.project)=="function") then return end
+  newPaper=newPaper or load("papermon.lua")
+  return newPaper(api)
+end
+
 -- A field owner that declines a frame leaves a black map. Bypass both
 -- selectors while RTC draws, without changing levels, options or caches.
 -- SuperVoxel's required pipeline cannot be switched off with setLevel.
-local flatBattle={["papermon:hd"]=true,supervoxel69=true}
+local flatBattle={[paperId]=true,supervoxel69=true}
 function Compat.attach(s)
   local vivid=s.game.mods.exports.wilds_of_hoenn
   local trigger=vivid and vivid.battleTrigger
   if s.wild and trigger then s.vividId=trigger.pendingId end
   s.vividFollower=vivid and vivid.followerAdapter and vivid.followerAdapter.renderer
-  if not (Pipelines.get("papermon:hd") or Pipelines.get("supervoxel69")) then return end
+  if not (Pipelines.get(paperId) or Pipelines.get("supervoxel69")) then return end
+  local paper=battleView(s)
+  local function active()
+    return not s.closed and s.game.session==s.session
+  end
   local function filter(select)
     return function()
       local id,def=select()
-      if not s.closed and s.game.session==s.session and flatBattle[id] then return nil end
+      if active() and flatBattle[id] and not (paper and id==paperId and Pipelines.level(id)==1) then return nil end
       return id,def
     end
   end
+  local draw=Pipelines.drawWorld
+  local function render(id,ctx)
+    if id~=paperId or not paper or not active() or ctx.game~=s.game or not s.frame
+        or s.evolving or s.returnedToField and not s.returnPan then return draw(id,ctx) end
+    local fence=require("src.render.GraphicsFence")
+    local ok,image=pcall(fence.call,paper.draw,paper,s,ctx)
+    if ok and image then return image end
+    -- The API may decline a view on compact GPUs. Release ownership
+    -- before display.lua asks again so this very frame can draw flat.
+    if not ok then mod.log:warn("Papermon battle view: "..tostring(image)) end
+    paper:close()
+    paper=nil
+  end
+  if paper then Pipelines.drawWorld=render end
   local world,owner=Pipelines.worldPipeline,Pipelines.fieldOwner
   local battleWorld,battleOwner=filter(world),filter(owner)
   Pipelines.worldPipeline,Pipelines.fieldOwner=battleWorld,battleOwner
   local detach=s.detach
   s.detach=function()
+    if Pipelines.drawWorld==render then Pipelines.drawWorld=draw end
+    if paper then paper:close();paper=nil end
     if Pipelines.worldPipeline==battleWorld then Pipelines.worldPipeline=world end
     if Pipelines.fieldOwner==battleOwner then Pipelines.fieldOwner=owner end
     detach()

@@ -1225,7 +1225,9 @@ return function(kernel,ground,Terrain)
     local gfx=love.graphics
     local time=self.w.time
     gfx.push("all")
-    local camera=self.s.fieldCanvas
+    -- Cull against the texture being painted. A projected ground pass
+    -- has to cover more map cells than the ordinary field viewport.
+    local camera=self.s.paintCamera and self.s.paintCamera.plane or self.s.fieldCanvas
     local function drawCell(i,c)
       local cx,cy=i%self.cols,floor(i/self.cols)
       local x,y=floor(ox+cx*T.cell+.5),floor(oy+cy*T.cell+.5)

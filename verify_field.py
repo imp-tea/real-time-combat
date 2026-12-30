@@ -146,7 +146,7 @@ if __name__ == "__main__":
     selection.add_argument("--demo", action="store_true", help="Keep a new, separate Route 1 practice profile")
     selection.add_argument("--doubles-demo", action="store_true", help="Keep a separate Route 8 practice profile")
 
-    selection.add_argument("--cases", choices=(*CASES, "arena-survey", "compatibility"), nargs="+", default=CASES)
+    selection.add_argument("--cases", choices=(*CASES, "arena-survey", "compatibility", "route-trainer"), nargs="+", default=CASES)
     if sys.platform != "darwin":
         parser.error("The temporary profile paths are specific to macOS.")
     args = parser.parse_args()

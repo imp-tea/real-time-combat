@@ -36,7 +36,7 @@ return function(mod)
   local screen = "FieldRushBattle"
   local Summary=require("src.ui.game3.summary_menu")
   local profile=load("profile.lua",mod,load)
-  local Compat=load("compatibility.lua")
+  local Compat=load("compatibility.lua",mod,load)
   local engine, active, adapter
   local function runtime()
     engine=engine or load("battle_adapter.lua",mod,load,profile,data)

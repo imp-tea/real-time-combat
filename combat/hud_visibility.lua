@@ -39,7 +39,12 @@ end
 function H:begin(width,height,viewport,pw,ph,scale)
  self.width,self.height=width,height;self.regions={};self.widgets={};self.screenBodies={}
  local sx,sy=Renderer.wipeSx,Renderer.wipeSy
- if sx and sy then
+ local camera=self.s.paintCamera
+ if camera and camera.paper then
+  local hx,hy=pw/(scale*camera.width),ph/(scale*camera.height)
+  for _,b in ipairs(self.bodyBoxes)do self.screenBodies[#self.screenBodies+1]={
+   x=b.x*hx,y=b.y*hy,w=b.w*hx,h=b.h*hy}end
+ elseif sx and sy then
   local hx,hy=pw/(scale*viewport.width),ph/(scale*viewport.height)
   for _,b in ipairs(self.bodyBoxes)do self.screenBodies[#self.screenBodies+1]={
    x=(Renderer.wipeWox+b.x*sx)*hx,y=(Renderer.wipeWoy+b.y*sy)*hy,w=b.w*sx*hx,h=b.h*sy*hy}end

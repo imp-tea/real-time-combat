@@ -12,7 +12,7 @@ return function(game,U,profile,out)
   local journal=exports.woob_os and exports.woob_os._test.journal
   local wildWins=journal and journal.count("wild")
   local world,owner,draw,collect=pipes.worldPipeline,pipes.fieldOwner,view.draw,effects.collectActors
-  local pipeline=world()
+  local pipeline,drawWorld=world(),pipes.drawWorld
   if exports.papermon then assert(pipeline=="papermon:hd") end
   if exports.supervoxel69 then assert(pipeline=="supervoxel69") end
   local level=pipeline and pipes.level(pipeline)
@@ -60,7 +60,13 @@ return function(game,U,profile,out)
   local s=assert(out.active,"expected a real-time encounter")
   U.wait(45)
   assert(not s.ground.layout and s.paintCamera and not s.failed,tostring(s.failed))
-  assert(not pipes.worldPipeline() and not pipes.fieldOwner())
+  local paper=exports.papermon and exports.papermon.battle
+  if paper and paper.api==1 and level==1 then
+    assert(pipes.worldPipeline()==pipeline and pipes.fieldOwner()==pipeline)
+    assert(s.paintCamera.paper,"Papermon declined a Route 1 battle")
+  else
+    assert(not pipes.worldPipeline() and not pipes.fieldOwner())
+  end
   if pending then
     assert(vivid.battleTrigger.pendingId==pending.id and #s.foes==1)
     assert(s.foes[1].personality==pending.personality)
@@ -76,6 +82,24 @@ return function(game,U,profile,out)
   end
   ready(s)
   shot("field")
+  if s.paintCamera.paper then
+    -- Both projected feet must land in the image. Move the lead and
+    -- check that the camera follows without walking the field player.
+    local a=s.world.actors[1]
+    local p=require("src.core.game3.player")
+    local x,y,px,py,cam=a.x,a.y,p.px,p.py,s.paintCamera
+    tap("q")
+    game:keypressed("d");U.wait(18);game:keyreleased("d")
+    U.wait(5)
+    assert(p.px==px and p.py==py and (a.x~=x or a.y~=y))
+    assert(s.paintCamera.paper and (s.paintCamera.x~=cam.x or s.paintCamera.y~=cam.y))
+    for _,fighter in ipairs(s.world.actors) do
+      local u,v,size=paper.project((s.ground.ox+fighter.x-8)/16,(s.ground.oy+fighter.y-8)/16)
+      assert(u>0 and u<1 and v>0 and v<1 and size>0)
+    end
+    shot("move")
+    print("PASS Papermon projection and tracking")
+  end
   -- Force a KO, letting RTC process the rewards and the bridge result.
   local exp=session.party[1].exp
   s.world.actors[2].hp=0
@@ -128,9 +152,32 @@ return function(game,U,profile,out)
     assert(starts[i].battle.fieldRush and ends[i].battle.wild and ends[i].battle.enemy.mon.species==id)
   end
   assert(view.draw==draw and effects.collectActors==collect and not battle.isActive())
-  assert(world==pipes.worldPipeline and owner==pipes.fieldOwner and world()==pipeline)
+  assert(world==pipes.worldPipeline and owner==pipes.fieldOwner and world()==pipeline and drawWorld==pipes.drawWorld)
   if pipeline then assert(pipes.level(pipeline)==level) end
   shot("after")
+  if paper and paper.api==1 and not vivid then
+    -- Simulate the battle view becoming unavailable on the next frame.
+    -- The same fight must continue on the flat map, with no second start.
+    session.modData.field_rush.arenaMode="field"
+    assert(bridge.startWild(nil,game,{species=19,level=4},{}))
+    s=assert(out.active)
+    U.wait(30)
+    assert(s.paintCamera.paper)
+    local original=paper.draw
+    local declines=0
+    paper.draw=function() declines=declines+1;return nil end
+    U.wait(10)
+    paper.draw=original
+    assert(declines==1 and out.active==s and not s.paintCamera.paper and not s.failed)
+    assert(not pipes.worldPipeline() and not pipes.fieldOwner() and not battle.isActive())
+    ready(s)
+    shot("fallback")
+    s.finish("run");U.wait(90)
+    assert(not out.active and not field.locked and #starts==3 and #ends==3)
+    assert(world==pipes.worldPipeline and owner==pipes.fieldOwner and drawWorld==pipes.drawWorld)
+    assert(world()==pipeline and pipes.level(pipeline)==level)
+    print("PASS Papermon mid-battle fallback")
+  end
   if vivid then
     local trigger,patch=vivid.battleTrigger,vivid.enginePatch
     for _,kind in ipairs({"herd","double","lured"}) do

@@ -178,7 +178,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
   end
 
   -- Hand each sprite to FireRed so fighters can cross behind Red and the grass.
-  local function actors(s,list)
+  local function actors(s,list,project)
     s.hud.bodyBoxes={}
     local w=s.world
     if s.staticNpc then
@@ -806,11 +806,18 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       local tx,ty=trainerPosition(moving.trainer)
       -- The field coordinates mark the tile centre. Launch from the hand
       -- on the facing side, just above the trainer's waist.
-      tx=tx+moving.side*6
-      ty=ty-(facing=="up" and 7 or 3)
+      local handX,handY=moving.side*6,facing=="up" and 7 or 3
       local height=lib.bodies[tostring(actor.species)].idle_height
       add(actor.x,actor.y,function(x,y)
-        local ax,ay=x+tx-actor.x,y+ty-actor.y
+        local ax,ay=x+tx+handX-actor.x,y+ty-handY-actor.y
+        if project then
+          -- The beam is drawn in the fighter's local pixel coordinates.
+          -- Its other end must follow the trainer at a different depth.
+          local ox,oy,size=project(actor.x,actor.y)
+          local px,py,scale=project(tx,ty)
+          ax=x+(px+handX*scale-ox)/size
+          ay=y+(py-(8+handY)*scale-oy)/size
+        end
         local bx,by=x,y-height*.5
         -- Fade portraits that would cover a trainer's throw or recall.
         local mx,my=transfer.point(ax,ay,bx,by,.5,moving.side)
@@ -937,7 +944,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         elseif w.weather.name=='rain' then
           trickMoves.rain(w,x,y,left,top,width,height)
         end
-      end,w.h+.1)
+      end,w.h+.1).weather=true
     end
     for _,actor in ipairs(w.actors)do
       if not fx and actor.hp>0 and not actor.withdrawn and actor.statuses.light_screen then
@@ -1242,7 +1249,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     return clip and clip.directions[actor.facing+1].duration_ticks*lib.timebase.seconds_per_tick or 0
   end
   function view.field(s)
-    return confusionView(s,{collectActors=function(list) actors(s,list) end})
+    return confusionView(s,{collectActors=function(list,project) actors(s,list,project) end})
   end
   function view.hud(s,viewport)
     local p=s.returnPan

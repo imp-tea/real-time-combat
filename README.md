@@ -38,7 +38,7 @@ The mod supports all 386 Pokémon and includes Leaf Blade, Blaze Kick, Muddy Wat
 
 - The mod uses API 3 and requests `engine_internals` to take over supported battles. It supports v0.4.20 and v0.4.21 and leaves the engine files untouched.
 - **Released 1.0.0** can clip fighters in Papermon HD-2D. Use the default flat renderer with that download.
-- **On dev**, Papermon and SuperVoxel69 can stay on while exploring. RTC switches to 2D during combat. See [mod compatibility](docs/mod-compatibility.md) for tested versions, Vivid Worlds encounters, both QoL packages and WoobOS. Mods that replace battle startup, Summary, audio playback or item 500 can still conflict.
+- **On dev**, Papermon 1.14.1 can render wild and trainer singles in 3D on Kanto routes. Other encounters and SuperVoxel69 use 2D combat and restore your field view afterward. See [mod compatibility](docs/mod-compatibility.md) for tested versions, Vivid Worlds encounters, both QoL packages and WoobOS. Mods that replace battle startup, Summary, audio playback or item 500 can still conflict.
 - Link battles, external partners and unsupported encounters remain turn-based. The field library covers all 386 species through Gen 3. This does not change which Pokémon appear in the wild. See the [remaining limitations](docs/guide.md#remaining-gaps).
 - The new ZIP name does not change your saves, passives or controls. Back up valuable saves before testing.
 
