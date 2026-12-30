@@ -43,6 +43,7 @@ local function layer(add,x,y,back,paint)
   end)
   e.kind="combat_vfx"
   e.fixedPriority,e.priority,e.subpriority=true,2,back and 512 or 1
+  return e
 end
 local function save(s,e)
   local list=s.vfx.grass
@@ -652,7 +653,10 @@ function T.collect(s,add,visible)
   end
   for _,v in ipairs(w.vines or {}) do
     if v.actor.hp>0 and visible(v.actor) then
-      layer(add,v.x,v.y,false,function() whip(v,-1);whip(v,1) end)
+      local part=layer(add,v.x,v.y,false,function() whip(v,-1);whip(v,1) end)
+      part.footY=part.y-v.actor.emitterY
+      part.rayX,part.rayY=vines.point(v,0,v.progress,v.phase)
+      part.endFoot=part.footY+part.rayY
     end
   end
   for _,f in ipairs(w.finishers or {}) do

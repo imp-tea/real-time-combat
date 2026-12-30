@@ -5,23 +5,24 @@ local copies = {}
 local source = [[
 extern vec2 imageSize;
 extern vec2 viewSize;
+extern number unitScale;
 extern number age;
 extern number strength;
 vec4 effect(vec4 color, Image field, vec2 uv, vec2 screen) {
     vec2 pixel = uv * imageSize;
     // Tilt gives upright actors an overscan margin. Align the waves on both planes.
-    vec2 p = pixel - (imageSize - viewSize) * 0.5;
+    vec2 p = (pixel - (imageSize - viewSize) * 0.5) / unitScale;
     float phase = age * 2.65;
     vec2 bend = vec2(3.8 * sin(p.y * 0.053 + phase)
                    + 1.4 * sin(p.x * 0.025 + p.y * 0.031 - phase),
                      2.4 * sin(p.x * 0.043 - phase * 0.82));
-    vec2 margin = min(p, viewSize - p);
+    vec2 margin = min(p, viewSize / unitScale - p);
     vec2 offset = strength * bend * smoothstep(vec2(0.0), vec2(8.0), margin);
-    return Texel(field, clamp(pixel + offset, vec2(0.5), imageSize - 0.5) / imageSize) * color;
+    return Texel(field, clamp(pixel + offset * unitScale, vec2(0.5), imageSize - 0.5) / imageSize) * color;
 }
 ]]
 
-local function distort(viewWidth, viewHeight, upright, status)
+local function distort(viewWidth, viewHeight, upright, status, scale)
   local original = g.getCanvas()
   if not original then return end
   local width, height = original:getDimensions()
@@ -36,6 +37,7 @@ local function distort(viewWidth, viewHeight, upright, status)
   shader = shader or g.newShader(source)
   shader:send('imageSize', {width, height})
   shader:send('viewSize', {viewWidth, viewHeight})
+  shader:send('unitScale', scale or 1)
   shader:send('age', status.elapsed)
   shader:send('strength', .6 * math.min(1, status.elapsed / .22, status.remaining / .30))
 

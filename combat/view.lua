@@ -213,7 +213,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             local dx,dy=OwSprites.fishingOffset(OwSprites.fishingAbsFrame(native.facing,frame),native.facing)
             sprite.graphicsId=OwSprites.playerGraphicsId(s.game,{fishing=true})
             sprite.fishing,sprite.fishFrame=true,frame
-            sprite.x,sprite.y=native.x+dx,native.y+dy
+            if project then sprite.fishX,sprite.fishY=dx,dy
+            else sprite.x,sprite.y=native.x+dx,native.y+dy end
             list[i]=sprite
           end
           break
@@ -268,6 +269,12 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         end}
       list[#list+1]=entry
       return entry
+    end
+    -- Decoys and afterimages stand on their own tiles. Unlike combatants
+    -- they should disappear completely behind solid scenery.
+    local function image(x,y,paint,sortY)
+      local part=add(x,y,paint,sortY)
+      if project then part.footY=part.y end
     end
     -- Water art works in local drawing coordinates. Pass the horizontal
     -- motion and ballistic height separately to an optional 3D renderer.
@@ -336,7 +343,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       for _,actor in ipairs(w.actors)do if actor.hp>0 and not actor.withdrawn then
         local sub=actor.substitute
         if sub then
-          add(sub.x,sub.y,function(x,y)
+          image(sub.x,sub.y,function(x,y)
             local fade=math.min(1,sub.remaining/.3)
             g.setColor(.15,.13,.18,.4*fade);g.ellipse('fill',x,y,sub.hurtRadius,3)
             kernel.combat_feedback.tintAmount({.43,.82,.69},.65)
@@ -358,7 +365,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           floor.kind='combat_ground';floor.fixedPriority,floor.priority,floor.subpriority=true,2,math.huge
         end
         for i,p in ipairs(trickMoves.copies(w,actor))do
-          add(p.x,p.y,function(x,y)
+          image(p.x,p.y,function(x,y)
             local size=mistyStats.visualScale(actor)
             g.push('all')
             if ground.inWater(s.ground,p.x,p.y) then
@@ -455,7 +462,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         end
       end
       for _,trail in ipairs(w.trails) do
-        add(trail.x,trail.y,function(x,y)
+        image(trail.x,trail.y,function(x,y)
           local size=trail.mistyScale or 1
           g.push('all')
           if ground.inWater(s.ground,trail.x,trail.y) then
@@ -955,7 +962,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     if w.weather then
       local left,top,width,height=0,0,w.w,w.h
       local camera=s.fieldCanvas
-      if s.ground.region and camera then
+      if (project or s.ground.region) and camera then
         left,top=camera.x-s.ground.ox,camera.y-s.ground.oy
         width,height=camera.width,camera.height
       end

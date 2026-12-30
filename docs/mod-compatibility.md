@@ -6,7 +6,7 @@ These results apply to **RTC on `dev`**, tested with released mod ZIPs on gen1re
 
 | Mod tested | Behavior on this branch | Work remaining and likely upstream needs |
 | --- | --- | --- |
-| [Papermon HD-2D 1.14.1](https://github.com/Nexhas28/papermon/releases/tag/v1.14.1) and [1.14.2](https://github.com/Nexhas28/papermon/releases/tag/v1.14.2) | Land singles and paired trainers on numbered Kanto routes can use 3D scenery with occlusion. Other RTC fights use 2D. | No PR required. A small [optional depth accessor](#optional-papermon-change) would remove the dependency on renderer internals. |
+| [Papermon HD-2D 1.14.1](https://github.com/Nexhas28/papermon/releases/tag/v1.14.1) and [1.14.2](https://github.com/Nexhas28/papermon/releases/tag/v1.14.2) | Singles and paired trainers can use 3D scenery on numbered routes and [reviewed maps](#papermon-3d-battles), including fishing and surfing encounters. | No PR required. A small [optional depth accessor](#optional-papermon-change) would remove the dependency on renderer internals. |
 | [Vivid Worlds 2.4.6](https://github.com/poooooby/wilds-of-hoenn/releases/tag/v2.4.6) | Ordinary visible encounters can use RTC. Herd leaders with support, wild doubles and Sweet Scent encounters stay turn-based. | No PR needed for ordinary encounters. Medium to high effort for special encounters. Ask for a supported way to read encounter details before implementing them. |
 | [CapnJames95 QoL Suite 0.3.16](https://github.com/CapnJames95/gen1recomp-qol-suite/releases/tag/v0.3.16) | Field combat, Known Moves and the Reusable TMs setting work in FireRed. | Low effort for core support. Port any desired battle shortcuts or pacing changes individually in RTC. |
 | [Theeohn QoL Comp 1.7.5](https://github.com/Theeohn/QoL-Comp/releases/tag/1.7.5) | Same checks passed with its own Keep TMs setting. | Low effort for core support. Features such as picking a lead during the native intro would need an RTC equivalent. |
@@ -26,10 +26,21 @@ Two FireRed combinations passed the same encounter, replacement, renderer restor
 
 Use **Papermon HD-2D 1.14.1 or 1.14.2** and select **3D** with **F7** while exploring in FireRed or LeafGreen. Leave **Battlefield** on **Automatic** for normal play. To try the 3D camera on Route 1 without an arena taking over, choose **M → O → Battlefield → Overworld only**. Papermon Battle Scenes is a separate optional add-on for turn-based battles. The 3D tests below used FireRed. LeafGreen shares the Kanto map IDs and still needs a playtest.
 
-* **In 3D** on numbered Kanto routes, fight one wild Pokémon, a trainer with reserves or a trainer pair on land. The **Route 8 twins** work with Automatic and both 2 vs 2 and 1 vs 2 settings. The Route 16 pair starts close enough to trigger an arena in our test. Select **Overworld only** to try it in 3D.
+**Where 3D works** depends on the starting map and battlefield. The [map list](../field_rush/compatibility.lua) sets a camera angle for each reviewed location. Tall trees, roofs and the walls on Mt. Moon B2F need a steeper view. Adjacent roofs and raised docks can still cover feet.
+
+| Location | Overworld battles |
+| --- | --- |
+| Numbered Kanto routes and Viridian Forest | 3D, including the forest trainers |
+| Pallet, Viridian, Pewter, Cerulean, Vermilion, Lavender, Celadon, Fuchsia, Saffron and Cinnabar | 3D outdoors |
+| Mt. Moon 1F, B1F and B2F and the exterior of Mt. Ember | 3D |
+| Safari Zone Center, North, East and West | 3D for scripted RTC encounters outside a visit. Paid visits keep the game's Safari battle, balls and step counter. |
+| Player's house 1F and Pewter Gym | 3D. Small rooms can show the dark space beyond the walls. Select **Overworld only** for Brock. **Automatic** selects his custom arena. |
+| Rock Tunnel 1F and B1F | 3D after Flash. In darkness, the 2D field keeps the native light circle and fighters outside it can be invisible. Use Flash before fighting here. |
+
+* **In 3D** fight one wild Pokémon, a trainer with reserves or a trainer pair. The **Route 8 twins** work with Automatic and both 2 vs 2 and 1 vs 2 settings. The Route 16 pair starts close enough to trigger an arena in our test. Select **Overworld only** to try it in 3D.
 * **Camera** framing includes both opposing trainers and all landing spots for the opening throws. It then follows the active fighters, widens as they spread out and tightens after recalls. At extreme distances the camera stays near your lead, so a distant fighter can leave the frame. Portraits fade when they cover a fighter.
-* **In 2D** for temporary arenas, wild packs, doubles without two known trainers, surfing, fishing, special encounters, interiors and other maps. Papermon's Original and HGSS views also use 2D combat. If Papermon cannot supply its battle view, RTC continues the same fight on the flat field. Nothing changes the selected exploration renderer.
-* **Water** during a 3D fight uses Papermon's surface height. Over a quarter second, a fighter sinks until roughly a quarter of its idle sprite is below the ripples. The 2D view keeps its usual one-third depth. A raised dock in front can hide more of the sprite. Movement penalties are unchanged.
+* **In 2D** for temporary arenas, wild packs, doubles without two known trainers, underwater battles, special encounters and unlisted maps. Papermon's Original and HGSS views also use 2D combat. If Papermon cannot supply its battle view, RTC continues the same fight on the flat field. Nothing changes the selected exploration renderer.
+* **Fishing and surfing** use a steeper camera on supported maps. RTC keeps the rod animation and the surf mount. **Automatic** can still choose an arena in tight spaces. Water during a 3D fight uses Papermon's surface height. Over a quarter second, a fighter sinks until roughly a quarter of its idle sprite is below the ripples. The 2D view keeps its usual one-third depth. A raised dock in front can hide more of the sprite. Movement penalties are unchanged.
 * **Breakable obstacles** use the fighters' pixel scale. RTC draws Rock Tomb, Rock Slide, Sheer Cold ice blocks and Frenzy Plant hedges at 16 pixels per tile before scaling them with the camera.
 * **Scenery** can hide parts of fighters, trainers, projectiles, beams, grouped flames, waves, spray and ground effects. Trees can also interrupt the glow of send-outs and recalls or hide a thrown Poké Ball. Standing grass covers feet when enabled in Papermon. Behind dense cover, fighters have a translucent silhouette with a light outline. Labels, aim guides, attack indicators and the HUD stay readable.
 * **Bystanders** stay visible on the starting route and on connected maps as fighters approach. RTC freezes native NPCs and field objects in their current poses when it loads each map’s collision. A person caught mid-step can still reserve both the starting tile and the destination. Bystanders don’t affect camera framing. Participating trainers use their battle animations.
@@ -48,6 +59,8 @@ The [combat view](../combat/view.lua) supplies a ground position for airborne sh
 [Grouped fire](../field_rush/papermon_flames.lua) has its own mesh. RTC samples the ground under each flame source, including the recent path of a moving jet. It blends those heights across the plume, so Flamethrower, Ember and fire rings can span the gaps left by steep terrain. Cooling fire keeps its last source positions. A moving Fire Blast uses the ground under the shot, even when the cooling trail extends far behind it. Burning grass and cinder trails draw upright flames at each patch, with the glow on the ground. This uses the same projection and depth data as other effects.
 
 Hydro Pump and Surf follow the ground. RTC projects the airborne drops separately at their current height and draws them in one batch. During a send-out or recall, the shader uses the nearest point on the visible part of the curved trail to check the depth of its core, glow and tip.
+
+Earthquake, Magnitude and Seismic Toss use the [same ridge shape](../combat/ground_moves.lua) in both views. The 3D renderer samples a copy of the map and its surface effects before drawing fighters. It checks depth at the destination and source of each displacement to keep nearby scenery out of the ripple. If depth is unavailable, RTC skips the displacement. Vine Whip and Bind project their endpoints separately. Double Team, Substitute and dodge trails use their own footprints without fighter outlines. Rain and hail cover the viewport, and Confusion and Psychic scale their distortion with the battle camera.
 
 ### Optional Papermon change
 
@@ -100,6 +113,12 @@ python3 verify_field.py --game firered \
 ```
 
 For a dedicated FireRed check, use only the Papermon ZIP with the same game and ROM arguments and add `--cases double twins route16 arena-double occlusion cover elevation ridge surfaces crowd compatibility win water route-trainer catch switch forced`. The [occlusion case](../tests/occlusion.lua) captures the same poses with and without depth on Route 1. It measures visible pixels on an open path, under a tree, in standing grass and at the canopy edge. It compares covered and exposed portions of Hydro Cannon, Ice Beam and Bubble, checks a beam aimed toward the camera and verifies that aiming guides stay visible.
+
+For the visual suite, use FireRed and only Papermon with `--cases attacks scenery forest-trainer gym-trainer fish safari`. Allow several minutes. The output directory contains the PNGs and a log per case.
+
+* [attacks](../tests/attacks.lua) stages 19 moves twice on Route 1. Compare each `-open.png` with its `-trees.png`. Extra frames capture wind-ups, Teleport and a dodge during Double Team. The driver checks real casts, selected status and weather states, and the depth renderer. It counts changed pixels for three terrain waves and compares exposed and covered tethers. Inspect the other images visually.
+* [scenery](../tests/scenery.lua) captures the opening and live play across 27 cases. It checks the camera, fighter positions on screen, player position after exit and Rock Tunnel before and after Flash. The test stages wild encounters even in places without wild spawns. It also uses the native fishing entry point in Pallet Town.
+* [forest-trainer and gym-trainer](../tests/field.lua) play the actual trainer battles with **Overworld only**. The `fish` case checks the normal rod sequence and escape, and `safari` checks a paid visit with native capture rules.
 
 The `cover` case stages attacks on Route 1 and counts pixels with scenery masking on and off. It checks Flamethrower along an open path and behind trees, the advancing and collapsing Hydro Pump wave, Water Gun impacts and airborne droplets. It also checks a seven-tile send-out on open ground and compares a throw, recall and Poké Ball at the tree line. The elevation case measures ground marks against Papermon’s projection at the Route 12 bridge edge and on either side of a simulated two-tile drop.
 

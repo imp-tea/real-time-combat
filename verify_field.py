@@ -13,7 +13,8 @@ from pack_field import OUTPUT, check_engine
 
 ROOT = Path(__file__).resolve().parent
 GEN3_DEFAULTS = ("gen3", "upgraded", "arenas", "regression")
-GEN3_CASES = (*GEN3_DEFAULTS, "arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "shore", "crowd", "visitors", "surfaces")
+GEN3_OPTIONAL = ("arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "shore", "crowd", "visitors", "surfaces", "attacks", "scenery")
+GEN3_CASES = (*GEN3_DEFAULTS, *GEN3_OPTIONAL)
 CASES = (*GEN3_DEFAULTS, "arena-fish", "arena-pack", "arena-double", "auto-legend", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
@@ -57,7 +58,7 @@ def verify(args):
         path = out / (name + ".log")
         with path.open("w") as log:
             run = subprocess.run([args.love.resolve(), engine], env={**env, **extra}, cwd=ROOT,
-                                 stdout=log, stderr=subprocess.STDOUT, timeout=420)
+                                 stdout=log, stderr=subprocess.STDOUT, timeout=900 if name=="attacks" else 420)
         text = path.read_text(errors="replace")
         if (run.returncode or (name != "import" and "PASS " not in text)
                 or any(e in text for e in ("Field preparation:", "Field recovery:", "Moves page:", "hot-path pcall failed", "driver error:",
@@ -146,7 +147,7 @@ if __name__ == "__main__":
     selection.add_argument("--demo", action="store_true", help="Keep a new, separate Route 1 practice profile")
     selection.add_argument("--doubles-demo", action="store_true", help="Keep a separate Route 8 practice profile")
 
-    selection.add_argument("--cases", choices=(*CASES, "arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "shore", "crowd", "visitors", "surfaces", "route-trainer"), nargs="+", default=CASES)
+    selection.add_argument("--cases", choices=(*CASES, *GEN3_OPTIONAL, "route-trainer", "forest-trainer", "gym-trainer"), nargs="+", default=CASES)
     if sys.platform != "darwin":
         parser.error("The temporary profile paths are specific to macOS.")
     args = parser.parse_args()

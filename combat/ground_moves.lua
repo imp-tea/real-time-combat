@@ -419,14 +419,9 @@ end
 -- Read from a separate copy so the wave can lift a plank, ripple water or
 -- buckle a path without ever sampling a fighter, its shadow, or the HUD.
 local waveShader,copy
-local waveSource=[[
-  extern vec2 viewport;
-  extern vec2 center;
-  extern float front;
-  extern float breadth;
-  extern float height;
-  vec4 effect(vec4 tint, Image floorTex, vec2 uv, vec2 screen) {
-    vec2 delta = uv*viewport - center;
+-- Both renderers evaluate the same wave in native map pixels.
+local waveProfile=[[
+  vec2 ridge(vec2 delta, float front, float breadth, float height) {
     float distancePx = length(delta * vec2(1.0, 1.19));
     float d = (distancePx - front) / breadth;
     // A steep leading ridge, a trough and a smaller rebound in its wake.
@@ -434,16 +429,29 @@ local waveSource=[[
     float valley = exp(-pow(abs(d+0.94),2.0)*3.6);
     float echo = exp(-pow(abs(d+1.86),2.0)*3.2);
     float lift = height * (crest - 0.52*valley + 0.40*echo);
-    vec2 edge = 0.5 / viewport;
-    vec2 sampleUV = uv + vec2(0.0, floor(lift+0.5)) / viewport;
-    vec4 tile = Texel(floorTex, clamp(sampleUV,edge,vec2(1.0)-edge));
     // Light the ridge and cast a narrow moving shadow on its downhill side.
     float slope = (d*crest - 0.66*(d+0.94)*valley + 0.46*(d+1.86)*echo);
     float light = (0.17*crest - 0.24*valley + 0.07*echo -
                    0.76*slope*delta.y/max(1.0,distancePx)) * height/7.0;
+    return vec2(floor(lift+0.5),light);
+  }
+  vec4 shadeRidge(vec4 tile,float light) {
     tile.rgb *= 1.0 + light;
     tile.rgb += vec3(0.28,0.24,0.16) * max(0.0,light) * tile.a;
     return tile;
+  }
+]]
+local waveSource=waveProfile..[[
+  extern vec2 viewport;
+  extern vec2 center;
+  extern float front;
+  extern float breadth;
+  extern float height;
+  vec4 effect(vec4 tint, Image floorTex, vec2 uv, vec2 screen) {
+    vec2 wave=ridge(uv*viewport-center,front,breadth,height);
+    vec2 edge=0.5/viewport;
+    vec2 sampleUV=uv+vec2(0.0,wave.x)/viewport;
+    return shadeRidge(Texel(floorTex,clamp(sampleUV,edge,vec2(1.0)-edge)),wave.y);
   }
 ]]
 local function ripple(x,y,front,breadth,height)
@@ -501,6 +509,7 @@ function T.floorWaves(fx,add)
       local layer=add(e.x,e.y,function(x,y)
         ripple(x,y,front,width,height)
       end,-math.huge)
+      layer.wave={profile=waveProfile,front=front,width=width,height=height}
       layer.kind='combat_ground'
       layer.fixedPriority,layer.priority,layer.subpriority=true,2,math.huge
     end

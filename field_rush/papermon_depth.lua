@@ -41,7 +41,7 @@ end
 -- tiles, is 1/(1-d*inverseDistance). Recover d at each pair of feet and
 -- each terrain vertex, including height changes on the map. Compare in
 -- the same perspective space as Papermon's light.glsl (clip scale .018).
-local source=[[
+local vertex=[[
 varying highp float tile;
 #ifdef VERTEX
 vec4 position(mat4 transform, vec4 p) {
@@ -49,6 +49,8 @@ vec4 position(mat4 transform, vec4 p) {
   return transform*vec4(p.xy,0.,1.);
 }
 #endif
+]]
+local source=vertex..[[
 #ifdef PIXEL
 extern highp Image scenery;
 extern highp vec4 lens; // height, inverse distance, tan(pitch), 2/clip scale
@@ -108,13 +110,65 @@ vec4 effect(vec4 tint, Image image, vec2 uv, vec2 pixel) {
 #endif
 ]]
 
+-- The mesh supplies native map coordinates for the ridge. Sample the
+-- finished terrain in screen space. Reject foreground geometry at BOTH
+-- ends of a displacement so a tree cannot smear onto the ground beside it.
+local waveSource=[[
+#ifdef PIXEL
+extern highp Image scenery;
+extern Image floorTex;
+extern highp vec4 lens;
+extern vec4 plane;
+extern vec3 wave;
+vec4 effect(vec4 tint, Image image, vec2 uv, vec2 pixel) {
+  vec2 crest=ridge(uv*plane.xy-plane.zw,wave.x,wave.y,wave.z);
+  if (crest.x==0. && abs(crest.y)<.001) discard;
+  highp vec2 screen=pixel/love_ScreenSize.xy;
+  highp float k=max(.25,1./(tile*lens.x)-.2*lens.y);
+  highp float limit=(1./k-1.)/lens.y;
+  if ((.5-Texel(scenery,screen).r)*lens.w>limit) discard;
+  highp vec2 sampleUV=screen+vec2(0.,crest.x*tile/16.);
+  // Moving down the screen also moves closer to the lens on level ground.
+  highp float stepDepth=crest.x/(16.*lens.z);
+  if ((.5-Texel(scenery,sampleUV).r)*lens.w>limit+stepDepth/(k*k)) sampleUV=screen;
+  return shadeRidge(Texel(floorTex,sampleUV),crest.y);
+}
+#endif
+]]
+
+function Depth:wave(canvas,mesh,plane,a)
+  if not self.active then return end
+  local wave=a.wave
+  if not self.warp then
+    self.warp=g.newShader(vertex..wave.profile..waveSource)
+    self.warp:send("floorTex",self.body)
+  end
+  local shader=self.warp
+  shader:send("scenery",self.scenery)
+  shader:send("lens",self.lens)
+  shader:send("plane",{plane.width,plane.height,a.x+8-plane.x,a.y+8-plane.y})
+  shader:send("wave",{wave.front,wave.width,wave.height})
+  g.push("all")
+  g.setColor(1,1,1,1)
+  g.setBlendMode("replace","premultiplied")
+  g.setCanvas(self.body)
+  g.draw(canvas)
+  g.setCanvas(canvas)
+  g.setShader(shader)
+  g.draw(mesh)
+  g.pop()
+  shader:send("scenery",self.body)
+end
+
 local function prepare(self,depth,clip,w,h,tall,pitch,fov)
   if depth:getFormat()~="depth24" or not depth:isReadable()
       or depth:getWidth()~=w or depth:getHeight()~=h then return end
   if not self.shader then self.shader=g.newShader(source) end
   if not self.body then self.body=g.newCanvas(w,h,{dpiscale=1}) end
   self.shader:send("scenery",depth)
-  self.shader:send("lens",{tall,2*math.tan(fov/2)/tall,math.tan(pitch),2/clip})
+  self.scenery=depth
+  self.lens={tall,2*math.tan(fov/2)/tall,math.tan(pitch),2/clip}
+  self.shader:send("lens",self.lens)
   return true
 end
 
@@ -139,11 +193,14 @@ function Depth:paint(item,v,size,hint,axis,last,trail)
 end
 
 function Depth:finish()
+  self.scenery=nil
   -- Drop the borrowed texture before Papermon can resize its field.
   if self.active then self.shader:send("scenery",self.body) end
 end
 
 function Depth:close()
+  self.scenery=nil
+  if self.warp then self.warp:release();self.warp=nil end
   if self.shader then self.shader:release();self.shader=nil end
   if self.body then self.body:release();self.body=nil end
 end

@@ -5,6 +5,8 @@
 local newDepth,flames=...
 local g=love.graphics
 local Sprites=require("src.core.game3.ow_sprites")
+local Effects=require("src.core.game3.field_effects")
+local Surf=require("src.core.game3.surf_bob")
 local Player=require("src.core.game3.player")
 local Objects=require("src.core.game3.objects")
 local Ghosts=require("src.core.game3.ghosts")
@@ -65,7 +67,7 @@ local function camera(self,s,ctx)
   blend=blend*blend*(3-2*blend)
   local height=math.max(ctx.vh,ctx.vw/aspect)/16
   return mix(Player.px/16,self.x,blend),mix(Player.py/16-.05,self.y,blend),
-    mix(height,self.tall,blend),math.rad(mix(49,46,blend)),math.rad(mix(16.18,29,blend))
+    mix(height,self.tall,blend),math.rad(mix(49,self.pitch,blend)),math.rad(mix(16.18,29,blend))
 end
 
 -- Share one map-space texture between decals, guides and particles.
@@ -164,9 +166,16 @@ end
 local function ray(self,a)
   local length=math.sqrt(a.rayX^2+a.rayY^2)
   if length<1 then return end
-  local lift=(a.footY-a.y)/16
-  local x,y,unit=self.api.project(a.x/16,a.footY/16,lift)
-  local u,v,last=self.api.project((a.x+a.rayX)/16,(a.footY+a.rayY)/16,lift)
+  local function endpoint(px,py,feet)
+    local lift=(feet-py)/16
+    if not a.endFoot then return self.api.project(px/16,feet/16,lift) end
+    -- Tethers attach to upright sprites. The emitter offset keeps its
+    -- full height even when the camera looks almost straight down.
+    local u,v,size=self.api.project(px/16,feet/16)
+    return u,v-lift*size,size
+  end
+  local x,y,unit=endpoint(a.x,a.y,a.footY)
+  local u,v,last=endpoint(a.x+a.rayX,a.y+a.rayY,a.endFoot or a.footY+a.rayY)
   local dx,dy=(u-x)*self.width,(v-y)*self.height
   local span=dx*dx+dy*dy
   if span<1 then return end
@@ -312,9 +321,16 @@ local function upright(self,a)
     elseif a.draw then
       a:draw(a.x+8,foot+8)
     else
-      g.setColor(.07,.11,.12,.32)
-      g.ellipse("fill",0,0,6,2)
-      Sprites.draw(a.graphicsId,-8,-16,0,0,a.facing,a.walkPhase,a.stepFlip,a.pose)
+      local dx,dy=a.fishX or 0,a.fishY or 0
+      if a.surfing then
+        local step=Effects._surfBob and Surf.animCmdIndex(Effects._surfBob) or 0
+        Effects.drawSurfBlob(-16,-24+Effects.surfBlobY2(),a.facing,step)
+        dy=dy+Effects.surfPlayerY2()
+      else
+        g.setColor(.07,.11,.12,.32)
+        g.ellipse("fill",0,0,6,2)
+      end
+      Sprites.draw(a.graphicsId,dx-8,dy-16,0,0,a.facing,a.walkPhase,a.stepFlip,a.fishing and a or a.pose)
     end
   end
   g.pop()
@@ -374,7 +390,7 @@ function Paper:draw(s,ctx)
   g.setBlendMode("alpha","alphamultiply")
   local stage=s.ground
   local list={{kind="player",i=1,x=Player.px,y=Player.py,
-    graphicsId=Sprites.playerGraphicsId(s.game,{}),facing=Player.facing,walkPhase=0}}
+    surfing=stage.surfing,graphicsId=Sprites.playerGraphicsId(s.game,{surfing=stage.surfing}),facing=Player.facing,walkPhase=0}}
   local function trainer(body)
     local npc,i=body.npc,#list+1
     list[i]={kind="npc",i=i,eventObject=npc,x=npc.px,y=npc.py,
@@ -418,14 +434,15 @@ function Paper:draw(s,ctx)
   end
   s.frame.collectActors(list,project,drop,fire)
   local floor,guides,figures,over,weather={},{},{},{}
-  local rings={}
+  local rings,waves={},{}
   local back,front={},{}
   for _,a in ipairs(list) do
     if a.kind=="attack_indicator" or a.kind=="aim_indicator" then
       guides[#guides+1]=a
-    elseif a.rayX and a.kind=="combat_vfx" then
+    elseif a.footY and a.kind=="combat_vfx" then
       local pass=(a.subpriority or 0)>=512 and back or front
       pass[#pass+1]=a
+    elseif a.wave then waves[#waves+1]=a
     elseif a.kind=="combat_ground" and a.plume then
       rings[#rings+1]=a.plume
     elseif a.kind=="combat_ground"
@@ -438,6 +455,7 @@ function Paper:draw(s,ctx)
   -- Lift decals slightly above the surface and allow sparks to clear
   -- short grass. Keep aiming cues readable under a canopy.
   plane(self,floor,.2)
+  for _,a in ipairs(waves) do self.depth:wave(self.canvas,self.mesh,self.plane,a) end
   rectangles(self,fires)
   for _,ring in ipairs(rings) do flames(self,stage,ring) end
   plane(self,guides)
@@ -465,7 +483,7 @@ function Paper:draw(s,ctx)
     weather:draw(weather.x+8,weather.y+8)
     g.pop()
   end
-  if s.frame.fieldEffect then s.frame.fieldEffect(w,h,false,s.frame.fieldEffectState) end
+  if s.frame.fieldEffect then s.frame.fieldEffect(w,h,false,s.frame.fieldEffectState,h/(16*tall)) end
   return self.canvas
 end
 
@@ -480,6 +498,6 @@ function Paper:close()
   if self.canvas then self.canvas:release();self.canvas=nil end
 end
 
-return function(api,version,mod)
-  return setmetatable({api=api,mod=mod,depth=newDepth(version),fire={},seen={},people={}},Paper)
+return function(api,version,mod,pitch)
+  return setmetatable({api=api,mod=mod,pitch=pitch,depth=newDepth(version),fire={},seen={},people={}},Paper)
 end

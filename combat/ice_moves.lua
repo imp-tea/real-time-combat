@@ -35,6 +35,7 @@ local function layer(add,x,y,back,paint)
   end)
   e.kind="combat_vfx"
   e.fixedPriority,e.priority,e.subpriority=true,2,back and 512 or 1
+  return e
 end
 local function save(s,kind,name,x,y,life)
   local e={kind=kind,name=name,x=x,y=y,age=0,life=life}
@@ -297,7 +298,7 @@ end
 -- Hail belongs to the active weather, not a local rain of sprites around
 -- the caster. The pellets rebound once and split into small chips.
 local function hail(s,add,weather)
-  local w,cam=s.world,s.paintCamera and s.paintCamera.plane or s.fieldCanvas
+  local w,cam=s.world,s.fieldCanvas
   local left,top,width,height=0,0,w.w,w.h
   if cam then
     left,top=cam.x-s.ground.ox,cam.y-s.ground.oy
@@ -305,7 +306,7 @@ local function hail(s,add,weather)
   end
   local t=weather.duration-weather.remaining
   local a=unit(t*6)*unit(weather.remaining*3)
-  layer(add,left,top,true,function()
+  local pellets=layer(add,left,top,true,function()
     color(night,.13*a);g.rectangle("fill",0,0,width,height)
     for i=1,48 do
       local f=(t*(1.1+i%3*.3)+i*i*.613)%1
@@ -323,6 +324,11 @@ local function hail(s,add,weather)
       end
     end
   end)
+  -- Spread the fixed pellet count over the viewport like rain. The 3D
+  -- terrain texture includes many tiles outside the visible field.
+  if s.paintCamera and s.paintCamera.paper then
+    pellets.kind,pellets.weather="weather",true
+  end
 end
 
 -- Sheer Cold paints the target selected by the strike solver. All six

@@ -14,7 +14,8 @@ return function(game)
   local shotName=assert(os.getenv("RTB_CASE"))
   local mode=shotName
   local routeTrainer=mode=="route-trainer"
-  if routeTrainer then mode="trainer" end
+  local paperTrainer=mode=="forest-trainer" or mode=="gym-trainer"
+  if routeTrainer or paperTrainer then mode=mode=="gym-trainer" and "boss" or "trainer" end
   local forceArena=mode:match("^arena%-(.+)")
   local autoLegend=mode=="auto-legend"
   mode=forceArena or autoLegend and "legend" or mode
@@ -43,7 +44,7 @@ return function(game)
   U.wait(240)
   local session = assert(game.session)
   -- Automatic chooses an arena for the point-blank Route 16 opening.
-  if forceArena or routeTrainer or (mode=="route16" and game.mods.exports.papermon)
+  if forceArena or routeTrainer or paperTrainer or (mode=="route16" and game.mods.exports.papermon)
       or mode=="legend" and not autoLegend then
     session.modData.field_rush=session.modData.field_rush or {}
     session.modData.field_rush.arenaMode=forceArena and "always" or "field"
@@ -822,7 +823,7 @@ return function(game)
     U.tap(game,"select")
   end
   assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName..".png"))
-  if paperPair then assert(s.paintCamera.paper,"lost 3D view during send-outs") end
+  if paperPair or paperTrainer then assert(s.paintCamera.paper,"lost 3D view during send-outs") end
   local function resolveKO()
     U.wait(10)
     local clock=s.world.time

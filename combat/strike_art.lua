@@ -102,5 +102,6 @@ local function layer(add,x,y,back,paint)
   end)
   e.kind="combat_vfx"
   e.fixedPriority,e.priority,e.subpriority=true,2,back and 512 or 1
+  return e
 end
 return {layer=layer,unit=unit,out=out,angle=angle,tint=tint,oval=oval,glint=glint,stroke=stroke,arc=arc,rays=rays}
