@@ -1,17 +1,19 @@
 """Exercise the packaged Real Time Combat ZIP in fresh, isolated Gen 3 profiles on macOS."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import uuid
+from zipfile import ZipFile
 
 from pack_field import OUTPUT, check_engine
 
 ROOT = Path(__file__).resolve().parent
 GEN3_DEFAULTS = ("gen3", "upgraded", "arenas", "regression")
-GEN3_CASES = (*GEN3_DEFAULTS, "arena-survey")
+GEN3_CASES = (*GEN3_DEFAULTS, "arena-survey", "compatibility")
 CASES = (*GEN3_DEFAULTS, "arena-fish", "arena-pack", "arena-double", "auto-legend", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
@@ -25,6 +27,13 @@ LOVE = Path.home() / "Library/Application Support/LOVE"
 def verify(args):
     engine = args.engine.resolve(strict=True)
     check_engine(engine)
+    companions = {}
+    for archive in args.with_mod or ():
+        with ZipFile(archive) as package:
+            mod_id = json.loads(package.read("manifest.json"))["id"]
+        if mod_id == "field_rush" or mod_id in companions:
+            raise ValueError(f"Duplicate mod ID: {mod_id}")
+        companions[mod_id] = str(archive.resolve())
     identity = "rtb-test-" + uuid.uuid4().hex
     temp = LOVE / identity
     keep = args.demo or args.doubles_demo
@@ -85,6 +94,10 @@ def verify(args):
             if "win" not in cases:
                 cases.insert(0, "win")
         env["RTB_WARM"] = "1"
+        if companions:
+            launch("companions", POKEPORT_DRIVER=str(ROOT/"tests/install.lua"),
+                   RTB_COMPANIONS=json.dumps(companions, ensure_ascii=False))
+            env["RTB_EXPECT"] = ",".join(companions)
         for save, reload in (("passive", "reload"), ("tm", "tm-reload")):
             if reload in cases and save not in cases[:cases.index(reload)]:
                 cases.insert(cases.index(reload), save)
@@ -124,6 +137,8 @@ if __name__ == "__main__":
     parser.add_argument("--upgrade-from", type=Path, help="Also migrate a save from the v0.9.0 ZIP")
     parser.add_argument("--out", type=Path, help="Folder for test logs and screenshots")
     parser.add_argument("--with-mew", action="store_true", help="Also enable the stock Mew Starter example")
+    parser.add_argument("--with-mod", type=Path, action="append", metavar="ZIP",
+                        help="Install another release ZIP for gameplay tests (repeatable). Defaults to the compatibility case.")
     parser.add_argument("--keep-going", action="store_true", help="Run remaining cases after a test failure")
     parser.add_argument("--game", choices=("firered", "leafgreen", "ruby", "sapphire", "emerald"), default="firered")
     parser.add_argument("--rom", type=Path, required=True)
@@ -131,10 +146,14 @@ if __name__ == "__main__":
     selection.add_argument("--demo", action="store_true", help="Keep a new, separate Route 1 practice profile")
     selection.add_argument("--doubles-demo", action="store_true", help="Keep a separate Route 8 practice profile")
 
-    selection.add_argument("--cases", choices=(*CASES, "arena-survey"), nargs="+", default=CASES)
+    selection.add_argument("--cases", choices=(*CASES, "arena-survey", "compatibility"), nargs="+", default=CASES)
     if sys.platform != "darwin":
         parser.error("The temporary profile paths are specific to macOS.")
     args = parser.parse_args()
+    if args.with_mod and (args.demo or args.doubles_demo):
+        parser.error("Companion tests use disposable profiles only.")
+    if args.with_mod and args.cases == CASES:
+        args.cases = ["compatibility"]
     if args.upgrade_from and not args.reference:
         parser.error("--upgrade-from requires --reference with v0.9.0 data")
     if args.game != "firered":

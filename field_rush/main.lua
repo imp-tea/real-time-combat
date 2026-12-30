@@ -36,6 +36,7 @@ return function(mod)
   local screen = "FieldRushBattle"
   local Summary=require("src.ui.game3.summary_menu")
   local profile=load("profile.lua",mod,load)
+  local Compat=load("compatibility.lua")
   local engine, active, adapter
   local function runtime()
     engine=engine or load("battle_adapter.lua",mod,load,profile,data)
@@ -142,7 +143,7 @@ return function(mod)
       if active and active.session==g.session then return nil,"field battle active" end
       -- The engine also infers Safari battles from a paid visit. Leave
       -- the bridge, native transition and result callback intact in that case.
-      if not eligible(opts,foe) or not g.session or battle.isActive()
+      if not eligible(opts,foe) or not g.session or battle.isActive() or Compat.nativeWild(g.mods.exports,opts)
           or (g.session.safari and (g.session.safari.active or Safari.isActive(g.session))) then
         return original(owner,g,foe,opts)
       end
@@ -185,7 +186,7 @@ return function(mod)
           if g.session==o.session and pending==bridge._finish then
             if s.roamer then s.writeRoamer(foe) end
             mod.exports.result=result
-            o.onDone(result)
+            Compat.notify(s,"battle.ended",o.onDone,result)
           end
         end
         -- An update or drawing failure must not leave a suspended script.
@@ -218,6 +219,7 @@ return function(mod)
           end)
         end
         s:attach()
+        Compat.attach(s)
         active=s
         mod.exports.active=s
         mod.exports.result=nil
@@ -225,12 +227,13 @@ return function(mod)
           s:close();active,mod.exports.active=nil,nil
           return native(o)
         end
-        -- The R/S first-battle callback resets encounter and poison counters
-        -- and records the battle. A later native recovery must not repeat it.
-        if s.birch and o.onStarted then
+        -- Confirm only after the modal opens. Vivid Worlds uses this event
+        -- to distinguish a win from a refused encounter. Recovery must not
+        -- repeat the notification or the R/S start bookkeeping.
+        if o.onStarted then
           local started=o.onStarted
           o.onStarted=nil
-          started()
+          Compat.notify(s,"battle.started",started)
         end
         return true
       end

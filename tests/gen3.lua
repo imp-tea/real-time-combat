@@ -30,6 +30,9 @@ return function(game)
   Player.targetX,Player.targetY,Player.facing=x,y,"right"
   U.wait(90)
   print("Map",profile.id,session.map,Player.cellX,Player.cellY)
+  if os.getenv("RTB_CASE")=="compatibility" then
+    return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","compatibility.lua"))(game,U,profile,out)
+  end
   local function tap(key)
     game:keypressed(key);U.wait(3);game:keyreleased(key);U.wait(3)
   end

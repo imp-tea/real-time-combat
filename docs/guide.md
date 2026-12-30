@@ -199,7 +199,7 @@ The TM Case previews **STA** for stamina, **CD** for cooldown in seconds and **R
 
 | Source | Rule |
 | --- | --- |
-| TM | A successful new lesson consumes one copy. A duplicate, incompatible recipient or missing item leaves the Bag unchanged. Reassigning a known move is free. |
+| TM | A successful new lesson consumes one copy by default. The development build respects reusable TMs in [QoL Suite and QoL Comp](mod-compatibility.md#which-qol). A duplicate, incompatible recipient or missing item leaves the Bag unchanged. Reassigning a known move is free. |
 | HM | The item is reusable. A supported HM such as Cut remains available on the map even if the Pokémon has four other native moves and four other combat buttons. Badge and story checks still apply. |
 | Tutor | A compatible lesson unlocks the move permanently for that individual. The 15 ordinary tutors use FireRed's one-time scripts. At Cape Brink, lead with a Venusaur, Charizard or Blastoise at 255 friendship for Frenzy Plant, Blast Burn or Hydro Cannon. Each has a separate reward flag. |
 | Rare Candy | New techniques are offered after stat growth. Native level-up and evolution prompts can follow. |
@@ -329,7 +329,8 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 
 * Link battles, external partner battles, Poké Dude demonstrations and unsupported battle types stay native. Unsupported parties or maps without room can fall back too.
 * FireRed owns quest progression, native prizes and the fishing bite sequence. Selected NPC lines, tips, badge explanations and PP prompts match the field rules. The mod excludes conversion-specific dialogue about flight, party-wide EXP sharing, altered trade evolutions and randomized teams.
-* FireRed controls the outer story timing, Pokédex registration, naming and evolution scenes. A fight with no reliable sprite match can use a roster announcement without a visible thrower. Kanto Rush’s custom map layouts and story edits are outside this mod. Use the default flat renderer. Papermon HD-2D can clip fighters. Use **F7** while exploring to select **OFF** before an encounter.
+* FireRed controls the outer story timing, Pokédex registration, naming and evolution scenes. A fight with no reliable sprite match can use a roster announcement without a visible thrower. Kanto Rush’s custom map layouts and story edits are outside this mod.
+* With the **1.0.0 release**, select **OFF** with **F7** in Papermon before an encounter to prevent clipping. The development build switches to 2D for RTC fights automatically. See [mod compatibility](mod-compatibility.md) for the renderer limits, special encounter rules and menu workarounds.
 * Playback continuity depends on FireRed’s native music source. An alternate soundtrack without a compatible player can restart the track. Other mods that replace the audio player or Summary screen could conflict with these temporary changes.
 * The map graph comes from stock connections. The tests cover a small sample of routes, interiors, elevations and scripted trainer positions. The original trainer remains on the encounter map even if combat scrolls far away.
 * The mod cannot reconstruct old moves already deleted before installation. Turn-based ball bonuses use elapsed combat time. The AI tests cover specific decisions and do not establish equivalent difficulty across matchups.

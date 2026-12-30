@@ -92,6 +92,14 @@ end
 -- registrations stay local. No private hooks are added to the host.
 local handlers={}
 local adapter={cost=B.cost}
+-- These mods normally preserve a TM inside the stock party menu. Our
+-- lesson bypasses that menu, so check the live option at the same point.
+function adapter.keepTms()
+  local suite=mod.find("frlg-qol-suite")
+  if suite and suite.exports.find and suite.exports.find("frlg_qol_reusable_tms") then return true end
+  local comp=mod.find("qol_comp")
+  return comp and comp.exports.option and comp.exports.option("keep_tms")==true
+end
 function adapter.available(session,m)return Loadout.available(remember(session,m),m)end
 function adapter.taughtMachines(session,m)
   return Loadout.taughtMachines({modData=data(session)},m)

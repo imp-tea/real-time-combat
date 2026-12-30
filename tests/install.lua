@@ -3,6 +3,16 @@ return function()
   local launcher = require("src.mods.LauncherMods")
   local id = os.getenv("RTB_MOD") or "field_rush"
   local version = assert(os.getenv("POKEPORT_VERSION"))
+  local companions=os.getenv("RTB_COMPANIONS")
+  if companions then
+    local packages=require("src.link.Json").decode(companions)
+    for name,path in pairs(packages) do
+      assert(launcher.installZip(path,{expectId=name}))
+    end
+    for name in pairs(packages) do assert(launcher.setEnabled(name,true,version)) end
+    print("PASS installed companions")
+    return
+  end
   local ok, result = launcher.installZip(assert(os.getenv("RTB_ZIP")), { expectId = id, replace = true })
   assert(ok, result)
   assert(result == id)

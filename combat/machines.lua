@@ -114,7 +114,7 @@ return function(mod,lib,loadout,nativeMove,usingKeys,rewards,installItemText,sum
       return {ok=false,kind="unsupported",text=box("That move can't be learned right now.")}
     end
     if not nativeKnown then
-      if not Items.isHm(id) then Bag.remove(bag,id,1) end
+      if not Items.isHm(id) and not loadout.keepTms() then Bag.remove(bag,id,1) end
       Pokemon.adjustFriendship(mon,Pokemon.FRIENDSHIP_EVENT_LEARN_TMHM,
         {mapSec=Pokemon.currentMapSec(session)})
       require("src.core.game3.quest_log_recorder").event(session,Items.isHm(id) and "MonLearnedMoveFromHM" or "MonLearnedMoveFromTM",
