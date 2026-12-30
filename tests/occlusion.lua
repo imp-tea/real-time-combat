@@ -13,15 +13,28 @@ return function(game,U,out)
   assert((bridge or session.map=="FR_ROUTE_1" or session.map=="FR_ROUTE_8") and pipeline=="papermon:hd")
   -- Exercise cleanup even when a view throws before it can return a canvas.
   local newDepth=assert(love.filesystem.load("mods/field_rush/papermon_depth.lua"))()
-  local observer=newDepth("1.14.1")
-  local function fail() error("failed battle draw") end
-  assert(not pcall(observer.view,observer,{draw=fail}) and g.setCanvas==bind)
+  for _,version in ipairs({"1.14.1","1.14.2","1.15.0","1.15.1","1.15.2"}) do
+    local observer=newDepth(version)
+    local observed=false
+    local function fail()
+      observed=g.setCanvas~=bind
+      error("failed battle draw")
+    end
+    assert(not pcall(observer.view,observer,{draw=fail}) and observed and g.setCanvas==bind,version)
+  end
   local future=newDepth("unknown")
   local image,extra=future:view({draw=function()
     assert(g.setCanvas==bind)
     return "colour","additional result"
   end})
   assert(image=="colour" and extra==nil)
+  -- A future version with the optional accessor must work immediately,
+  -- even when its internal renderer has never been inspected by RTC.
+  local colour,texture,scale=future:view({
+    draw=function() assert(g.setCanvas==bind);return "scene" end,
+    depth=function() return "texture",.021 end,
+  })
+  assert(colour=="scene" and texture=="texture" and scale==.021)
   local original=api.draw
   api.draw=function(...)
     if api.depth then assert(g.setCanvas==bind,"observed a view with a depth accessor") end

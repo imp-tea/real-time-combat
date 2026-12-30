@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 GEN3_DEFAULTS = ("gen3", "upgraded", "arenas", "regression")
 GEN3_OPTIONAL = ("arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "shore", "crowd", "visitors", "surfaces", "attacks", "scenery", "indoors", "headquarters")
 GEN3_CASES = (*GEN3_DEFAULTS, *GEN3_OPTIONAL)
-KANTO_FIELDS = ("atlas", "islands")
+KANTO_FIELDS = ("atlas", "islands", "moves3d")
 CASES = (*GEN3_DEFAULTS, "arena-fish", "arena-pack", "arena-double", "auto-legend", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
@@ -59,7 +59,7 @@ def verify(args):
         path = out / (name + ".log")
         with path.open("w") as log:
             run = subprocess.run([args.love.resolve(), engine], env={**env, **extra}, cwd=ROOT,
-                                 stdout=log, stderr=subprocess.STDOUT, timeout=1200 if name in ("attacks", "atlas") else 420)
+                                 stdout=log, stderr=subprocess.STDOUT, timeout=1200 if name in ("attacks", "atlas", "moves3d") else 420)
         text = path.read_text(errors="replace")
         if (run.returncode or (name != "import" and "PASS " not in text)
                 or any(e in text for e in ("Field preparation:", "Field recovery:", "Moves page:", "hot-path pcall failed", "driver error:",

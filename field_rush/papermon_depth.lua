@@ -1,4 +1,4 @@
--- Battle Views v1 returns colour only. Papermon 1.14.1 and 1.14.2 also
+-- Battle Views v1 returns colour only. The reviewed Papermon builds also
 -- bind a readable depth24 canvas to the map before applying their lens.
 -- Observe that one synchronous draw. Never bind, clear or own its depth.
 local mod=...
@@ -205,6 +205,13 @@ function Depth:close()
   if self.body then self.body:release();self.body=nil end
 end
 
+-- The clip multiplier is private to light.glsl. Keep the observer
+-- limited to builds with a verified projection and depth attachment.
+-- An exported depth() works independently of this list.
+local observed={
+  ["1.14.1"]=true,["1.14.2"]=true,
+  ["1.15.0"]=true,["1.15.1"]=true,["1.15.2"]=true,
+}
 return function(version)
-  return setmetatable({observe=version=="1.14.1" or version=="1.14.2"},Depth)
+  return setmetatable({observe=observed[version]},Depth)
 end

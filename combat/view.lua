@@ -1029,7 +1029,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       local tx,ty=x+link.dx*link.length,y+link.dy*link.length
       if link.target then tx,ty=link.target.x+link.target.hurtX,link.target.y+link.target.hurtY end
       if (link.kind~='drain' or link.target) and not (fx and link.kind=='aurora') then
-        add(x,y,function(px,py)
+        local tether=add(x,y,function(px,py)
           local dx,dy=tx-x,ty-y
           if link.kind=='aurora' and link.sector and math.abs(link.delta or 0)>1e-6 then
             for i=2,#link.sector do
@@ -1045,6 +1045,13 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             for i=0,3 do local t=(w.time*1.5+i/4)%1;g.circle('fill',px+dx*(1-t),py+dy*(1-t),1.5)end
           end
         end)
+        if project then
+          -- Mega Drain connects two moving, upright sprites. Project their
+          -- feet separately so the stream follows either end up a slope.
+          tether.footY=tether.y-a.emitterY
+          tether.rayX,tether.rayY=tx-x,ty-y
+          if link.target then tether.endFoot=tether.footY+link.target.y-a.y end
+        end
       end
     end
     if not fx then
@@ -1077,7 +1084,17 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     end
     for _,field in ipairs(w.electric or {}) do
       local draw=fx and electricMoves.draw or electric.draw
-      add(field.x,field.y,function(x,y) draw(field,x,y) end)
+      local part=add(field.x,field.y,function(x,y) draw(field,x,y) end)
+      if project then
+        if field.kind=="bolt" then
+          part.footY=part.y-field.owner.emitterY
+          part.rayX,part.rayY=field.dx*field.reach,field.dy*field.reach
+        else
+          -- Thunder Wave is a widening arc. Follow the surface across
+          -- its entire width instead of using the depth of its origin.
+          part.onTerrain=true
+        end
+      end
     end
     for _,beam in ipairs(w.beams) do
       local first=#list+1

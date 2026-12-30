@@ -152,7 +152,7 @@ local function aurora(link,add)
   local a=link.owner
   local x,y=a.x+a.emitterX,a.y+a.emitterY
   local t=link.cast.age
-  layer(add,x,y,link.dy<-.1,function()
+  local beam=layer(add,x,y,link.dy<-.1,function()
     -- The simulation clips the entire swept sector against cover.
     local points=link.sector
     if points and abs(link.delta or 0)>1e-6 then
@@ -167,6 +167,9 @@ local function aurora(link,add)
     ray(link.length-start,0,nil,t,1,true)
     prism(7+sin(t*30),t*8,1)
   end)
+  -- This channel lives in w.links, outside the ordinary beam pass.
+  beam.footY=beam.y-a.emitterY
+  beam.rayX,beam.rayY=link.dx*link.length,link.dy*link.length
 end
 function T.beam(s,b,add)
   if move(b.key)~="ICE_BEAM" then return false end
