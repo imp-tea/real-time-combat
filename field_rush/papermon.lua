@@ -6,6 +6,9 @@ local newDepth,flames=...
 local g=love.graphics
 local Sprites=require("src.core.game3.ow_sprites")
 local Player=require("src.core.game3.player")
+local Objects=require("src.core.game3.objects")
+local Ghosts=require("src.core.game3.ghosts")
+local Script=require("src.core.game3.scripting.space")
 local Paper={}
 Paper.__index=Paper
 
@@ -192,6 +195,46 @@ local function obstacle(self,a,v,unit)
   if self.depth.active then self.depth:paint(self.cover,v,unit,0) else g.draw(self.cover) end
 end
 
+-- Freeze each map's native poses as its collision becomes available.
+-- Keep one sprite per object even when a step reserves two tiles.
+local function bystanders(self,stage,list)
+  for i,p in ipairs(stage.tiles) do
+    if not p.cover and not self.seen[p] then
+      self.seen[p]=true
+      local objects=i==1 and Objects.forDraw() or Ghosts.forDraw(p.id)
+      for _,npc in ipairs(objects or {}) do
+        if not (stage.rival and npc==stage.rival.npc or stage.partner and npc==stage.partner.npc) then
+          local gid=npc.graphicsId or npc.def and Script.resolveObjectGraphicsId(npc.def)
+          if gid then
+            local bow=npc.bowFrames or 0
+            self.people[#self.people+1]={kind="npc",eventObject=npc,graphicsId=gid,
+              x=p.ox*16+(npc.px or npc.cellX*16)+(npc.raiseX or 0),
+              y=p.oy*16+(npc.py or npc.cellY*16)+(npc.raiseY or 0),
+              facing=npc.facing,walkPhase=Objects.walkPhase(npc),stepFlip=npc.stepFlip,
+              pose={frame=npc.customFrame,alpha=Objects.fadeAlpha(npc),bow=npc.raiseHand or bow>8 and bow<=40}}
+          end
+        end
+      end
+    end
+  end
+  -- Avoid streaming distant sprites. Near the screen edge, check the
+  -- actual sprite bounds before spending a depth pass on a figure.
+  for _,a in ipairs(self.people) do
+    local u,v,size=self.api.project(a.x/16,a.y/16)
+    local width=size*self.height/self.width
+    local nearby=math.abs(u-.5)<=.5+4*width and math.abs(v-.5)<=.5+4*size
+    local spr=nearby and Sprites.getDraw(a.graphicsId)
+    if spr then
+      local dx=(spr.width/2+math.abs(spr.drawOffX or 0))*width/16
+      local feet=v+(spr.drawOffY or 0)*size/16
+      if u>=-dx and u<=1+dx and feet>=0 and feet<=1+spr.height*size/16 then
+        a.i=#list+1
+        list[a.i]=a
+      end
+    end
+  end
+end
+
 local function upright(self,a)
   local foot=a.footY or a.y
   local u,v,unit=self.api.project(a.x/16,foot/16)
@@ -218,7 +261,7 @@ local function upright(self,a)
     else
       g.setColor(.07,.11,.12,.32)
       g.ellipse("fill",0,0,6,2)
-      Sprites.draw(a.graphicsId,-8,-16,0,0,a.facing,a.walkPhase,a.stepFlip)
+      Sprites.draw(a.graphicsId,-8,-16,0,0,a.facing,a.walkPhase,a.stepFlip,a.pose)
     end
   end
   g.pop()
@@ -286,6 +329,7 @@ function Paper:draw(s,ctx)
   end
   if stage.rival then trainer(stage.rival) end
   if stage.partner then trainer(stage.partner) end
+  bystanders(self,stage,list)
   local function project(px,py,screenY)
     local x,y=(px+stage.ox-8)/16,(py+stage.oy-8)/16
     local u,v,size=self.api.project(x,y)
@@ -383,5 +427,5 @@ function Paper:close()
 end
 
 return function(api,version)
-  return setmetatable({api=api,depth=newDepth(version),fire={}},Paper)
+  return setmetatable({api=api,depth=newDepth(version),fire={},seen={},people={}},Paper)
 end

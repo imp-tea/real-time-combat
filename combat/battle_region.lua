@@ -140,6 +140,7 @@ function Region:approach(stage,w)
           a.x<=r.x+r.w+192 and a.y<=r.y+r.h+192 then
         for j,wall in ipairs(w.walls) do if wall==r then table.remove(w.walls,j);break end end
         loadFloor(p,stage,w,self.elevation)
+        p.cover=nil
         table.remove(self.pending,i)
         break
       end

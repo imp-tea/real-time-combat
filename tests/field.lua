@@ -1295,7 +1295,21 @@ return function(game)
       c.x,c.y=a[1].x-6*16,a[1].y
       d.x,d.y=a[2].x+6*16,a[2].y+16
       s.age=age+2
+      -- The same twins are bystanders in the wild Route 8 fixture.
+      -- Here each one should appear exactly once, as a trainer.
+      local collect=s.frame.collectActors
+      local seen={}
+      s.frame.collectActors=function(list,...)
+        seen={}
+        for _,part in ipairs(list) do
+          local npc=part.eventObject
+          if npc then seen[npc]=(seen[npc] or 0)+1 end
+        end
+        return collect(list,...)
+      end
       assert(U.still(game,os.getenv("RTB_OUT").."/double-spread.png"))
+      s.frame.collectActors=collect
+      assert(seen[s.ground.rival.npc]==1 and seen[s.ground.partner.npc]==1,"duplicate or missing trainer")
       assert(s.paintCamera.tall>before+1,"second pair ignored")
       framed()
       c.x,c.y=a[1].x-3*16,a[1].y-2*16
