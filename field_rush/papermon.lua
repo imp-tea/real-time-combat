@@ -2,6 +2,7 @@
 -- the exact projection of a cell's feet and the scale at that depth.
 -- Keep all positions in RTC pixels until draw time. No simulation or
 -- player coordinates are changed by this camera.
+local newDepth=...
 local g=love.graphics
 local Sprites=require("src.core.game3.ow_sprites")
 local Player=require("src.core.game3.player")
@@ -47,7 +48,9 @@ local function grid(self,cols,rows)
   local layer=g.newCanvas(cols*16,rows*16,{dpiscale=1})
   self.layer=layer
   layer:setFilter("nearest","nearest")
-  local mesh=g.newMesh((cols+1)*(rows+1),"triangles","stream")
+  -- The third component carries projected tile size for depth testing.
+  local format={{"VertexPosition","float",3},{"VertexTexCoord","float",2}}
+  local mesh=g.newMesh(format,(cols+1)*(rows+1),"triangles","stream")
   self.mesh=mesh
   local indices={}
   for j=0,rows-1 do
@@ -75,14 +78,14 @@ local function projectGrid(self,x,y,tall,pitch,fov)
   local n=1
   for j=0,self.rows do
     for i=0,self.cols do
-      local u,v=self.api.project(left+i,top+j)
-      self.mesh:setVertex(n,u*self.width,v*self.height,i/self.cols,j/self.rows)
+      local u,v,unit=self.api.project(left+i,top+j)
+      self.mesh:setVertex(n,u*self.width,v*self.height,unit,i/self.cols,j/self.rows)
       n=n+1
     end
   end
 end
 
-local function plane(self,list)
+local function plane(self,list,bias)
   if #list==0 then return end
   g.setCanvas(self.layer)
   g.clear(0,0,0,0)
@@ -91,7 +94,7 @@ local function plane(self,list)
   g.setCanvas(self.canvas)
   g.setColor(1,1,1,1)
   g.setBlendMode("alpha","premultiplied")
-  g.draw(self.mesh)
+  if bias and self.depth.active then self.depth:paint(self.mesh,0,0,bias) else g.draw(self.mesh) end
   g.setBlendMode("alpha","alphamultiply")
 end
 
@@ -104,7 +107,15 @@ end
 local function upright(self,a)
   local u,v,unit=self.api.project(a.x/16,a.y/16)
   local scale=unit*self.height/16
+  local depth=self.depth
+  -- Compose the entire pose first so hit tints, status effects and
+  -- shadows keep their own shaders. Labels stay above the scenery.
+  local masked=depth.active and (a.combatant or not a.draw)
   g.push("all")
+  if masked then
+    g.setCanvas(depth.body)
+    g.clear(0,0,0,0)
+  end
   g.translate(u*self.width,v*self.height)
   g.scale(scale)
   g.setColor(1,1,1,1)
@@ -116,11 +127,16 @@ local function upright(self,a)
     Sprites.draw(a.graphicsId,-8,-16,0,0,a.facing,a.walkPhase,a.stepFlip)
   end
   g.pop()
+  if masked then
+    g.setBlendMode("alpha","premultiplied")
+    depth:paint(depth.body,v,unit,a.combatant and .36 or 0)
+    g.setBlendMode("alpha","alphamultiply")
+  end
 end
 
 function Paper:draw(s,ctx)
   local x,y,tall,pitch,fov=camera(self,s,ctx)
-  local scene=self.api.draw(x,y,tall,pitch,fov)
+  local scene,depth,clip=self.depth:view(self.api,x,y,tall,pitch,fov)
   if not scene then return end
   local w,h=scene:getDimensions()
   if not self.canvas or self.width~=w or self.height~=h then
@@ -128,6 +144,7 @@ function Paper:draw(s,ctx)
     self.width,self.height=w,h
     self.canvas=g.newCanvas(w,h,{dpiscale=1})
   end
+  self.depth:begin(depth,clip,w,h,tall,pitch,fov)
   g.setCanvas(self.canvas)
   g.origin()
   g.setShader()
@@ -151,21 +168,27 @@ function Paper:draw(s,ctx)
     return u*w,v*h,size*h/16
   end
   projectGrid(self,x,y,tall,pitch,fov)
-  s.paintCamera={paper=true,x=x,y=y,width=w,height=h,tall=tall,plane=self.plane}
+  s.paintCamera={paper=true,depth=self.depth.active,x=x,y=y,width=w,height=h,tall=tall,plane=self.plane}
   s.frame.collectActors(list,project)
-  local floor,figures,over,weather={},{},{}
+  local floor,guides,figures,over,weather={},{},{},{}
   for _,a in ipairs(list) do
-    if a.kind=="combat_ground" or a.kind=="attack_indicator" or a.kind=="aim_indicator"
+    if a.kind=="attack_indicator" or a.kind=="aim_indicator" then
+      guides[#guides+1]=a
+    elseif a.kind=="combat_ground"
         or a.kind=="combat_vfx" and (a.subpriority or 0)>=512 then
       floor[#floor+1]=a
     elseif a.kind=="combat_vfx" then over[#over+1]=a
     elseif a.weather then weather=a
     else figures[#figures+1]=a end
   end
-  plane(self,floor)
+  -- Lift decals slightly above the surface and allow sparks to clear
+  -- short grass. Keep aiming cues readable under a canopy.
+  plane(self,floor,.2)
+  plane(self,guides)
   table.sort(figures,behind)
   for _,a in ipairs(figures) do upright(self,a) end
-  plane(self,over)
+  plane(self,over,.8)
+  self.depth:finish()
   if weather then
     g.push("all")
     g.scale(w/s.fieldCanvas.width,h/s.fieldCanvas.height)
@@ -178,11 +201,12 @@ end
 
 function Paper:close()
   self.projection=nil
+  self.depth:close()
   if self.mesh then self.mesh:release();self.mesh=nil end
   if self.layer then self.layer:release();self.layer=nil end
   if self.canvas then self.canvas:release();self.canvas=nil end
 end
 
-return function(api)
-  return setmetatable({api=api},Paper)
+return function(api,version)
+  return setmetatable({api=api,depth=newDepth(version)},Paper)
 end

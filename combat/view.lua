@@ -545,7 +545,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     for _,actor in ipairs(w.actors) do
       local actor=actor.id==s.unionSeat and player or actor
       local drawX,drawY,leap,buried,fishingWet=cinematic.fishingPose(s,actor)
-      add(drawX,drawY,function(x,y)
+      local figure=add(drawX,drawY,function(x,y)
         if not visible(actor) then return end
         local moving=s.transfer and s.transfer.actor==actor and s.transfer
         local material=moving and transfer.pose(moving)
@@ -800,6 +800,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           g.line(x+9,y-4,x+9,y,x+6,y)
         end
       end)
+      figure.combatant=true
     end
     if facing then
       local actor=moving.actor

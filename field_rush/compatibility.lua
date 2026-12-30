@@ -21,8 +21,9 @@ local function battleView(s)
   local api=paper and paper.battle
   if not (type(api)=="table" and api.api==1 and type(api.draw)=="function"
       and type(api.project)=="function") then return end
-  newPaper=newPaper or load("papermon.lua")
-  return newPaper(api)
+  newPaper=newPaper or load("papermon.lua",load("papermon_depth.lua",mod))
+  local installed=mod.find and mod.find("papermon")
+  return newPaper(api,installed and installed.version)
 end
 
 -- A field owner that declines a frame leaves a black map. Bypass both
