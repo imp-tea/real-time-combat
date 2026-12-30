@@ -181,9 +181,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
   local function actors(s,list,project,drop,fire)
     s.hud.bodyBoxes={}
     local w=s.world
-    -- A projected view already places feet at the water's elevation.
-    -- Keep its ripples, but only dip and crop sprites on the flat field.
-    local flat=not project
+    local immersion=project and water.projectedFraction or water.fraction
     if s.staticNpc then
       for i=#list,1,-1 do
         if list[i].eventObject==s.staticNpc then table.remove(list,i);break end
@@ -363,9 +361,9 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           add(p.x,p.y,function(x,y)
             local size=mistyStats.visualScale(actor)
             g.push('all')
-            if flat and ground.inWater(s.ground,p.x,p.y) then
+            if ground.inWater(s.ground,p.x,p.y) then
               water.clip(x,y)
-              y=y+water.dip(lib.bodies[tostring(p.species)],size,1,w.time,p.species,p.facing)
+              y=y+water.dip(lib.bodies[tostring(p.species)],size,1,w.time,p.species,p.facing,immersion)
             end
             g.translate(x,y);g.scale(size,size);g.translate(-x,-y)
             drawClip(clips[string.format('body.%03d.%02d',p.species,p.moving and 0 or 7)],p.facing,p.age,x,y,true,.47-i*.04,0,actor.shiny,appearance(actor))
@@ -460,9 +458,9 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         add(trail.x,trail.y,function(x,y)
           local size=trail.mistyScale or 1
           g.push('all')
-          if flat and ground.inWater(s.ground,trail.x,trail.y) then
+          if ground.inWater(s.ground,trail.x,trail.y) then
             water.clip(x,y)
-            y=y+water.dip(lib.bodies[tostring(trail.species)],size,1,w.time-trail.age,trail.species,trail.facing)
+            y=y+water.dip(lib.bodies[tostring(trail.species)],size,1,w.time-trail.age,trail.species,trail.facing,immersion)
           end
           g.translate(x,y);g.scale(size,size);g.translate(-x,-y)
           drawClip(clips[trail.clip or string.format("body.%03d.00",trail.species)],trail.facing,trail.poseAge,x,y,true,.30*math.max(0,1-trail.age/w.rules.dodge.trail_lifetime),nil,trail.shiny,appearance(trail))
@@ -591,8 +589,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           g.setColor(.10,.15,.08,.32*alpha*(1-wet))
           g.ellipse("fill",x,y,6,2)
         end
-        if flat and wet>0 then
-          y=y+water.dip(body,not material and mistyStats.visualScale(actor)or 1,wet,w.time,actor.species,actor.facing)
+        if wet>0 then
+          y=y+water.dip(body,not material and mistyStats.visualScale(actor)or 1,wet,w.time,actor.species,actor.facing,immersion)
         end
         y=y+buried*(height+4)-leap
         if not material then y=y-water.Ledges.lift(actor)end
@@ -714,7 +712,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         dx,dy=dx+shakeX,dy+shakeY
         if actor.splashHop then dy=dy-4*math.sin(math.pi*actor.splashHop.age/actor.splashHop.duration)end
         g.push('all')
-        if flat and wet>0 then water.clip(x,waterline)end
+        if wet>0 then water.clip(x,waterline)end
         if phase>0 then
           if actor.attack.phaseKind=="sky" then
             g.translate(0,-math.floor(24*phase+.5))

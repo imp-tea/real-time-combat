@@ -51,24 +51,32 @@ return function(s,place,shot,attack,measure,api,ctx,isolated)
     s.age=s.age+5
     assert(a.waterBlend==0 and b.waterBlend==wet,"stale water state")
     shot(name)
+    -- The lock brackets can overlap the ripples below the waterline.
+    local target=a.lockTarget
+    a.lockTarget=nil
     local data=isolated(function(part)
       return part.combatant and part.x==bx*16
     end)
+    a.lockTarget=target
     local _,deck=api.project(x,y)
     local u,v,tile=api.project(bx,y)
     if wet==0 then assert(math.abs(v-deck)<.001,"uneven deck")
     else assert(v>deck,"expected lower water") end
     local cx,cy,scale=u*ctx.width,v*ctx.height,tile*ctx.height/16
     local top,bottom
+    local atSurface=0
     for row=math.floor(cy-24*scale),math.floor(cy+6*scale) do
       for col=math.floor(cx-16*scale),math.floor(cx+16*scale),2 do
         local _,_,_,alpha=data:getPixel(col,row)
-        if alpha>.98 then top,bottom=top or row,row+1;break end
+        if alpha==1 then
+          top,bottom=top or row,row+1
+          if row>=cy-2*scale then atSurface=atSurface+1 end
+        end
       end
     end
     data:release()
     assert(top,"missing fighter")
-    return (top-cy)/scale,(bottom-cy)/scale
+    return (top-cy)/scale,(bottom-cy)/scale,atSurface
   end
   a.facing,b.facing=2,6
   place(a,8,103);place(b,12,104.5)
@@ -76,12 +84,17 @@ return function(s,place,shot,attack,measure,api,ctx,isolated)
   shot("boardwalk")
   check("boardwalk")
   cool()
-  local wetTop,wetBottom=pose("open-water",8,10.5,44,1)
-  local behindTop,behindBottom=pose("behind-dock",9,12,41,1)
+  local wetTop,wetBottom,open=pose("open-water",8,10.5,44,1)
+  local behindTop,_,covered=pose("behind-dock",9,12,41,1)
   local top,bottom=pose("dock",9,12,42,0)
-  print("Squirtle bounds",top,bottom,wetTop,wetBottom)
-  assert(math.abs(top-wetTop)<.5 and math.abs(bottom-wetBottom)<.5,"extra water dip or crop")
-  assert(math.abs(top-behindTop)<.5 and behindBottom<bottom-1,"dock should hide feet only")
+  print("Squirtle bounds",top,bottom,wetTop,wetBottom,"waterline pixels",open,covered)
+  -- Side-on Squirtle has a 19-pixel idle pose, including two pixels
+  -- below the foot anchor. The bob can expose one extra row.
+  local hidden=(bottom-top)-(wetBottom-wetTop)
+  assert(wetTop-top>1.5 and wetTop-top<3.5,"expected a small dip")
+  assert(math.abs(wetBottom)<.5 and hidden>3.5 and hidden<5.5,"waterline missed feet")
+  -- The gaps between planks can expose part of the lowest row.
+  assert(math.abs(wetTop-behindTop)<.5 and covered<open*.85,"dock did not occlude the waterline")
   place(a,8.5,42);place(b,12.5,42)
   assert(a.waterBlend==0 and b.waterBlend==0)
   cast()

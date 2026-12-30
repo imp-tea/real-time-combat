@@ -13,7 +13,7 @@ from pack_field import OUTPUT, check_engine
 
 ROOT = Path(__file__).resolve().parent
 GEN3_DEFAULTS = ("gen3", "upgraded", "arenas", "regression")
-GEN3_CASES = (*GEN3_DEFAULTS, "arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "surfaces")
+GEN3_CASES = (*GEN3_DEFAULTS, "arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "shore", "surfaces")
 CASES = (*GEN3_DEFAULTS, "arena-fish", "arena-pack", "arena-double", "auto-legend", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
@@ -146,7 +146,7 @@ if __name__ == "__main__":
     selection.add_argument("--demo", action="store_true", help="Keep a new, separate Route 1 practice profile")
     selection.add_argument("--doubles-demo", action="store_true", help="Keep a separate Route 8 practice profile")
 
-    selection.add_argument("--cases", choices=(*CASES, "arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "surfaces", "route-trainer"), nargs="+", default=CASES)
+    selection.add_argument("--cases", choices=(*CASES, "arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "shore", "surfaces", "route-trainer"), nargs="+", default=CASES)
     if sys.platform != "darwin":
         parser.error("The temporary profile paths are specific to macOS.")
     args = parser.parse_args()

@@ -8,7 +8,7 @@ return function(game,U,out)
   local session=game.session
   local api=assert(game.mods.exports.papermon,"Papermon required").battle
   local case=os.getenv("RTB_CASE")
-  local cover=case=="cover" or case=="surfaces" or case=="ridge"
+  local cover=case=="cover" or case=="surfaces" or case=="ridge" or case=="shore"
   local bridge=session.map=="FR_ROUTE_12"
   assert((bridge or session.map=="FR_ROUTE_1" or session.map=="FR_ROUTE_8") and pipeline=="papermon:hd")
   -- Exercise cleanup even when a view throws before it can return a canvas.
@@ -133,7 +133,9 @@ return function(game,U,out)
     return {key=key,x=x,y=y,owner=1,dx=1,dy=0,age=.11,duration=.36,attack={},
       length=b.x-a.x,distance=x-a.x,range=b.x-a.x,shot=1,facing=2,groundOffset=8}
   end
-  if cover then
+  if case=="shore" then
+    dofile(os.getenv("RTB_PREPARE"):gsub("prepare.lua$","shore.lua"))(game,U,s,place)
+  elseif cover then
     -- Preserve the real depth buffer, but measure selected actors alone
     -- against a transparent colour canvas. Leave the game captures intact.
     local clear=g.newCanvas(ctx.width,ctx.height,{dpiscale=1})
