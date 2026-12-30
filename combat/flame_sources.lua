@@ -58,6 +58,9 @@ local function projectile(s,p,spec)
   local tune=sim.config(w.library.moves[p.key])
   local x,y,progress=emitters.projectilePosition(w,p,tune,sim)
   local f=field(s,p.attack or p,spec,p.y+(p.emission and p.emission.groundOffset or 0)+.01)
+  -- Keep the launch plane through cooling, even when the last live
+  -- projectile has left this cast's shared texture.
+  f.lift=p.grounded and 0 or sim.projectileGroundOffset(w,p)
   local vx,vy=p.dx*spec.jet,p.dy*spec.jet
   if p.grounded then vx,vy=0,-10 end
   feed(f,x,y,spec.radius+(spec.spread or 0)*progress,vx,vy,1)

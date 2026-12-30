@@ -16,9 +16,10 @@ return function(game)
   session.party={}
   require("src.core.game3.rng").SeedRng(0x2026)
   local function species(dex)return assert(Pokemon.speciesFromNational(dex)) end
-  for _,dex in ipairs({254,257,260,386,351}) do Party.giveMon(session,species(dex),55) end
+  local cover=os.getenv("RTB_CASE")=="cover"
+  for _,dex in ipairs({cover and 4 or 254,257,260,386,351}) do Party.giveMon(session,species(dex),55) end
   -- Seed known native moves, as on an imported party.
-  local starterMoves={348,299,330,354}
+  local starterMoves={cover and 53 or 348,299,330,354}
   for slot,id in ipairs(starterMoves) do session.party[slot].moves[1]=id end
   local route=profile.family=="rse" and profile.map.enginePrefix.."ROUTE101" or "FR_ROUTE_1"
   if not game.data.maps[route] then route=profile.map.enginePrefix.."ROUTE_101" end
@@ -32,7 +33,7 @@ return function(game)
   Player.targetX,Player.targetY,Player.facing=x,y,"right"
   U.wait(90)
   print("Map",profile.id,session.map,Player.cellX,Player.cellY)
-  if elevation or os.getenv("RTB_CASE")=="occlusion" then
+  if cover or elevation or os.getenv("RTB_CASE")=="occlusion" then
     return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","occlusion.lua"))(game,U,out)
   end
   if os.getenv("RTB_CASE")=="compatibility" then

@@ -178,7 +178,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
   end
 
   -- Hand each sprite to FireRed so fighters can cross behind Red and the grass.
-  local function actors(s,list,project)
+  local function actors(s,list,project,drop)
     s.hud.bodyBoxes={}
     local w=s.world
     if s.staticNpc then
@@ -266,6 +266,19 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           g.pop()
         end}
       list[#list+1]=entry
+      return entry
+    end
+    -- Water art works in local drawing coordinates. Pass the horizontal
+    -- motion and ballistic height separately to an optional 3D renderer.
+    local function addWater(x,y,paint,sortY)
+      if not drop then return add(x,y,paint,sortY) end
+      local entry
+      entry=add(x,y,function(px,py)
+        local lift=entry.surfaceLift or (entry.footY or entry.y)-entry.y
+        paint(px,py,function(dx,dy,z,...)
+          drop(x+dx-px,y+dy-py+lift,z+lift,...)
+        end)
+      end,sortY)
       return entry
     end
     -- Leave practice attacks, status poses and effects behind during recall.
@@ -489,7 +502,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     end
     if groundZones and showEffects then
       for _,f in ipairs(w.sGroundFields or {})do
-        add(f.x,f.y,function(x,y)
+        local field=add(f.x,f.y,function(x,y)
           if fx and (f.kind=="gas" or f.kind=="smog" or f.kind=="sandstorm") then return end
           groundZones.draw(w,f,x,y)
           if fx and f.kind=="water" then waterMoves.pool(w,f,x,y) end
@@ -498,6 +511,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             drawClip(lib.effects[tostring(id)],f.facing,f.age,x,y,true,math.min(1,(f.duration-f.age)/.5),0)
           end
         end,f.y-.1)
+        if project and fx and f.kind=="water" then field.surfaceLift=0 end
       end
       for _,f in ipairs(w.sGroundFX or {})do
         local target=f.target;local px,py=target and target.x or f.x,target and target.y or f.y
@@ -809,7 +823,14 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       -- on the facing side, just above the trainer's waist.
       local handX,handY=moving.side*6,facing=="up" and 7 or 3
       local height=lib.bodies[tostring(actor.species)].idle_height
-      add(actor.x,actor.y,function(x,y)
+      local trail=project and {}
+      local function sample(i,t,px,py)
+        -- Match the actual curved stroke, including partial recalls.
+        local sx,sy=g.transformPoint(px,py)
+        local _,_,scale=project(tx+(actor.x-tx)*t,ty+(actor.y-ty)*t,sy)
+        trail[i]={sx,sy,scale}
+      end
+      local beam=add(actor.x,actor.y,function(x,y)
         local ax,ay=x+tx+handX-actor.x,y+ty-handY-actor.y
         if project then
           -- The beam is drawn in the fighter's local pixel coordinates.
@@ -824,21 +845,23 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         local mx,my=transfer.point(ax,ay,bx,by,.5,moving.side)
         local left,top=math.min(ax,mx,bx),math.min(ay,my,by)
         s.hud:protect(left-6,top-6,math.max(ax,mx,bx)-left+12,math.max(ay,my,by)-top+12)
-        transfer.drawBeam(moving,ax,ay,bx,by)
+        transfer.drawBeam(moving,ax,ay,bx,by,trail and sample)
       end,math.max(actor.y,moving.trainer.y)+1)
+      beam.trail=trail
     end
     if ballVisible then
       local red,b=s.ground.trainer,ball.actor or w.actors[2]
       local t=math.min(1,throwAge/.36)
       local bx=red.x+(b.x-red.x)*t
       local by=red.y-12+(b.y-red.y+9)*t-16*math.sin(t*math.pi)
-      add(bx,by,function(x,y)
+      local tossed=add(bx,by,function(x,y)
         local img,quad=BattleUI.ballQuad(BallOpen.ballIdForItem(ball.itemId),ball.frame or 0)
         if img then
           g.setColor(1,1,1,1)
           g.draw(img,quad,x,y,ball.angle or 0,.7,.7,8,8)
         end
       end)
+      if project then tossed.footY=s.ground.oy+red.y+(b.y-red.y)*t-8 end
     end
     for _,actor in ipairs(w.actors) do
       local cue=actor.heldItemCue
@@ -914,10 +937,14 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       end
     end
     for _,f in ipairs(w.pShotFX or {})do
-      if not (fx and f.kind=="voice") then add(f.x,f.y,function(x,y)
-        if fx and f.kind=="water" then waterMoves.pulse(f,x,y)
-        else shotMoves.drawFX(w,f,x,y,drawClip,lib.effects[tostring(f.effect)],lib.timebase.seconds_per_tick) end
-      end) end
+      if fx and f.kind=="water" then
+        local pulse=addWater(f.x,f.y,function(x,y,emit) waterMoves.pulse(f,x,y,emit) end)
+        if project then pulse.surfaceLift=0 end
+      elseif not (fx and f.kind=="voice") then
+        add(f.x,f.y,function(x,y)
+          shotMoves.drawFX(w,f,x,y,drawClip,lib.effects[tostring(f.effect)],lib.timebase.seconds_per_tick)
+        end)
+      end
     end
     for _,f in ipairs(w.trickFX or {})do
       if not (fx and (f.kind==trickMoves.SILVER_WIND or f.kind=="silver_return" or f.kind=="decoy")) then
@@ -1109,12 +1136,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       end)
     end
     if fx then
-      local first=#list+1
-      flames.collect(s,add)
-      waterMoves.collect(s,add)
-      if project then
-        for i=first,#list do list[i].footY=list[i].y end
-      end
+      flames.collect(s,add,project)
+      waterMoves.collect(s,addWater,drop)
       electricMoves.collect(w,add)
       steelMoves.collect(s,add)
       dragonMoves.collect(s,add)
@@ -1225,8 +1248,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         or flames.isImpact(e) or steelMoves.replaces(e.precastKey or e.impactKey)
         or dragonMoves.replaces(key))) then
         local ex,ey=emitters.offset(e.emission,0)
-        local effect=add(e.x+ex,e.y+ey,function(x,y)
-          if fx and (waterMoves.effect(e,x,y) or electricMoves.effect(e,x,y)) then return end
+        local effect=addWater(e.x+ex,e.y+ey,function(x,y,emit)
+          if fx and (waterMoves.effect(e,x,y,emit) or electricMoves.effect(e,x,y)) then return end
           if e.furyGlow then kernel.combat_feedback.tintAmount(white,e.furyGlow) end
           if e.drawScale and e.drawScale~=1 then
             g.push('all');g.translate(x,y);g.scale(e.drawScale,e.drawScale)
@@ -1281,7 +1304,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     return clip and clip.directions[actor.facing+1].duration_ticks*lib.timebase.seconds_per_tick or 0
   end
   function view.field(s)
-    return confusionView(s,{collectActors=function(list,project) actors(s,list,project) end})
+    return confusionView(s,{collectActors=function(list,project,drop) actors(s,list,project,drop) end})
   end
   function view.hud(s,viewport)
     local p=s.returnPan

@@ -53,6 +53,7 @@ vec4 position(mat4 transform, vec4 p) {
 extern highp Image scenery;
 extern highp vec4 lens; // height, inverse distance, tan(pitch), 2/clip scale
 extern highp vec4 pose; // foot row, tile height (zero for terrain), reveal, ray end size
+extern highp vec3 trail[17]; // transfer stroke in screen pixels and pixels per native pixel
 extern highp vec4 axis; // ray start and direction divided by squared length, in pixels
 vec4 effect(vec4 tint, Image image, vec2 uv, vec2 pixel) {
   vec4 ink=Texel(image,uv)*tint;
@@ -62,7 +63,22 @@ vec4 effect(vec4 tint, Image image, vec2 uv, vec2 pixel) {
   highp float surface=(.5-Texel(scenery,screen).r)*lens.w;
   highp float size=tile;
   highp float bias=pose.z;
-  if (pose.w>0.) {
+  if (pose.w<0.) {
+    // The core, additive glow and head all use the nearest point on
+    // the visible part of the curve. Short throws can double back.
+    highp float best=1.e12;
+    for (int i=1;i<=16;i++) {
+      highp vec3 a=trail[i-1], ab=trail[i]-a;
+      highp float t=clamp(dot(pixel-a.xy,ab.xy)/max(.0001,dot(ab.xy,ab.xy)),0.,1.);
+      highp vec2 delta=pixel-(a.xy+t*ab.xy);
+      highp float d=dot(delta,delta);
+      if (d<best) {
+        best=d;
+        size=(a.z+t*ab.z)*16./love_ScreenSize.y;
+      }
+    }
+    bias=.08;
+  } else if (pose.w>0.) {
     // Inverse distance is linear along a projected straight line.
     highp float t=clamp(dot(pixel-axis.xy,axis.zw),0.,1.);
     size=mix(pose.y,pose.w,t);
@@ -112,9 +128,10 @@ function Depth:begin(depth,...)
   mod.log:warn("Papermon depth unavailable: "..tostring(result))
 end
 
-function Depth:paint(item,v,size,hint,axis,last)
+function Depth:paint(item,v,size,hint,axis,last,trail)
   local shader=self.shader
-  shader:send("pose",{v,size,hint,last or 0})
+  shader:send("pose",{v,size,hint,trail and -1 or last or 0})
+  if trail then shader:send("trail",unpack(trail)) end
   if axis then shader:send("axis",axis) end
   g.setShader(shader)
   g.draw(item)

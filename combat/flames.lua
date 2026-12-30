@@ -271,7 +271,7 @@ local function floor(entry)
   entry.fixedPriority,entry.priority,entry.subpriority=true,2,math.huge
 end
 
-function Flame.collect(s,add)
+function Flame.collect(s,add,project)
   for _,f in ipairs(s.flameFields or empty) do
     local left,top=f.frameX+f.offsetX,f.frameY+f.offsetY
     local center=left+f.frame:getWidth()/2
@@ -295,7 +295,14 @@ function Flame.collect(s,add)
       floor(add(center,f.sortY,draw,-math.huge))
     else
       if f.lights then floor(add(center,f.sortY,light,-math.huge)) end
-      add(center,f.sortY,draw,f.sortY)
+      local entry=add(center,f.sortY,draw,f.sortY)
+      if project then
+        if f.lift and not f.profile.travels then
+          entry.surfaceLift=f.lift
+        else
+          entry.footY=entry.y
+        end
+      end
     end
   end
 end

@@ -128,19 +128,30 @@ local function projectGrid(self,x,y,tall,pitch,fov)
   if not self.mesh or self.plane.x~=left*16+8 or self.plane.y~=top*16+8 then
     terrain(self,left,top,y,pitch)
   end
+  self.meshLift=nil
+end
+
+-- A stream can cross several rows of terrain in a single texture.
+-- Put each vertex at the cast's height over its own patch of ground.
+local function positionMesh(self,lift)
+  if self.meshLift==lift then return end
+  self.meshLift=lift
+  local left,top=(self.plane.x-8)/16,(self.plane.y-8)/16
   for n,point in ipairs(self.points) do
     local i,j=point[1],point[2]
-    local u,v,unit=self.api.project(left+i,top+j)
+    local u,v,unit=self.api.project(left+i,top+j,lift/16)
     self.mesh:setVertex(n,u*self.width,v*self.height,unit,i/self.cols,j/self.rows)
   end
 end
 
-local function plane(self,list,bias)
+local function plane(self,list,bias,lift)
   if #list==0 then return end
+  lift=lift or 0
+  positionMesh(self,lift)
   g.setCanvas(self.layer)
   g.clear(0,0,0,0)
   g.setBlendMode("alpha","alphamultiply")
-  for _,a in ipairs(list) do a:draw(self.plane.x,self.plane.y) end
+  for _,a in ipairs(list) do a:draw(self.plane.x,self.plane.y-lift) end
   g.setCanvas(self.canvas)
   g.setColor(1,1,1,1)
   g.setBlendMode("alpha","premultiplied")
@@ -180,7 +191,7 @@ local function upright(self,a)
   local depth=self.depth
   -- Compose the entire pose first so hit tints, status effects and
   -- shadows keep their own shaders. Labels stay above the scenery.
-  local masked=depth.active and (a.combatant or a.footY or not a.draw)
+  local masked=depth.active and (a.combatant or a.footY or a.trail or not a.draw)
   g.push("all")
   if masked then
     g.setCanvas(depth.body)
@@ -201,11 +212,43 @@ local function upright(self,a)
     end
   end
   g.pop()
-  if masked then
+  if masked and (not a.trail or #a.trail>0) then
     g.setBlendMode("alpha","premultiplied")
-    depth:paint(depth.body,v,first or unit,a.combatant and .36 or 0,axis,last)
+    depth:paint(depth.body,v,first or unit,a.combatant and .36 or 0,axis,last,a.trail)
     g.setBlendMode("alpha","alphamultiply")
   end
+end
+
+-- Spray is small enough to project each drop independently. Put all
+-- coloured rectangles in one draw, with the same depth at all four corners.
+local function spray(self,drops)
+  if #drops==0 then return end
+  local n=#drops*12
+  if not self.spray or self.spray:getVertexCount()<n then
+    if self.spray then self.spray:release() end
+    local format={{"VertexPosition","float",3},{"VertexColor","byte",4}}
+    self.spray=g.newMesh(format,math.max(384,n*2),"triangles","stream")
+  end
+  local mesh,index=self.spray,0
+  local function rect(d,w,h,c)
+    local x,y,z=d.x,d.y,d.size
+    local r,g,b,a=c[1],c[2],c[3],d.alpha
+    mesh:setVertex(index+1,x,y,z,r,g,b,a)
+    mesh:setVertex(index+2,x+w,y,z,r,g,b,a)
+    mesh:setVertex(index+3,x,y+h,z,r,g,b,a)
+    mesh:setVertex(index+4,x,y+h,z,r,g,b,a)
+    mesh:setVertex(index+5,x+w,y,z,r,g,b,a)
+    mesh:setVertex(index+6,x+w,y+h,z,r,g,b,a)
+    index=index+6
+  end
+  for _,d in ipairs(drops) do
+    local scale=d.size*self.height/16
+    rect(d,(d.r+1)*scale,(d.r+1)*scale,d.body)
+    rect(d,d.r*scale,scale,d.tip)
+  end
+  mesh:setDrawRange(1,n)
+  g.setColor(1,1,1,1)
+  if self.depth.active then self.depth:paint(mesh,0,0,.08) else g.draw(mesh) end
 end
 
 function Paper:draw(s,ctx)
@@ -239,13 +282,25 @@ function Paper:draw(s,ctx)
   end
   if stage.rival then trainer(stage.rival) end
   if stage.partner then trainer(stage.partner) end
-  local function project(px,py)
-    local u,v,size=self.api.project((px+stage.ox-8)/16,(py+stage.oy-8)/16)
+  local function project(px,py,screenY)
+    local x,y=(px+stage.ox-8)/16,(py+stage.oy-8)/16
+    local u,v,size=self.api.project(x,y)
+    if screenY then
+      -- Projected tile size varies linearly up a screen-space vertical.
+      -- Recover depth at the height of the arc above this point.
+      local _,up,raised=self.api.project(x,y,1)
+      if up~=v then size=mix(size,raised,(screenY/h-v)/(up-v)) end
+    end
     return u*w,v*h,size*h/16
   end
   projectGrid(self,x,y,tall,pitch,fov)
   s.paintCamera={paper=true,depth=self.depth.active,x=x,y=y,width=w,height=h,tall=tall,plane=self.plane}
-  s.frame.collectActors(list,project)
+  local drops={}
+  local function drop(px,py,lift,r,alpha,body,tip)
+    local u,v,size=self.api.project((px+stage.ox-8)/16,(py+stage.oy-8)/16,lift/16)
+    drops[#drops+1]={x=u*w,y=v*h,size=size,r=r,alpha=alpha,body=body,tip=tip}
+  end
+  s.frame.collectActors(list,project,drop)
   local floor,guides,figures,over,weather={},{},{},{}
   local back,front={},{}
   for _,a in ipairs(list) do
@@ -267,8 +322,21 @@ function Paper:draw(s,ctx)
   plane(self,guides)
   for _,a in ipairs(back) do upright(self,a) end
   table.sort(figures,behind)
-  for _,a in ipairs(figures) do upright(self,a) end
+  -- Preserve the cast's place in the actor order. Adjacent effects at
+  -- the same height can share the existing map texture and depth pass.
+  local batch={}
+  local lift
+  for _,a in ipairs(figures) do
+    if lift and a.surfaceLift~=lift then
+      plane(self,batch,.25,lift)
+      batch={}
+    end
+    lift=a.surfaceLift
+    if lift then batch[#batch+1]=a else upright(self,a) end
+  end
+  if lift then plane(self,batch,.25,lift) end
   for _,a in ipairs(front) do upright(self,a) end
+  spray(self,drops)
   plane(self,over,.8)
   self.depth:finish()
   if weather then
@@ -286,6 +354,7 @@ function Paper:close()
   self.depth:close()
   if self.mesh then self.mesh:release();self.mesh=nil end
   if self.layer then self.layer:release();self.layer=nil end
+  if self.spray then self.spray:release();self.spray=nil end
   if self.canvas then self.canvas:release();self.canvas=nil end
 end
 

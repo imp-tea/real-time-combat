@@ -7,6 +7,7 @@ return function(game,U,out)
   local draw=pipes.drawWorld
   local session=game.session
   local api=assert(game.mods.exports.papermon,"Papermon required").battle
+  local cover=os.getenv("RTB_CASE")=="cover"
   local bridge=session.map=="FR_ROUTE_12"
   assert((bridge or session.map=="FR_ROUTE_1") and pipeline=="papermon:hd")
   -- Exercise cleanup even when a view throws before it can return a canvas.
@@ -27,7 +28,7 @@ return function(game,U,out)
   end
   session.modData.field_rush=session.modData.field_rush or {}
   session.modData.field_rush.arenaMode="field"
-  assert(require("src.core.game3.battle_bridge").startWild(nil,game,{species=19,level=4},{}))
+  assert(require("src.core.game3.battle_bridge").startWild(nil,game,{species=cover and 7 or 19,level=cover and 45 or 4},{}))
   local s=assert(out.active)
   for _=1,300 do
     if s.world.time>0 then break end
@@ -58,11 +59,11 @@ return function(game,U,out)
   local function pixels(kind)
     local body=kind=="fighter"
     local collect=s.frame.collectActors
-    s.frame.collectActors=function(list,project)
+    s.frame.collectActors=function(list,project,drop)
       if kind=="attack" then
         -- Keep the real attack's geometry, render order and depth path.
         -- Replace only its ink so every pixel is easy to identify.
-        collect(list,project)
+        collect(list,project,drop)
         for _,part in ipairs(list) do
           if part.footY then
             part.draw=function(self,cx,cy)
@@ -123,7 +124,131 @@ return function(game,U,out)
     return {key=key,x=x,y=y,owner=1,dx=1,dy=0,age=.11,duration=.36,attack={},
       length=b.x-a.x,distance=x-a.x,range=b.x-a.x,shot=1,facing=2,groundOffset=8}
   end
-  if bridge then
+  if cover then
+    -- Preserve the real depth buffer, but measure attack pixels alone
+    -- against a transparent colour canvas. Leave the game captures intact.
+    local clear=g.newCanvas(ctx.width,ctx.height,{dpiscale=1})
+    g.push("all")
+    g.setCanvas(clear)
+    g.clear(0,0,0,0)
+    g.pop()
+    local function measure(onlyDrops)
+      local view,collect=api.draw,s.frame.collectActors
+      api.draw=function(...) assert(view(...));return clear end
+      s.frame.collectActors=function(list,project,drop)
+        local all={}
+        collect(all,project,drop)
+        list[1]=nil
+        for _,part in ipairs(all) do
+          if part.surfaceLift or part.trail or part.rayX or (s.ball and part.footY) then
+            if onlyDrops then
+              local paint=part.draw
+              part.draw=function(...)
+                g.push("all")
+                g.setColorMask(false,false,false,false)
+                paint(...)
+                g.pop()
+              end
+            end
+            list[#list+1]=part
+          end
+        end
+      end
+      local image=assert(pipes.drawWorld(pipeline,ctx))
+      api.draw,s.frame.collectActors=view,collect
+      local data=image:newImageData()
+      local n=0
+      for y=0,ctx.height-1,2 do
+        for x=0,ctx.width-1,2 do
+          local r,g,b=data:getPixel(x,y)
+          if r+g+b>.05 then n=n+1 end
+        end
+      end
+      data:release()
+      return n
+    end
+    local function compareCover(name,kind)
+      local water=kind=="water"
+      api.depth=unavailable;shot(name.."-before")
+      local base,drops=measure(),water and measure(true)
+      api.depth=depth;shot(name)
+      local shown,spray=measure(),water and measure(true)
+      print("Cover",name,base,shown,drops,spray)
+      assert(base>100 and shown>base*.05,name.." disappeared")
+      if kind=="open" then
+        assert(shown>base*.95,name.." clipped on the open path")
+      else
+        assert(shown<base*.95,name.." drew over foreground scenery")
+      end
+      if water then
+        assert(drops>50 and spray>drops*.05 and spray<drops*.95,name.." spray failed depth test")
+      end
+    end
+    -- Build a single cast with the normal flame solver. A flame coming
+    -- towards the camera should still reach the near end of the path.
+    local function fire(dx,dy,name,kind)
+      s.age=s.age+5
+      local cast={id=19}
+      w.projectiles={}
+      for i=1,15 do
+        local p=attack("004:MOVE_FLAMETHROWER",a.x+dx*i,a.y-8+dy*i)
+        p.dx,p.dy,p.distance,p.range=dx/6,dy/6,i*6,96
+        p.attack,p.shot=cast,i
+        w.projectiles[i]=p
+      end
+      for i=1,14 do w.afterStep(1/60) end
+      assert(#s.flameFields==1)
+      compareCover(name,kind)
+      w.projectiles={}
+      for i=1,40 do w.afterStep(1/60) end
+    end
+    place(a,12,17);place(b,12,24)
+    fire(0,6,"flames-open","open")
+    place(a,7,23.1);place(b,13,22)
+    fire(6,-.85,"flames")
+    local water={}
+    place(a,7,22);place(b,13,21);s.age=s.age+5
+    for i=-6,6 do
+      local angle=i*.085
+      local p=attack("009:MOVE_HYDRO_PUMP",a.x+48+math.sin(angle)*76,a.y+8+(math.cos(angle)-1)*76)
+      p.shot,p.water,p.attack,p.distance=i+7,true,water,76
+      p.dx,p.dy=math.sin(angle),math.cos(angle)
+      w.projectiles[#w.projectiles+1]=p
+    end
+    compareCover("wave","water")
+    s.vfx.splashes={{name="HYDRO_PUMP",first=w.projectiles[1],last=w.projectiles[#w.projectiles],age=.06}}
+    w.projectiles={}
+    compareCover("splash","water")
+    s.vfx.splashes={}
+    for i=1,4 do
+      local p=attack("007:MOVE_WATER_GUN",a.x+18*i,a.y+14)
+      s.vfx.splashes[i]={name="WATER_GUN",x=p.x,y=p.y,lift=8,shot=p,
+        dx=0,dy=1,span=48,age=.105}
+    end
+    compareCover("spray","water")
+    s.vfx.splashes={}
+    local red=stage.trainer
+    local x,y,path=red.x,red.y,red.path
+    red.path=nil
+    s.transfer={actor=a,trainer=red,mode="send",side=-1,duration=.9,time=.295}
+    -- The hand is seven tiles closer than the landing. Using the
+    -- landing depth for the whole curve hides the start of this throw.
+    place(red,12,24);place(b,14,24);place(a,12,17)
+    s.age=s.age+5
+    compareCover("throw-open","open")
+    place(red,12.1,24.35);place(b,14,22);place(a,7,24.35)
+    s.age=s.age+5
+    compareCover("throw")
+    s.transfer.mode,s.transfer.duration,s.transfer.time="recall",.7,.675
+    compareCover("recall")
+    s.transfer=nil
+    place(a,14,22);place(b,7,24.35)
+    s.ball={itemId=4,start=s.age-.15,actor=b}
+    compareCover("ball")
+    s.ball=nil
+    red.x,red.y,red.path=x,y,path
+    clear:release()
+  elseif bridge then
     -- Measure the position of a two-pixel mark on each shoulder of
     -- the raised boardwalk, including the fractional transition to water.
     place(b,12,44)
@@ -205,5 +330,5 @@ return function(game,U,out)
   s.finish("run");U.wait(100)
   assert(not out.active and not s.failed and draw==pipes.drawWorld and g.setCanvas==bind)
   if depth then assert(not depth(),"stale depth after returning to the field") end
-  print(bridge and "PASS Papermon elevation" or "PASS Papermon scenery occlusion")
+  print(cover and "PASS Papermon effect occlusion" or bridge and "PASS Papermon elevation" or "PASS Papermon scenery occlusion")
 end
