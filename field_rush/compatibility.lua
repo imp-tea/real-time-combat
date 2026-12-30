@@ -26,7 +26,58 @@ local function battleView(s)
       and type(api.project)=="function") then return end
   newPaper=newPaper or load("papermon.lua",load("papermon_depth.lua",mod),load("papermon_flames.lua"))
   local installed=mod.find and mod.find("papermon")
-  return newPaper(api,installed and installed.version)
+  return newPaper(api,installed and installed.version,mod)
+end
+
+-- The bridge copies party members. Vivid can display a reserve, even
+-- another of the lead's species. The bundled PMD follower uses slot one.
+local function fieldFilter(s)
+  local exports=s.game.mods.exports
+  local vivid=exports.wilds_of_hoenn
+  local trigger=vivid and vivid.battleTrigger
+  local pending=s.wild and trigger and trigger.pendingId
+  local adapter=vivid and vivid.followerAdapter
+  local renderer=adapter and adapter.renderer
+  local companion=adapter and adapter.mon
+  if exports.mystery_dungeon_follower then
+    local npc=require("src.world.game3.Follower").current()
+    if npc and npc.sprite and npc.sprite.pmdTicks~=nil then
+      renderer,companion=npc.sprite,s.session.party[1]
+    end
+  end
+  if not (renderer or pending) then return end
+  local slot
+  if companion and companion.personality then
+    for i,m in ipairs(s.party) do
+      if m.personality==companion.personality and m.species==companion.species then
+        slot=i
+        break
+      end
+    end
+  end
+  return function(list)
+    -- A partner that has been sent out stays in its ball after recall.
+    local hide=renderer and (not slot or s.fighters[slot] or s.bench[slot] or s.party[slot].hp<=0)
+    if not (pending or hide) then return end
+    local enemy,buddy
+    for j=#list,1,-1 do
+      local a=list[j]
+      if pending and a.kind=="wild_mon" and a.i==pending then
+        enemy=table.remove(list,j)
+      elseif hide and a.kind=="follower" and (a.renderer==renderer or a.real==renderer) then
+        buddy=table.remove(list,j)
+      end
+    end
+    -- Vivid's Papermon panels put emotes and sparkles at the owner's
+    -- feet. Remove the attached marks along with the hidden sprite.
+    if vivid and (enemy or buddy) then
+      for j=#list,1,-1 do
+        local a=list[j]
+        if a.mark and a.renderer and ((enemy and a.x==enemy.x and a.y==enemy.y)
+            or (buddy and a.x==buddy.x and a.y==buddy.y)) then table.remove(list,j) end
+      end
+    end
+  end
 end
 
 -- A field owner that declines a frame leaves a black map. Bypass both
@@ -34,10 +85,7 @@ end
 -- SuperVoxel's required pipeline cannot be switched off with setLevel.
 local flatBattle={[paperId]=true,supervoxel69=true}
 function Compat.attach(s)
-  local vivid=s.game.mods.exports.wilds_of_hoenn
-  local trigger=vivid and vivid.battleTrigger
-  if s.wild and trigger then s.vividId=trigger.pendingId end
-  s.vividFollower=vivid and vivid.followerAdapter and vivid.followerAdapter.renderer
+  s.filterFieldActors=fieldFilter(s)
   if not (Pipelines.get(paperId) or Pipelines.get("supervoxel69")) then return end
   local paper=battleView(s)
   local function active()

@@ -9,6 +9,8 @@ local Player=require("src.core.game3.player")
 local Objects=require("src.core.game3.objects")
 local Ghosts=require("src.core.game3.ghosts")
 local Script=require("src.core.game3.scripting.space")
+local Follower=require("src.world.game3.Follower")
+local Fence=require("src.render.GraphicsFence")
 local Paper={}
 Paper.__index=Paper
 
@@ -235,6 +237,51 @@ local function bystanders(self,stage,list)
   end
 end
 
+-- Use the same two entry points as the field view. Providers reuse their
+-- records (including spawn IDs), so only sort and annotate our own copies.
+local function visitors(self,s,list,x,y)
+  local field={Follower.actor()}
+  s.fieldActors(field,(x+.5)*16-s.fieldCanvas.width/2,(y+.5)*16-s.fieldCanvas.height/2)
+  for _,a in ipairs(field) do
+    -- Papermon already supplies the grass, shadows and water surface.
+    local native=type(a.kind)=="string" and a.kind:match("^field_effect_")
+    if not native and (a.renderer or a.draw) and type(a.x)=="number" and type(a.y)=="number" then
+      local u,v,size=self.api.project(a.x/16,a.y/16)
+      local w,h,k=48,48,1
+      if a.renderer and a.renderer.drawSize and not a.draw then
+        local ok,bw,bh,scale=pcall(a.renderer.drawSize,a.renderer,a.facing)
+        if ok and tonumber(bw) and tonumber(bh) then
+          w,h=math.max(w,tonumber(bw)),math.max(h,tonumber(bh))
+          k=math.max(.25,math.min(4,tonumber(scale) or 1))
+        end
+      end
+      local pixel=size*k/16
+      local dx=w*.5*pixel*self.height/self.width
+      if u>=-dx and u<=1+dx and v>=-pixel*16 and v<=1+h*pixel then
+        list[#list+1]={kind="field_actor",i=#list+1,x=a.x,y=a.y,sortY=a.sortY,source=a,scale=k}
+      end
+    end
+  end
+end
+
+local function drawVisitor(a)
+  local src=a.source
+  -- Field callbacks expect the top left of a tile. The projection is
+  -- centred on its bottom edge, including for oversized sprite sheets.
+  local cx,cy=a.x+8,a.y+16
+  g.scale(a.scale)
+  if src.kind=="follower" or src.kind=="wild_mon" then
+    local r=src.real or src.renderer
+    if r and (r.recall or 1)>=1 and (r.alpha or 1)>0 then
+      g.setColor(.07,.11,.12,.28*(r.alpha or 1))
+      g.ellipse("fill",0,0,6,2)
+      g.setColor(1,1,1,1)
+    end
+  end
+  if src.draw then src:draw(cx,cy)
+  else src.renderer:draw(a.x,a.y,cx,cy,src.facing,src.walkPhase or 0,false) end
+end
+
 local function upright(self,a)
   local foot=a.footY or a.y
   local u,v,unit=self.api.project(a.x/16,foot/16)
@@ -256,6 +303,12 @@ local function upright(self,a)
     g.scale(scale)
     if a.obstacle then
       obstacle(self,a,v,unit)
+    elseif a.kind=="field_actor" then
+      local ok,err=pcall(Fence.call,drawVisitor,a)
+      if not ok and not self.warned then
+        self.warned=true
+        self.mod.log:warn("Papermon field actor: "..tostring(err))
+      end
     elseif a.draw then
       a:draw(a.x+8,foot+8)
     else
@@ -330,6 +383,7 @@ function Paper:draw(s,ctx)
   if stage.rival then trainer(stage.rival) end
   if stage.partner then trainer(stage.partner) end
   bystanders(self,stage,list)
+  visitors(self,s,list,x,y)
   local function project(px,py,screenY)
     local x,y=(px+stage.ox-8)/16,(py+stage.oy-8)/16
     local u,v,size=self.api.project(x,y)
@@ -426,6 +480,6 @@ function Paper:close()
   if self.canvas then self.canvas:release();self.canvas=nil end
 end
 
-return function(api,version)
-  return setmetatable({api=api,depth=newDepth(version),fire={},seen={},people={}},Paper)
+return function(api,version,mod)
+  return setmetatable({api=api,mod=mod,depth=newDepth(version),fire={},seen={},people={}},Paper)
 end

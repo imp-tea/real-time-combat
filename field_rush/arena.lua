@@ -20,20 +20,17 @@ local Arena={step=module("arena_effects")}
 function Arena.attach(s)
   if s.ground.layout then return Scene.attach(s) end
   local prior=Effects.collectActors
-  local function collect(list,cx,cy)
+  -- Papermon needs the field providers without recursively adding RTC's
+  -- fighters. Both views must filter the same copies of combatants.
+  local function fieldActors(list,cx,cy)
     prior(list,cx,cy)
     if s.closed or s.failed or s.evolving or not s.frame then return end
-    -- Keep Vivid Worlds' spawn pool and following partner intact, but
-    -- don't draw a second copy of either combatant on the field.
-    if s.vividId or s.vividFollower then
-      for j=#list,1,-1 do
-        local a=list[j]
-        if (s.vividId and a.kind=="wild_mon" and a.i==s.vividId)
-            or (s.vividFollower and a.kind=="follower" and (a.renderer==s.vividFollower or a.real==s.vividFollower)) then
-          table.remove(list,j)
-        end
-      end
-    end
+    if s.filterFieldActors then s.filterFieldActors(list) end
+    return true
+  end
+  s.fieldActors=fieldActors
+  local function collect(list,cx,cy)
+    if not fieldActors(list,cx,cy) then return end
     if s.staticNpc then
       for j=#list,1,-1 do
         if list[j].eventObject==s.staticNpc then table.remove(list,j);break end
