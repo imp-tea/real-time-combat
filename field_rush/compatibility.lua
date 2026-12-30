@@ -7,51 +7,51 @@ local Compat={}
 
 local paperId="papermon:hd"
 local newPaper
--- Pitch in degrees for reviewed FireRed maps. Look down past roofs,
--- tall trees and cave walls. Unreviewed interiors retain the flat view.
+-- Tailor the pitch for open floors, tall roofs, dense trees and cliffs.
 local pitches={
-  FR_VIRIDIAN_FOREST=69,
+  FR_VIRIDIAN_FOREST=69, FR_THREE_ISLAND_BERRY_FOREST=69, FR_SIX_ISLAND_PATTERN_BUSH=69,
+  FR_ROUTE_21_NORTH=46, FR_ROUTE_21_SOUTH=46, FR_SAFFRON_CITY_CONNECTION=77,
+  FR_CERULEAN_CAVE_2F=69, FR_VICTORY_ROAD_2F=69, FR_MT_EMBER_SUMMIT=69,
   FR_SAFARI_ZONE_CENTER=56, FR_SAFARI_ZONE_NORTH=56, FR_SAFARI_ZONE_WEST=56, FR_SAFARI_ZONE_EAST=56,
   FR_PALLET_TOWN=56, FR_VIRIDIAN_CITY=56, FR_PEWTER_CITY=77, FR_CERULEAN_CITY=69,
   FR_VERMILION_CITY=56, FR_LAVENDER_TOWN=77, FR_CELADON_CITY=77, FR_FUCHSIA_CITY=56,
   FR_SAFFRON_CITY=56, FR_CINNABAR_ISLAND=69,
   FR_MT_MOON_1F=52, FR_MT_MOON_B1F=56, FR_MT_MOON_B2F=69, FR_MT_EMBER_EXTERIOR=52,
-  FR_ROCK_TUNNEL_1F=62, FR_ROCK_TUNNEL_B1F=62,
   FR_PLAYERS_HOUSE_1F=56, FR_PEWTER_CITY_GYM=56,
   FR_CERULEAN_CITY_GYM=56, FR_VERMILION_CITY_GYM=56, FR_SAFFRON_CITY_GYM=56,
-  FR_CELADON_CITY_GYM=62, FR_FUCHSIA_CITY_GYM=62, FR_CINNABAR_ISLAND_GYM=56,
+  FR_CINNABAR_ISLAND_GYM=56,
   FR_VIRIDIAN_CITY_GYM=56, FR_SAFFRON_CITY_DOJO=56,
   FR_POKEMON_LEAGUE_LORELEIS_ROOM=56, FR_POKEMON_LEAGUE_BRUNOS_ROOM=56,
   FR_POKEMON_LEAGUE_AGATHAS_ROOM=56, FR_POKEMON_LEAGUE_LANCES_ROOM=56,
   FR_POKEMON_LEAGUE_CHAMPIONS_ROOM=56,
-  FR_POKEMON_TOWER_3F=62, FR_POKEMON_TOWER_4F=62, FR_POKEMON_TOWER_5F=62, FR_POKEMON_TOWER_6F=62,
-  FR_POKEMON_MANSION_1F=62, FR_POKEMON_MANSION_2F=62, FR_POKEMON_MANSION_3F=62, FR_POKEMON_MANSION_B1F=62,
-  FR_SSANNE_1F_ROOM2=60, FR_SSANNE_1F_ROOM5=60, FR_SSANNE_1F_ROOM7=60,
-  FR_SSANNE_2F_ROOM2=60, FR_SSANNE_2F_ROOM4=60,
-  FR_SSANNE_B1F_ROOM1=60, FR_SSANNE_B1F_ROOM2=60, FR_SSANNE_B1F_ROOM3=60, FR_SSANNE_B1F_ROOM4=60,
 }
--- These floors also support one Rocket sending several fighters at once.
-local rocketFloors={}
-for n=1,4 do rocketFloors["FR_ROCKET_HIDEOUT_B"..n.."F"]=62 end
-for n=1,11 do rocketFloors["FR_SILPH_CO_"..n.."F"]=62 end
+-- Town, route, cave and interior. Check the actual catalog slot since
+-- Route 21 is split in two and some One Island IDs start with SEVII_.
+local pitchByType={[1]=69,[3]=62,[4]=62,[8]=62}
+local function fieldPitch(id,def)
+  local catalog=require("src.import.gba.map_catalog")
+  local group,num=catalog.groupNumFor(id)
+  -- Group zero contains link facilities. Keep unknown and test rooms flat.
+  if not group or group==0 or catalog.mapIdFor(group,num)~=id
+      or id:find("PROTOTYPE") or id:find("UNUSED") then return end
+  if id:match("^FR_ROUTE_%d+$") then return 46 end
+  if id:match("^FR_SSANNE_%w+_ROOM%d+$") then return 60 end
+  return pitches[id] or pitchByType[def.mapType]
+end
 local function battleView(s)
+  if s.hoenn or s.ground.layout or s.terrain=="underwater" then return end
   if Pipelines.worldPipeline()~=paperId or Pipelines.level(paperId)~=1 then return end
-  local map=s.session.map
-  local pitch=rocketFloors[map] or pitches[map] or map:match("^FR_ROUTE_%d+$") and 46
-  if not pitch or s.ground.layout or s.terrain=="underwater" then return end
-  -- Papermon applies the Flash mask to its map before RTC draws actors.
-  -- Keep the native field mask until Flash has lit the entire chamber.
-  if require("src.core.game3.field_view").flashRadius() then return end
+  local pitch=fieldPitch(s.session.map,s.ground.tiles[1].def)
+  if not pitch then return end
   if s.ground.surfing or s.terrain=="water" or s.terrain=="surf" or (s.method and s.method:match("^rod")) then
     pitch=math.max(pitch,69)
   end
   -- Every trainer needs a known position for the throw, including both owners in pairs.
-  if s.special or s.roamer or s.staticNpc or s.lesson or s.rocket and not rocketFloors[map] then return end
   if s.double then
     if s.wild or not s.pairTrainers or not s.ground.partner
         or #s.world.actors~=(s.soloPairs and 3 or 4) then return end
-  elseif s.ground.partner or #s.world.actors~=2 then return end
-  if (s.wild and #s.foes~=1) or (not s.wild and not s.ground.rival) then return end
+  elseif s.ground.partner or #s.world.actors~=(s.pack and #s.foes+1 or 2) then return end
+  if not s.wild and not s.ground.rival then return end
   local paper=s.game.mods.exports.papermon
   local api=paper and paper.battle
   if not (type(api)=="table" and api.api==1 and type(api.draw)=="function"

@@ -8,6 +8,7 @@ local Sprites=require("src.core.game3.ow_sprites")
 local Effects=require("src.core.game3.field_effects")
 local Surf=require("src.core.game3.surf_bob")
 local Player=require("src.core.game3.player")
+local View=require("src.core.game3.field_view")
 local Objects=require("src.core.game3.objects")
 local Ghosts=require("src.core.game3.ghosts")
 local Script=require("src.core.game3.scripting.space")
@@ -33,9 +34,9 @@ local function camera(self,s,ctx)
     local b=s.world.actors[i]
     if s.world.time==0 or not b.withdrawn then include(b);others=others+1 end
   end
-  -- Rocket reserves join the same side mid-fight. Follow their throw
-  -- from the trainer, then tighten again as active opponents drop out.
-  local group=s.double or s.rocket and others>1
+  -- Widen for wild packs and Rocket reinforcements, then tighten
+  -- again as active opponents drop out.
+  local group=s.double or others>1
   local indoor=stage.tiles[1].def.mapType==8
   if s.world.time==0 and (s.double or indoor and stage.rival) then
     include(stage.trainer);include(stage.rival)
@@ -46,7 +47,7 @@ local function camera(self,s,ctx)
   local dx,dy=(right-left)/16,(bottom-top)/16
   -- S.S. Anne cabins are only six tiles wide. Keep the full opening
   -- framing for both throws, then ease in when the fighters are close.
-  local cabin=stage.columns<=8 and not s.double and s.world.time>0
+  local cabin=stage.columns<=8 and not group and s.world.time>0
   local tall=cabin and math.max(6.5,(dx+4)/aspect,dy+3.5)
     or math.min(14,math.max(8,(dx+5)/aspect,dy*.8+5))
   if group then
@@ -59,6 +60,11 @@ local function camera(self,s,ctx)
     local span=math.abs(stage.rival.x-stage.trainer.x)/16+1.5
     tall=math.max(tall,math.min(12.5,span/(aspect*.45)))
   end
+  -- Large stationary flyers can extend three tiles above their feet.
+  if s.legendary then
+    local minimum=s.session.map=="FR_NAVEL_ROCK_SUMMIT" and 12 or 10
+    tall=math.max(tall,minimum,math.min(14,dy+5))
+  end
   -- Clamp the centre to keep the controlled fighter in frame even
   -- when the farthest pair exceeds the maximum zoom.
   local function follow(origin,lo,hi,limit)
@@ -66,7 +72,15 @@ local function camera(self,s,ctx)
   end
   local x=(stage.ox+a.x-8)/16+follow(a.x,left,right,tall*aspect*.32)
   local y=(stage.oy+a.y-8)/16+follow(a.y,top,bottom,tall*.34)-(indoor and .4 or .7)
+  if s.legendary then y=y-.45 end
   if group then y=y+math.max(0,math.min(1.5,(dy-5)*.15)) end
+  -- In darkness frame the lead first. The light circle is fixed in screen
+  -- pixels, so a wide camera centred between distant actors can hide both.
+  if View.flashRadius() then
+    tall=math.max(tall,12)
+    x=(stage.ox+a.x-8)/16
+    y=(stage.oy+a.y-8)/16-.45
+  end
   local age=s.age
   local t=self.age and 1-math.exp(-9*math.max(0,age-self.age)) or 1
   self.age=age
@@ -496,6 +510,21 @@ function Paper:draw(s,ctx)
     g.pop()
   end
   if s.frame.fieldEffect then s.frame.fieldEffect(w,h,false,s.frame.fieldEffectState,h/(16*tall)) end
+  -- Papermon masks its scenery before our pass. Apply the field light
+  -- to the completed scene as well, keeping the HUD outside the mask.
+  local radius=View.flashRadius()
+  if radius then
+    g.push("all")
+    g.origin()
+    g.setShader()
+    g.setColor(0,0,0,1)
+    g.scale(w/ctx.vw,h/ctx.vh)
+    for _,span in ipairs(View.flashSpansFor(radius,ctx.vw,ctx.vh,math.floor(ctx.vw/2),math.floor(ctx.vh/2))) do
+      if span.left>0 then g.rectangle("fill",0,span.y,span.left,span.height) end
+      if span.right<ctx.vw then g.rectangle("fill",span.right,span.y,ctx.vw-span.right,span.height) end
+    end
+    g.pop()
+  end
   return self.canvas
 end
 

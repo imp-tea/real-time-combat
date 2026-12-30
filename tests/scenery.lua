@@ -14,7 +14,7 @@ return function(game,U,out)
     {"CELADON_CITY",28,14},{"LAVENDER_TOWN",16,10},{"PEWTER_CITY",25,13},
     {"VIRIDIAN_FOREST",13,31},{"PALLET_TOWN",6,17,"fish"},{"ROUTE_12",11,50,"surf"},
     {"MT_MOON_B2F",22,29},{"MT_MOON_B1F",5,16},{"MT_MOON_1F",33,20},
-    {"MT_EMBER_EXTERIOR",26,34},{"ROCK_TUNNEL_1F",16,20,"flat"},
+    {"MT_EMBER_EXTERIOR",26,34},{"ROCK_TUNNEL_1F",16,20,"dark"},
     {"ROCK_TUNNEL_1F",16,20,"lit"},{"ROCK_TUNNEL_B1F",22,13,"lit"},
     {"PLAYERS_HOUSE_1F",5,5},{"PEWTER_CITY_GYM",6,12},
     {"PALLET_TOWN",8,14},{"VIRIDIAN_CITY",18,19},{"CERULEAN_CITY",22,22},
@@ -36,7 +36,7 @@ return function(game,U,out)
     P.currentElevation,P.elevation,P.surfing=0,3,wet
     P.updateElevation(x,y)
     U.wait(35)
-    if mode=="flat" or mode=="lit" then
+    if mode=="dark" or mode=="lit" then
       local view=require("src.core.game3.field_view")
       assert(view.flashRadius(),"expected a dark cave")
       if mode=="lit" then
@@ -54,12 +54,15 @@ return function(game,U,out)
       assert(U.still(game,os.getenv("RTB_OUT").."/"..tag..suffix..".png"))
       assert(not s.failed and not s.ground.layout)
       local cam=assert(s.paintCamera)
-      if mode=="flat" then assert(not cam.paper,tag);return end
+      if mode=="dark" then assert(cam.tall>=12 and require("src.core.game3.field_view").flashRadius(),tag) end
       assert(cam.paper and cam.depth,tag)
       if suffix=="" then
         for _,a in ipairs(s.world.actors) do
           local u,v,scale=api.project((a.x+s.ground.ox-8)/16,(a.y+s.ground.oy-8)/16)
           assert(u>0 and u<1 and v>0 and v<1 and scale>0,tag.." off screen")
+          if mode=="dark" and a==s.world.actors[1] then
+            assert(math.abs(u-.5)<.07 and math.abs(v-.5)<.1,"lead outside the light")
+          end
         end
       end
     end

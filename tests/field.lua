@@ -46,6 +46,9 @@ return function(game)
   local tower=mode=="ghost" or mode=="mother"
   local scripted=staged or mode=="bench" or mode=="tower-single" or mode=="solo" or mode=="tutorial" or mode=="paired" or mode=="challenge"
   local special=scripted or tower or mode=="roamer" or mode=="legend" or mode=="scripted" or mode=="rival"
+  local paperExtra=game.mods.exports.papermon and not forceArena and not autoLegend and
+    (tower or mode=="pack" or mode=="duo" or mode=="tower-pair" or mode=="tower-single"
+      or mode=="tutorial" or mode=="rival" or mode=="roamer" or mode=="legend" or mode=="scripted")
   local enabled = mode ~= "control"
   local loaded, mew = false, false
   for _, loadedMod in ipairs(game.mods.loaded) do
@@ -62,7 +65,7 @@ return function(game)
   U.wait(240)
   local session = assert(game.session)
   -- Automatic chooses an arena for the point-blank Route 16 opening.
-  if forceArena or room or paperRocket or routeTrainer or paperTrainer or (mode=="route16" and game.mods.exports.papermon)
+  if forceArena or paperExtra or room or paperRocket or routeTrainer or paperTrainer or (mode=="route16" and game.mods.exports.papermon)
       or mode=="legend" and not autoLegend then
     session.modData.field_rush=session.modData.field_rush or {}
     session.modData.field_rush.arenaMode=forceArena and "always" or "field"
@@ -710,7 +713,9 @@ return function(game)
         Objects.setObjectXY(4,48,45)
       elseif mode=="tower-single" then
         route="FR_TRAINER_TOWER_1F"
-        place(15,14)
+        -- The tile below the trainer is a wall on the singles layout.
+        place(14,13)
+        assert(Collision.isWalkable(14,13))
         Objects.showObject(3)
       elseif mode=="tower-pair" then
         route="FR_TRAINER_TOWER_1F"
@@ -896,6 +901,7 @@ return function(game)
   end
   assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName..".png"))
   if paperPair or paperTrainer then assert(s.paintCamera.paper,"lost 3D view during send-outs") end
+  if paperExtra then assert(s.paintCamera.paper and s.paintCamera.depth and not s.ground.layout and not s.failed,shotName) end
   local function resolveKO()
     U.wait(10)
     local clock=s.world.time

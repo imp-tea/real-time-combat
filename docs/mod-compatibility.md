@@ -1,12 +1,12 @@
 # Playing Real Time Combat with other mods
 
-These results apply to **RTC on `dev`**, tested with released mod ZIPs on gen1recomp **v0.4.21** on macOS. The indoor tests also used **v0.4.24** with Papermon **1.14.2**. The published **RTC 1.0.1** predates these changes. With that download, use the flat renderer and set Papermon to **OFF** with **F7** before a fight.
+These results apply to **RTC on `dev`**, tested with released mod ZIPs on gen1recomp **v0.4.21** on macOS. The FireRed and LeafGreen map sweeps used **v0.4.24** with Papermon **1.14.2**. The published **RTC 1.0.1** predates these changes. With that download, use the flat renderer and set Papermon to **OFF** with **F7** before a fight.
 
 ## What works and where to contribute
 
 | Mod tested | Behavior on this branch | Work remaining and likely upstream needs |
 | --- | --- | --- |
-| [Papermon HD-2D 1.14.1](https://github.com/Nexhas28/papermon/releases/tag/v1.14.1) and [1.14.2](https://github.com/Nexhas28/papermon/releases/tag/v1.14.2) | Singles and paired trainers can use 3D scenery on numbered routes and [reviewed maps](#papermon-3d-battles), including fishing and surfing encounters. | No PR required. A small [optional depth accessor](#optional-papermon-change) would remove the dependency on renderer internals. |
+| [Papermon HD-2D 1.14.1](https://github.com/Nexhas28/papermon/releases/tag/v1.14.1) and [1.14.2](https://github.com/Nexhas28/papermon/releases/tag/v1.14.2) | RTC can use [3D scenery across Kanto and the Sevii Islands](#papermon-3d-battles), including Surf, fishing, packs and scripted encounters. | No PR required. A small [optional depth accessor](#optional-papermon-change) would remove the dependency on renderer internals. |
 | [Vivid Worlds 2.4.6](https://github.com/poooooby/wilds-of-hoenn/releases/tag/v2.4.6) | Ordinary visible encounters can use RTC. Herd leaders with support, wild doubles and Sweet Scent encounters stay turn-based. | No PR needed for ordinary encounters. Medium to high effort for special encounters. Ask for a supported way to read encounter details before implementing them. |
 | [CapnJames95 QoL Suite 0.3.16](https://github.com/CapnJames95/gen1recomp-qol-suite/releases/tag/v0.3.16) | Field combat, Known Moves and the Reusable TMs setting work in FireRed. | Low effort for core support. Port any desired battle shortcuts or pacing changes individually in RTC. |
 | [Theeohn QoL Comp 1.7.5](https://github.com/Theeohn/QoL-Comp/releases/tag/1.7.5) | Same checks passed with its own Keep TMs setting. | Low effort for core support. Features such as picking a lead during the native intro would need an RTC equivalent. |
@@ -24,30 +24,19 @@ Two FireRed combinations passed the same encounter, replacement, renderer restor
 
 ## Papermon 3D battles
 
-Use **Papermon HD-2D 1.14.1 or 1.14.2** and select **3D** with **F7** while exploring in FireRed or LeafGreen. Leave **Battlefield** on **Automatic** for normal play. To try the 3D camera on Route 1 without an arena taking over, choose **M → O → Battlefield → Overworld only**. Papermon Battle Scenes is a separate optional add-on for turn-based battles. The 3D tests below used FireRed. LeafGreen shares the Kanto map IDs and still needs a playtest.
+Use **Papermon HD-2D 1.14.1 or 1.14.2** and select **3D** with **F7** while exploring in FireRed or LeafGreen. Leave **Battlefield** on **Automatic** for normal play. Choose **M → O → Battlefield → Overworld only** to keep a fight in its original room, including leader and League battles. **Automatic** can choose a temporary 2D arena when space is tight or a boss has a custom arena. Papermon Battle Scenes is a separate optional add-on for turn-based battles.
 
-**Where 3D works** depends on the starting map and battlefield. The [map list](../field_rush/compatibility.lua) sets a camera angle for each reviewed location. Tall trees, roofs and the walls on Mt. Moon B2F need a steeper view. Adjacent roofs and raised docks can still cover feet.
+**All 412 stock field maps** in Kanto and the Sevii Islands can use the 3D camera. RTC checks the [game’s map catalog](../field_rush/compatibility.lua) and adjusts the angle for the terrain. This covers both halves of Route 21, forests, coasts, caves, towns, buildings, ships, all eight gyms, Rocket Hideout, Silph Co., the League, Trainer Tower and the event islands. Rooms without encounters stay quiet unless a script or another mod starts a fight. The five link rooms, four prototypes and four unused houses are outside this set.
 
-| Location | Overworld battles |
-| --- | --- |
-| Numbered Kanto routes and Viridian Forest | 3D, including the forest trainers |
-| Pallet, Viridian, Pewter, Cerulean, Vermilion, Lavender, Celadon, Fuchsia, Saffron and Cinnabar | 3D outdoors |
-| Mt. Moon 1F, B1F and B2F and the exterior of Mt. Ember | 3D |
-| Safari Zone Center, North, East and West | 3D for scripted RTC encounters outside a visit. Paid visits keep the game's Safari battle, balls and step counter. |
-| All eight Kanto Gyms | 3D on the gym floor. Select **M → O → Battlefield → Overworld only** for the leaders. **Automatic** can select a custom arena. |
-| Player's house 1F and Saffron Fighting Dojo | 3D |
-| S.S. Anne trainer cabins | 3D on 1F in rooms 2, 5 and 7, on 2F in rooms 2 and 4, and on B1F in rooms 1–4 |
-| Rocket Hideout B1F–B4F and Silph Co. 1F–11F | 3D, including Rocket reinforcements. The elevators are excluded. Silph's lobby has no resident trainer. |
-| Pokémon League | 3D in all four Elite Four rooms and the Champion’s room. Select **Overworld only** to keep the fight in the room. |
-| Pokémon Tower 3F–6F and Pokémon Mansion B1F and 1F–3F | 3D for ordinary encounters. Special encounters stay in 2D. |
-| Rock Tunnel 1F and B1F | 3D after Flash. In darkness, the 2D field keeps the native light circle and fighters outside it can be invisible. Use Flash before fighting here. |
-
-* **In 3D** fight one wild Pokémon, a trainer with reserves or a trainer pair. The **Route 8 twins** work with Automatic and both 2 vs 2 and 1 vs 2 settings. The Route 16 pair starts close enough to trigger an arena in our test. Select **Overworld only** to try it in 3D.
+* **Wild and scripted fights** include RTC packs, roamers, stationary legendaries and Pokémon Tower ghosts. Large flying opponents get extra headroom. On Navel Rock’s summit the lead lands on the open shelf below the narrow ridge so Ho-Oh’s wings leave it visible.
+* **Rock Tunnel** keeps the field’s light circle in 3D. The camera follows your lead in darkness. Opponents and attacks outside the circle can disappear from view. Use Flash to see the whole fight.
+* **Trainer battles** support singles, reserves and pairs with both trainers present. The **Route 8 twins** work with Automatic and both 2 vs 2 and 1 vs 2 settings. The Route 16 pair starts close enough to trigger an arena in our test. Select **Overworld only** to try it in 3D.
 * **Gym puzzles** keep their field collision. Cerulean distinguishes the pool from the walkway. Vermilion respects the switch gate and bins. Fighters cannot land on Saffron's active warp pads. In Fuchsia, touching an invisible wall briefly reveals that panel in both 2D and 3D.
-* **Rocket reinforcements** can bring up to three opponents into combat together in the Hideout and Silph Co. The camera follows each throw and tightens once only one opponent remains. Group battles with a single Rocket elsewhere still use the flat field. Spin arrows remain traversable during combat without triggering the field puzzle. RTC keeps landings off arrows and active warp pads, and respects the current Card Key door state. On Hideout B4F, Giovanni and the player walk around his desk to reach an open lane. This placement also applies to flat overworld battles.
+* **Rocket reinforcements** can bring up to three opponents into combat together in eligible Rocket battles. The camera follows each throw and tightens once only one opponent remains. Spin arrows remain traversable during combat without triggering the field puzzle. RTC keeps landings off active warp pads, arrows in the Hideout, Rocket Warehouse and Viridian Gym, fragile ice and waterfalls. It respects the current Card Key door state. On Hideout B4F, Giovanni and the player walk around his desk to reach an open lane. This placement also applies to flat overworld battles.
 * **Indoor camera** framing includes both trainers during the opening throws. In the narrow S.S. Anne cabins the camera moves closer when the fighters are near each other. You can still see dark space beyond the walls, and portraits can cover trainers once the camera follows the fighters.
 * **Camera** framing includes both opposing trainers and all landing spots for the opening throws. It then follows the active fighters, widens as they spread out and tightens after recalls. At extreme distances the camera stays near your lead, so a distant fighter can leave the frame. Portraits fade when they cover a fighter.
-* **In 2D** for temporary arenas, wild packs, doubles without two known trainers, underwater battles, special encounters and unlisted maps. Papermon's Original and HGSS views also use 2D combat. If Papermon cannot supply its battle view, RTC continues the same fight on the flat field. Nothing changes the selected exploration renderer.
+* **Native encounters** retain their own rules. Paid Safari Zone visits keep the game's capture battle, balls and step counter. Link battles stay with the game.
+* **2D combat** still applies to temporary arenas, doubles without two known trainers, underwater battles and unknown maps. Papermon's Original and HGSS views also use 2D combat. If Papermon cannot supply its battle view, RTC continues the same fight on the flat field. Nothing changes the selected exploration renderer.
 * **Fishing and surfing** use a steeper camera on supported maps. RTC keeps the rod animation and the surf mount. **Automatic** can still choose an arena in tight spaces. Water during a 3D fight uses Papermon's surface height. Over a quarter second, a fighter sinks until roughly a quarter of its idle sprite is below the ripples. The 2D view keeps its usual one-third depth. A raised dock in front can hide more of the sprite. Movement penalties are unchanged.
 * **Breakable obstacles** use the fighters' pixel scale. RTC draws Rock Tomb, Rock Slide, Sheer Cold ice blocks and Frenzy Plant hedges at 16 pixels per tile before scaling them with the camera.
 * **Scenery** can hide parts of fighters, trainers, projectiles, beams, grouped flames, waves, spray and ground effects. Trees can also interrupt the glow of send-outs and recalls or hide a thrown Poké Ball. Standing grass covers feet when enabled in Papermon. Behind dense cover, fighters have a translucent silhouette with a light outline. Labels, aim guides, attack indicators and the HUD stay readable.
@@ -121,6 +110,12 @@ python3 verify_field.py --game firered \
 ```
 
 For a dedicated FireRed check, use only the Papermon ZIP with the same game and ROM arguments and add `--cases double twins route16 arena-double occlusion cover elevation ridge surfaces crowd compatibility win water route-trainer catch switch forced`. The [occlusion case](../tests/occlusion.lua) captures the same poses with and without depth on Route 1. It measures visible pixels on an open path, under a tree, in standing grass and at the canopy edge. It compares covered and exposed portions of Hydro Cannon, Ice Beam and Bubble, checks a beam aimed toward the camera and verifies that aiming guides stay visible.
+
+For the full field sweep, run FireRed or LeafGreen with Papermon alone and `--cases atlas islands`. Use separate output directories for each game. The [drivers](../tests/atlas.lua) save a screenshot per battle. Allow several minutes and about 160 MB per game.
+
+* `atlas` stages one encounter on each of 412 field maps plus 49 additional Surf battles on maps with water and a water encounter table. It checks depth, projected fighter positions, puzzle tile restrictions and return to the field. The sweep advances combat without running unrelated map scripts. It samples one formation per surface and does not play through every story event or puzzle state.
+* `islands` stages 16 trainer and scripted battles with imported trainer records or species, including the Kindle Road pair, Rocket Warehouse, Mewtwo, the three legendary birds, Lugia, Ho-Oh and Deoxys. Both suites use **Overworld only**. Both cases passed in FireRed and LeafGreen with Papermon 1.14.2 on gen1recomp 0.4.24. The 16 encounters also passed with Papermon 1.14.1 in LeafGreen.
+* For longer FireRed checks with Papermon, run `--cases legend scripted roamer ghost mother tutorial rival pack duo tower-single tower-pair`. These [cases](../tests/field.lua) also check battle outcomes.
 
 For the visual suite, use FireRed and only Papermon with `--cases attacks scenery forest-trainer gym-trainer fish safari`. Allow several minutes. The output directory contains the PNGs and a log per case.
 

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent
 GEN3_DEFAULTS = ("gen3", "upgraded", "arenas", "regression")
 GEN3_OPTIONAL = ("arena-survey", "compatibility", "occlusion", "elevation", "cover", "ridge", "shore", "crowd", "visitors", "surfaces", "attacks", "scenery", "indoors", "headquarters")
 GEN3_CASES = (*GEN3_DEFAULTS, *GEN3_OPTIONAL)
+KANTO_FIELDS = ("atlas", "islands")
 CASES = (*GEN3_DEFAULTS, "arena-fish", "arena-pack", "arena-double", "auto-legend", "control", "win", "trainer", "switch", "forced", "catch", "box", "loss",
          "learn", "evolve", "passive", "reload", "run", "double", "rival",
          "scripted", "legend", "camera", "settings", "moves", "controls", "terrain", "water", "scroll", "book",
@@ -58,7 +59,7 @@ def verify(args):
         path = out / (name + ".log")
         with path.open("w") as log:
             run = subprocess.run([args.love.resolve(), engine], env={**env, **extra}, cwd=ROOT,
-                                 stdout=log, stderr=subprocess.STDOUT, timeout=900 if name=="attacks" else 420)
+                                 stdout=log, stderr=subprocess.STDOUT, timeout=1200 if name in ("attacks", "atlas") else 420)
         text = path.read_text(errors="replace")
         if (run.returncode or (name != "import" and "PASS " not in text)
                 or any(e in text for e in ("Field preparation:", "Field recovery:", "Moves page:", "hot-path pcall failed", "driver error:",
@@ -105,7 +106,7 @@ def verify(args):
         failures = []
         for name in cases:
             try:
-                driver = "gen3.lua" if name in GEN3_CASES else "field.lua"
+                driver = "gen3.lua" if name in GEN3_CASES or name in KANTO_FIELDS else "field.lua"
                 launch(name, POKEPORT_DRIVER=str(ROOT/"tests"/driver), RTB_CASE=name)
             except (RuntimeError, subprocess.TimeoutExpired) as error:
                 if keep or not args.keep_going:
@@ -147,7 +148,7 @@ if __name__ == "__main__":
     selection.add_argument("--demo", action="store_true", help="Keep a new, separate Route 1 practice profile")
     selection.add_argument("--doubles-demo", action="store_true", help="Keep a separate Route 8 practice profile")
 
-    selection.add_argument("--cases", choices=(*CASES, *GEN3_OPTIONAL, "route-trainer", "forest-trainer", "gym-trainer",
+    selection.add_argument("--cases", choices=(*CASES, *GEN3_OPTIONAL, *KANTO_FIELDS, "route-trainer", "forest-trainer", "gym-trainer",
                            "gym-cerulean", "gym-vermilion", "gym-saffron", "gym-celadon", "gym-fuchsia",
                            "gym-cinnabar", "gym-viridian", "league-lorelei", "league-bruno", "league-agatha",
                            "league-lance", "league-champion", "league-rematch"), nargs="+", default=CASES)
@@ -163,6 +164,7 @@ if __name__ == "__main__":
     if args.game != "firered":
         if args.cases == CASES:
             args.cases = GEN3_DEFAULTS
-        if args.demo or args.doubles_demo or args.reference or not set(args.cases).issubset(GEN3_CASES):
-            parser.error(f"Use {', '.join(GEN3_CASES)} for other games. The practice profiles and legacy tests use FireRed maps.")
+        allowed = GEN3_CASES + KANTO_FIELDS if args.game == "leafgreen" else GEN3_CASES
+        if args.demo or args.doubles_demo or args.reference or not set(args.cases).issubset(allowed):
+            parser.error(f"Use {', '.join(allowed)} for {args.game}. The practice profiles and legacy tests use FireRed maps.")
     verify(args)

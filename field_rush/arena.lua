@@ -113,9 +113,11 @@ function Arena.terrain.battleTerrainOn(id,def,x,y,elevation,warp,active)
   local ridge=Permissions.isLedge(col) and jumps[col%8]
   local walkable=active and C.isWalkable(x,y) or not active and Permissions.isWalkable(col)
   local free=wet or ridge or walkable and not C.elevationMismatchOn(def,P.surfing and 3 or elevation,x,y)
-  -- Spin arrows remain traversable. Keep throws and retreats off them.
-  local spin=(id=="FR_ROCKET_HIDEOUT_B2F" or id=="FR_ROCKET_HIDEOUT_B3F") and C.isSpinTile(behavior)
-  return free,wet,ridge,warp or ridge or spin or C.isWarpMetatileBehavior(behavior),behavior
+  -- Field puzzle scripts pause in combat. Keep throws and retreats off
+  -- arrows, fragile ice and waterfalls without blocking movement across them.
+  local hazard=id:sub(1,3)=="FR_" and (C.isSpinTile(behavior) or C.isWaterfall(behavior)
+    or C.isThinIce(behavior) or C.isCrackedIce(behavior))
+  return free,wet,ridge,warp or ridge or hazard or C.isWarpMetatileBehavior(behavior),behavior
 end
 
 -- Some fences block a side of a walkable tile. Use the same narrow wall
@@ -138,7 +140,11 @@ local function deploy(s,sim,ground)
     local placed
     if a.team==1 then
       local x,y=red.x-33,red.y+(a.id==1 and 24 or -24)
-      if owner then
+      if s.staticNpc and s.session.map=="FR_NAVEL_ROCK_SUMMIT" then
+        -- Ho-Oh flies in from beyond a one-tile ridge. Send the lead
+        -- back to the open shelf so the two sprites start clear of each other.
+        x,y=7.5*16-stage.ox,18.5*16-stage.oy
+      elseif owner then
         local dx,dy=owner.x-red.x,owner.y-red.y
         local offset=s.double and (a.id==1 and .22 or -.22) or 0
         x,y=red.x+dx*.3-dy*offset,red.y+dy*.3+dx*offset
