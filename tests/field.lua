@@ -11,7 +11,8 @@ return function(game)
   local Collision = require("src.core.game3.collision")
   local Rng = require("src.core.game3.rng")
   local Stack = require("src.ui.game3.stack")
-  local mode = assert(os.getenv("RTB_CASE"))
+  local shotName=assert(os.getenv("RTB_CASE"))
+  local mode=shotName
   local routeTrainer=mode=="route-trainer"
   if routeTrainer then mode="trainer" end
   local forceArena=mode:match("^arena%-(.+)")
@@ -41,7 +42,9 @@ return function(game)
   game:_handleBootAction({action=(mode=="reload" or mode=="tm-reload" or mode=="continue" or mode=="doubles-continue") and "continue" or "new_game", name="RED"})
   U.wait(240)
   local session = assert(game.session)
-  if forceArena or routeTrainer or mode=="legend" and not autoLegend then
+  -- Automatic chooses an arena for the point-blank Route 16 opening.
+  if forceArena or routeTrainer or (mode=="route16" and game.mods.exports.papermon)
+      or mode=="legend" and not autoLegend then
     session.modData.field_rush=session.modData.field_rush or {}
     session.modData.field_rush.arenaMode=forceArena and "always" or "field"
   end
@@ -129,14 +132,14 @@ return function(game)
         assert(s.paintCamera.x==opening.x and s.paintCamera.y==opening.y)
         sends[t.actor.id]=t
         if mode=="win" or mode=="trainer" or mode=="double" or mode=="fish" then
-          assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-lead-"..t.actor.id..".png"))
+          assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-lead-"..t.actor.id..".png"))
         end
       end
       if not s.transfer and not s.unveiling and (s.introPrompt or s.tutorial and s.tutorial.index>0) then
         if s.tutorial and s.tutorial.index>0 then
           pages=pages+1
           if pages==5 or s.tutorial.group and pages==1 then
-            assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-tutorial.png"))
+            assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-tutorial.png"))
           end
         end
         game:keypressed("z");U.wait(1);game:keyreleased("z")
@@ -702,6 +705,10 @@ return function(game)
     return
   end
   local s=assert(screen(),"no takeover")
+  local paperPair=game.mods.exports.papermon~=nil and street and not forceArena
+  if street then
+    assert(s.paintCamera and (not not s.paintCamera.paper)==paperPair,"wrong doubles renderer")
+  end
   if game.mods.exports.papermon and (routeTrainer or mode=="win" or mode=="water") then
     assert(s.paintCamera and s.paintCamera.paper,"missing 3D battle")
   end
@@ -784,11 +791,17 @@ return function(game)
       assert(s.transfer.trainer==s.pairTrainers[1] and s.world.actors[other].withdrawn)
     end
     for _=1,180 do if s.transfer.time>.32 then break end;U.wait(1) end
-    assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-send.png"))
+    assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-send.png"))
     if pair then
       for _=1,90 do if s.transfer.actor.id==other and s.transfer.time>.31 then break end;U.wait(1) end
       assert(s.transfer.actor.id==other and s.transfer.trainer==s.pairTrainers[2])
-      assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-second.png"))
+      assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-second.png"))
+      if paperPair and mode=="double" then
+        for _,owner in ipairs(s.pairTrainers) do
+          local u=game.mods.exports.papermon.battle.project((owner.x+s.ground.ox-8)/16,(owner.y+s.ground.oy-8)/16)
+          assert(u>.28 and u<.72,"trainer behind a portrait during send-out")
+        end
+      end
     end
     for _=1,130 do if not s.transfer then break end;U.wait(1) end
     assert(not s.transfer and s.world.time<.1)
@@ -808,7 +821,8 @@ return function(game)
     if s.world.actors[1].moves[s.choice]:match("EMBER") then break end
     U.tap(game,"select")
   end
-  assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode..".png"))
+  assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName..".png"))
+  if paperPair then assert(s.paintCamera.paper,"lost 3D view during send-outs") end
   local function resolveKO()
     U.wait(10)
     local clock=s.world.time
@@ -1255,12 +1269,42 @@ return function(game)
     print("PASS "..mode);return
   end
   if mode=="double" then
-    assert(not s.paintCamera.paper,"doubles must use the flat renderer")
     local a=s.world.actors
+    if s.paintCamera.paper then
+      local function framed()
+        local project=game.mods.exports.papermon.battle.project
+        for j,f in ipairs(a) do
+          local u,v,tile=project((f.x+s.ground.ox-8)/16,(f.y+s.ground.oy-8)/16)
+          print("Frame",j,u,v,tile)
+          assert(u>.07 and u<.93 and v>tile*1.5 and v<.87,"fighter outside the view")
+        end
+      end
+      framed()
+      -- Only the second pair moves. Settle the camera without letting
+      -- the simulation consume any inputs or change the result.
+      local c,d=a[3],a[4]
+      local cx,cy,dx,dy,age=c.x,c.y,d.x,d.y,s.age
+      local before=s.paintCamera.tall
+      c.x,c.y=a[1].x-6*16,a[1].y
+      d.x,d.y=a[2].x+6*16,a[2].y+16
+      s.age=age+2
+      assert(U.still(game,os.getenv("RTB_OUT").."/double-spread.png"))
+      assert(s.paintCamera.tall>before+1,"second pair ignored")
+      framed()
+      c.x,c.y=a[1].x-3*16,a[1].y-2*16
+      d.x,d.y=a[2].x+3*16,a[2].y+10*16
+      s.age=age+4
+      assert(U.still(game,os.getenv("RTB_OUT").."/double-depth.png"))
+      framed()
+      c.x,c.y,d.x,d.y,s.age=cx,cy,dx,dy,age+6
+      assert(U.still(game,os.getenv("RTB_OUT").."/double-regroup.png"))
+      s.age=age
+    end
     assert(s.double and #a==4 and a[1].team==a[3].team and a[2].team==a[4].team)
     assert(a[1].lockTarget==2)
     game:keypressed("e");U.wait(2);game:keyreleased("e")
     assert(a[1].lockTarget==4 and s.targetId==4)
+    if paperPair then assert(s.paintCamera.paper,"lost 3D view on target change") end
     print("Four live battlers",a[1].label,a[2].label,a[3].label,a[4].label)
   end
   if mode=="water" then

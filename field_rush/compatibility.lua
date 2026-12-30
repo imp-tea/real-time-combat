@@ -9,13 +9,16 @@ local paperId="papermon:hd"
 local newPaper
 local function battleView(s)
   if Pipelines.worldPipeline()~=paperId or Pipelines.level(paperId)~=1 then return end
-  -- Only ordinary land singles on Kanto's numbered routes. A trainer
-  -- may have reserves but must have a known position for the throw.
+  -- Ordinary land encounters on Kanto's numbered routes. Every trainer
+  -- needs a known position for the throw, including both owners in pairs.
   if not s.session.map:match("^FR_ROUTE_%d+$") or s.ground.layout or s.ground.surfing
       or s.terrain=="water" or s.terrain=="surf" or s.terrain=="underwater"
       or (s.method and s.method:match("^rod")) then return end
-  if s.special or s.double or s.roamer or s.staticNpc or s.lesson or s.rocket
-      or s.ground.partner or #s.world.actors~=2 then return end
+  if s.special or s.roamer or s.staticNpc or s.lesson or s.rocket then return end
+  if s.double then
+    if s.wild or not s.pairTrainers or not s.ground.partner
+        or #s.world.actors~=(s.soloPairs and 3 or 4) then return end
+  elseif s.ground.partner or #s.world.actors~=2 then return end
   if (s.wild and #s.foes~=1) or (not s.wild and not s.ground.rival) then return end
   local paper=s.game.mods.exports.papermon
   local api=paper and paper.battle

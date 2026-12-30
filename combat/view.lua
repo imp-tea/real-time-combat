@@ -1044,6 +1044,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       add(field.x,field.y,function(x,y) draw(field,x,y) end)
     end
     for _,beam in ipairs(w.beams) do
+      local first=#list+1
       local recipe=lib.moves[beam.key]
       local art=fx and moveArt[recipe.move_type]
       local tune=kernel.sim.config(recipe)
@@ -1078,6 +1079,18 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           end,beam.emission and (beam.y+beam.dy*distance+beam.emission.groundOffset+.01))
         end
       end
+      -- A continuous ray spans several map depths. Segmented clips
+      -- already have individual origins, so give each its own footprint.
+      if project and not tune.cone_degrees then
+        local lift=kernel.sim.projectileGroundOffset(w,beam)
+        for i=first,#list do
+          local part=list[i]
+          if part.x==s.ground.ox+beam.x-8 and part.y==s.ground.oy+beam.y-8 then
+            part.rayX,part.rayY=beam.dx*beam.length,beam.dy*beam.length
+          end
+          part.footY=part.sortY or part.y+lift
+        end
+      end
     end
     for _,cloud in ipairs(w.sandWakes or {}) do
       add(cloud.x,cloud.y,function(x,y)
@@ -1096,8 +1109,12 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       end)
     end
     if fx then
+      local first=#list+1
       flames.collect(s,add)
       waterMoves.collect(s,add)
+      if project then
+        for i=first,#list do list[i].footY=list[i].y end
+      end
       electricMoves.collect(w,add)
       steelMoves.collect(s,add)
       dragonMoves.collect(s,add)
@@ -1108,7 +1125,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       local t=kernel.sim.config(recipe)
       local px,py,progress,arc=emitters.projectilePosition(w,p,t,kernel.sim)
       p.fxX,p.fxY=px,py
-      add(px,py+arc,function(x,y)
+      local shotEntry=add(px,py+arc,function(x,y)
         local art=fx and moveArt[recipe.move_type]
         if fx and p.attack and p.attack.reflectedHP and moveArt.GUARD.shot(p,x,y-arc) then return end
         if fx and moveArt.ALLURE.shot(s,p,x,y-arc,progress) then return end
@@ -1178,6 +1195,19 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           if t.revision=="tri_attack" or (flash and flash>=0 and flash<.14) then g.setShader(previousShader) end
         end
       end,p.emission and (p.y+p.emission.groundOffset+.01))
+      if project then
+        local water=fx and waterMoves.projectile(p)
+        if water=="HYDRO_PUMP" or fx and flames.profile(p) then
+          -- These casts share a collected wave or flame texture.
+          shotEntry.kind="combat_ground"
+        else
+          shotEntry.footY=s.ground.oy+p.y+kernel.sim.projectileGroundOffset(w,p)-8
+          if water=="WATER_GUN" then
+            local dx,dy,length=waterMoves.jetVector(p)
+            shotEntry.rayX,shotEntry.rayY=-dx*length,-dy*length
+          end
+        end
+      end
     end
     for _,e in ipairs(w.effects) do
       local age=battleFlow.blastVisualAge(e)
@@ -1195,7 +1225,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         or flames.isImpact(e) or steelMoves.replaces(e.precastKey or e.impactKey)
         or dragonMoves.replaces(key))) then
         local ex,ey=emitters.offset(e.emission,0)
-        add(e.x+ex,e.y+ey,function(x,y)
+        local effect=add(e.x+ex,e.y+ey,function(x,y)
           if fx and (waterMoves.effect(e,x,y) or electricMoves.effect(e,x,y)) then return end
           if e.furyGlow then kernel.combat_feedback.tintAmount(white,e.furyGlow) end
           if e.drawScale and e.drawScale~=1 then
@@ -1206,6 +1236,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             drawClip(lib.effects[tostring(e.id)],e.facing,age*(e.playbackSpeed or 1),x,y,false,nil,e.offsetScale)
           end
         end,e.emission and (e.y+e.emission.groundOffset+.01))
+        if project then effect.footY=effect.sortY or effect.y end
       end
     end
   end

@@ -70,6 +70,7 @@ function H:finish(opacity)
  if not shader then shader=g.newShader([[
   extern vec4 regions[64];
   extern int regionCount;
+  extern float faded;
   extern vec2 hudSize;
   vec4 effect(vec4 color, Image image, vec2 uv, vec2 pixel) {
    vec2 p=uv*hudSize;
@@ -77,12 +78,15 @@ function H:finish(opacity)
    for(int i=0;i<64;i++) {
     if(i>=regionCount) break;
     vec4 r=regions[i];
-    if(p.x>=r.x && p.y>=r.y && p.x<r.z && p.y<r.w) {opacity=0.5;break;}
+    if(p.x>=r.x && p.y>=r.y && p.x<r.z && p.y<r.w) {opacity=faded;break;}
    }
    return Texel(image,uv)*color*opacity;
   }
  ]])end
  shader:send('hudSize',{self.width,self.height});shader:send('regionCount',#self.regions)
+ -- At the wider doubles zoom the bars can hide an entire fighter.
+ local camera=self.s.paintCamera
+ shader:send('faded',camera and camera.paper and self.s.double and .25 or .5)
  if #self.regions>0 then shader:send('regions',unpack(self.regions))end
  g.push('all');g.setShader(shader);g.setBlendMode('alpha','premultiplied');g.setColor(1,1,1,1)
  if opacity then g.setColor(opacity,opacity,opacity,opacity) end

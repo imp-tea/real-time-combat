@@ -131,7 +131,7 @@ On the field, open **M → O → Battlefield** or **LB → Y → Battlefield**. 
 | **Always arenas** | A temporary arena for each supported encounter, including the same Gym Leader courts. |
 | **Overworld only** | The engine takes over if the mod cannot find safe positions on the map. |
 
-The catching lesson keeps its scripted positions. The setting leaves native battles, story progression, wild encounter tables and trainer parties alone. Use the default flat renderer.
+The catching lesson keeps its scripted positions. The setting leaves native battles, story progression, wild encounter tables and trainer parties alone. Use the default flat renderer with the 1.0.0 release.
 
 On the overworld, the mod checks a walkable path from your trainer to each send-out and from your lead to each wild Pokémon. A clear tile behind a fence is only eligible if there’s a path to it. The checks include each fighter’s size, map collisions and occupied tiles.
 
@@ -330,7 +330,7 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 * Link battles, external partner battles, Poké Dude demonstrations and unsupported battle types stay native. Unsupported parties or maps without room can fall back too.
 * FireRed owns quest progression, native prizes and the fishing bite sequence. Selected NPC lines, tips, badge explanations and PP prompts match the field rules. The mod excludes conversion-specific dialogue about flight, party-wide EXP sharing, altered trade evolutions and randomized teams.
 * FireRed controls the outer story timing, Pokédex registration, naming and evolution scenes. A fight with no reliable sprite match can use a roster announcement without a visible thrower. Kanto Rush’s custom map layouts and story edits are outside this mod.
-* With the **1.0.0 release**, select **OFF** with **F7** in Papermon before an encounter to prevent clipping. The development build uses [Papermon’s 3D battle view](mod-compatibility.md#papermon-3d-battles) for ordinary land singles on numbered Kanto routes. Other fights automatically use 2D. See [mod compatibility](mod-compatibility.md) for the renderer limits, special encounter rules and menu workarounds.
+* With the **1.0.0 release**, select **OFF** with **F7** in Papermon before an encounter to prevent clipping. The development build uses [Papermon’s 3D battle view](mod-compatibility.md#papermon-3d-battles) for land singles and paired trainers on numbered Kanto routes. Try the Route 8 twins with **Battlefield** set to **Automatic**. Temporary arenas and other fights use 2D. See [mod compatibility](mod-compatibility.md) for the renderer limits, special encounter rules and menu workarounds.
 * Playback continuity depends on FireRed’s native music source. An alternate soundtrack without a compatible player can restart the track. Other mods that replace the audio player or Summary screen could conflict with these temporary changes.
 * The map graph comes from stock connections. The tests cover a small sample of routes, interiors, elevations and scripted trainer positions. The original trainer remains on the encounter map even if combat scrolls far away.
 * The mod cannot reconstruct old moves already deleted before installation. Turn-based ball bonuses use elapsed combat time. The AI tests cover specific decisions and do not establish equivalent difficulty across matchups.

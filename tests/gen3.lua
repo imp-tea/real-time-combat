@@ -24,13 +24,15 @@ return function(game)
   if not game.data.maps[route] then route=profile.map.enginePrefix.."ROUTE_101" end
   local x,y=9,10
   if profile.family=="frlg" then y=18 end
+  local elevation=os.getenv("RTB_CASE")=="elevation"
+  if elevation then route,x,y="FR_ROUTE_12",8,42 end
   Map.load(nil,game,route,{x=x,y=y,facing="right"})
   session.x,session.y,session.facing=x,y,"right"
   Player.cellX,Player.cellY,Player.px,Player.py=x,y,x*16,y*16
   Player.targetX,Player.targetY,Player.facing=x,y,"right"
   U.wait(90)
   print("Map",profile.id,session.map,Player.cellX,Player.cellY)
-  if os.getenv("RTB_CASE")=="occlusion" then
+  if elevation or os.getenv("RTB_CASE")=="occlusion" then
     return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","occlusion.lua"))(game,U,out)
   end
   if os.getenv("RTB_CASE")=="compatibility" then

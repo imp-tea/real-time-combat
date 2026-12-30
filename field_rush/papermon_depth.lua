@@ -52,15 +52,22 @@ vec4 position(mat4 transform, vec4 p) {
 #ifdef PIXEL
 extern highp Image scenery;
 extern highp vec4 lens; // height, inverse distance, tan(pitch), 2/clip scale
-extern highp vec3 pose; // foot row, tile height (zero for terrain), reveal
+extern highp vec4 pose; // foot row, tile height (zero for terrain), reveal, ray end size
+extern highp vec4 axis; // ray start and direction divided by squared length, in pixels
 vec4 effect(vec4 tint, Image image, vec2 uv, vec2 pixel) {
   vec4 ink=Texel(image,uv)*tint;
-  if (ink.a==0.) return ink;
+  // Additive glows can have nonzero colour with zero alpha.
+  if (all(equal(ink,vec4(0.)))) return ink;
   highp vec2 screen=pixel/love_ScreenSize.xy;
   highp float surface=(.5-Texel(scenery,screen).r)*lens.w;
   highp float size=tile;
   highp float bias=pose.z;
-  if (pose.y>0.) {
+  if (pose.w>0.) {
+    // Inverse distance is linear along a projected straight line.
+    highp float t=clamp(dot(pixel-axis.xy,axis.zw),0.,1.);
+    size=mix(pose.y,pose.w,t);
+    bias=.12;
+  } else if (pose.y>0.) {
     size=pose.y;
     highp float up=(pose.x-screen.y)/size;
     // Rise along an upright plane above the feet. Below them follow
@@ -105,9 +112,10 @@ function Depth:begin(depth,...)
   mod.log:warn("Papermon depth unavailable: "..tostring(result))
 end
 
-function Depth:paint(item,v,size,hint)
+function Depth:paint(item,v,size,hint,axis,last)
   local shader=self.shader
-  shader:send("pose",{v,size,hint})
+  shader:send("pose",{v,size,hint,last or 0})
+  if axis then shader:send("axis",axis) end
   g.setShader(shader)
   g.draw(item)
   g.setShader()

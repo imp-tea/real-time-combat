@@ -11,21 +11,43 @@ Paper.__index=Paper
 
 local function mix(a,b,t)return a+(b-a)*t end
 local function camera(self,s,ctx)
-  local a,b=s.world.actors[1],s.world.actors[2]
+  local a=s.world.actors[1]
   local stage=s.ground
   local aspect=ctx.width/ctx.height
-  local dx,dy=(b.x-a.x)/16,(b.y-a.y)/16
-  -- Centre just above the fighters' feet. Widen the view when they
-  -- separate, but stay near the controlled fighter at extreme distances.
-  local tall=math.min(14,math.max(8,(math.abs(dx)+5)/aspect,math.abs(dy)*.8+5))
-  if stage.rival then
+  local left,right,top,bottom=a.x,a.x,a.y,a.y
+  local function include(b)
+    left,right=math.min(left,b.x),math.max(right,b.x)
+    top,bottom=math.min(top,b.y),math.max(bottom,b.y)
+  end
+  -- Frame the landings before the first throw. Once play starts,
+  -- recalled fighters should no longer hold the camera open.
+  for i=2,#s.world.actors do
+    local b=s.world.actors[i]
+    if s.world.time==0 or not b.withdrawn then include(b) end
+  end
+  if s.double and s.world.time==0 then
+    include(stage.trainer);include(stage.rival);include(stage.partner)
+  end
+  local dx,dy=(right-left)/16,(bottom-top)/16
+  local tall=math.min(14,math.max(8,(dx+5)/aspect,dy*.8+5))
+  if s.double then
+    -- The near edge expands in perspective. Reserve extra width there,
+    -- and keep the trainers between the portraits during the opening.
+    local width=s.world.time==0 and .47 or .78
+    tall=math.min(17,math.max(10,(dx+1.25)/(aspect*width)+dy*.18,dy*1.15+3))
+  elseif stage.rival then
     -- Leave room for the retreat and the throw between the two HUD panels.
     local span=math.abs(stage.rival.x-stage.trainer.x)/16+1.5
     tall=math.max(tall,math.min(12.5,span/(aspect*.45)))
   end
-  local function follow(d,r)return math.max(-r,math.min(r,d*.5)) end
-  local x=(stage.ox+a.x-8)/16+follow(dx,tall*aspect*.32)
-  local y=(stage.oy+a.y-8)/16+follow(dy,tall*.34)-.7
+  -- Clamp the centre to keep the controlled fighter in frame even
+  -- when the farthest pair exceeds the maximum zoom.
+  local function follow(origin,lo,hi,limit)
+    return math.max(-limit,math.min(limit,((lo+hi)/2-origin)/16))
+  end
+  local x=(stage.ox+a.x-8)/16+follow(a.x,left,right,tall*aspect*.32)
+  local y=(stage.oy+a.y-8)/16+follow(a.y,top,bottom,tall*.34)-.7
+  if s.double then y=y+math.max(0,math.min(1.5,(dy-5)*.15)) end
   local age=s.age
   local t=self.age and 1-math.exp(-9*math.max(0,age-self.age)) or 1
   self.age=age
@@ -41,47 +63,75 @@ local function camera(self,s,ctx)
     mix(height,self.tall,blend),math.rad(mix(49,46,blend)),math.rad(mix(16.18,29,blend))
 end
 
--- One reusable map-space texture for floor decals, targeting guides
--- and the full-field particle pass. Sample the same terrain surface as
--- the fighters instead of scaling all effects around a single point.
-local function grid(self,cols,rows)
-  local layer=g.newCanvas(cols*16,rows*16,{dpiscale=1})
-  self.layer=layer
-  layer:setFilter("nearest","nearest")
-  -- The third component carries projected tile size for depth testing.
-  local format={{"VertexPosition","float",3},{"VertexTexCoord","float",2}}
-  local mesh=g.newMesh(format,(cols+1)*(rows+1),"triangles","stream")
-  self.mesh=mesh
-  local indices={}
-  for j=0,rows-1 do
-    for i=1,cols do
-      local a=j*(cols+1)+i
-      local b=a+cols+1
-      local k=#indices
-      indices[k+1],indices[k+2],indices[k+3]=a,b,a+1
-      indices[k+4],indices[k+5],indices[k+6]=a+1,b,b+1
+-- Share one map-space texture between decals, guides and particles.
+-- Sample every tile on level ground, every four pixels at a change in
+-- height and every pixel beside a cliff. Rebuild only on tile crossings.
+local function terrain(self,left,top,y,pitch)
+  local cols,rows=self.cols,self.rows
+  local sin,cos=math.sin(pitch),math.cos(pitch)
+  local points,lookup,heights,indices={},{},{},{}
+  local function vertex(i,j)
+    local key=j*16*(cols*16+1)+i*16
+    if lookup[key] then return lookup[key] end
+    local n=#points+1
+    local _,v,tile=self.api.project(left+i,top+j)
+    -- Undo screen Y = (forward * sin - elevation * cos) * tile.
+    heights[n]=((top+j-y)*sin-(v-.5)/tile)/cos
+    points[n]={i,j}
+    lookup[key]=n
+    return n
+  end
+  local function triangle(a,b,c)
+    local x,y,z=heights[a],heights[b],heights[c]
+    -- Don't stretch a decal over a vertical face between two treads.
+    if math.max(x,y,z)-math.min(x,y,z)>.2 then return end
+    local k=#indices
+    indices[k+1],indices[k+2],indices[k+3]=a,b,c
+  end
+  local function patch(i,j,d)
+    local a,b=vertex(i,j),vertex(i+d,j)
+    local c,e=vertex(i,j+d),vertex(i+d,j+d)
+    local x,y,z,w=heights[a],heights[b],heights[c],heights[e]
+    local rise=math.max(x,y,z,w)-math.min(x,y,z,w)
+    if d==1 and rise>.05 or d==.25 and rise>.2 then
+      local step=d/4
+      for r=0,3 do
+        for q=0,3 do patch(i+q*step,j+r*step,step) end
+      end
+    else
+      triangle(a,c,b);triangle(b,c,e)
     end
   end
-  mesh:setVertexMap(indices)
-  mesh:setTexture(layer)
-  self.cols,self.rows=cols,rows
+  for j=0,rows-1 do
+    for i=0,cols-1 do patch(i,j,1) end
+  end
+  if not self.mesh or self.mesh:getVertexCount()<#points then
+    if self.mesh then self.mesh:release() end
+    local format={{"VertexPosition","float",3},{"VertexTexCoord","float",2}}
+    self.mesh=g.newMesh(format,math.ceil(#points*1.25),"triangles","stream")
+    self.mesh:setTexture(self.layer)
+  end
+  self.mesh:setVertexMap(indices)
+  self.points=points
+  self.plane={x=left*16+8,y=top*16+8,width=cols*16,height=rows*16}
 end
 local function projectGrid(self,x,y,tall,pitch,fov)
-  if not self.mesh then grid(self,math.ceil(20*self.width/self.height)+2,32) end
-  -- The ground is static during RTC. Reuse the projection when the
-  -- fighters stop moving, including pauses and the reward sequence.
+  if not self.layer then
+    self.cols,self.rows=math.ceil(20*self.width/self.height)+2,32
+    self.layer=g.newCanvas(self.cols*16,self.rows*16,{dpiscale=1})
+    self.layer:setFilter("nearest","nearest")
+  end
   local last=self.projection
   if last and x==last.x and y==last.y and tall==last.tall and pitch==last.pitch and fov==last.fov then return end
   self.projection={x=x,y=y,tall=tall,pitch=pitch,fov=fov}
   local left,top=math.floor(x-self.cols/2),math.floor(y-self.rows/2)
-  self.plane={x=left*16+8,y=top*16+8,width=self.cols*16,height=self.rows*16}
-  local n=1
-  for j=0,self.rows do
-    for i=0,self.cols do
-      local u,v,unit=self.api.project(left+i,top+j)
-      self.mesh:setVertex(n,u*self.width,v*self.height,unit,i/self.cols,j/self.rows)
-      n=n+1
-    end
+  if not self.mesh or self.plane.x~=left*16+8 or self.plane.y~=top*16+8 then
+    terrain(self,left,top,y,pitch)
+  end
+  for n,point in ipairs(self.points) do
+    local i,j=point[1],point[2]
+    local u,v,unit=self.api.project(left+i,top+j)
+    self.mesh:setVertex(n,u*self.width,v*self.height,unit,i/self.cols,j/self.rows)
   end
 end
 
@@ -104,32 +154,56 @@ local function behind(a,b)
   return ay<by
 end
 
+-- Project both ends of a continuous attack at its launch height.
+-- Stretch along the ray only, keeping the width of its original artwork.
+local function ray(self,a)
+  local length=math.sqrt(a.rayX^2+a.rayY^2)
+  if length<1 then return end
+  local lift=(a.footY-a.y)/16
+  local x,y,unit=self.api.project(a.x/16,a.footY/16,lift)
+  local u,v,last=self.api.project((a.x+a.rayX)/16,(a.footY+a.rayY)/16,lift)
+  local dx,dy=(u-x)*self.width,(v-y)*self.height
+  local span=dx*dx+dy*dy
+  if span<1 then return end
+  g.translate(x*self.width,y*self.height)
+  g.rotate(math.atan2(dy,dx))
+  g.scale(math.sqrt(span)/length,(unit+last)*self.height/32)
+  g.rotate(-math.atan2(a.rayY,a.rayX))
+  a:draw(a.x+8,a.y+8)
+  return {x*self.width,y*self.height,dx/span,dy/span},unit,last
+end
+
 local function upright(self,a)
-  local u,v,unit=self.api.project(a.x/16,a.y/16)
+  local foot=a.footY or a.y
+  local u,v,unit=self.api.project(a.x/16,foot/16)
   local scale=unit*self.height/16
   local depth=self.depth
   -- Compose the entire pose first so hit tints, status effects and
   -- shadows keep their own shaders. Labels stay above the scenery.
-  local masked=depth.active and (a.combatant or not a.draw)
+  local masked=depth.active and (a.combatant or a.footY or not a.draw)
   g.push("all")
   if masked then
     g.setCanvas(depth.body)
     g.clear(0,0,0,0)
   end
-  g.translate(u*self.width,v*self.height)
-  g.scale(scale)
   g.setColor(1,1,1,1)
-  if a.draw then
-    a:draw(a.x+8,a.y+8)
-  else
-    g.setColor(.07,.11,.12,.32)
-    g.ellipse("fill",0,0,6,2)
-    Sprites.draw(a.graphicsId,-8,-16,0,0,a.facing,a.walkPhase,a.stepFlip)
+  local axis,first,last
+  if a.rayX then axis,first,last=ray(self,a) end
+  if not axis then
+    g.translate(u*self.width,v*self.height)
+    g.scale(scale)
+    if a.draw then
+      a:draw(a.x+8,foot+8)
+    else
+      g.setColor(.07,.11,.12,.32)
+      g.ellipse("fill",0,0,6,2)
+      Sprites.draw(a.graphicsId,-8,-16,0,0,a.facing,a.walkPhase,a.stepFlip)
+    end
   end
   g.pop()
   if masked then
     g.setBlendMode("alpha","premultiplied")
-    depth:paint(depth.body,v,unit,a.combatant and .36 or 0)
+    depth:paint(depth.body,v,first or unit,a.combatant and .36 or 0,axis,last)
     g.setBlendMode("alpha","alphamultiply")
   end
 end
@@ -158,11 +232,13 @@ function Paper:draw(s,ctx)
   local stage=s.ground
   local list={{kind="player",i=1,x=Player.px,y=Player.py,
     graphicsId=Sprites.playerGraphicsId(s.game,{}),facing=Player.facing,walkPhase=0}}
-  if stage.rival then
-    local npc=stage.rival.npc
-    list[2]={kind="npc",i=2,eventObject=npc,x=npc.px,y=npc.py,
+  local function trainer(body)
+    local npc,i=body.npc,#list+1
+    list[i]={kind="npc",i=i,eventObject=npc,x=npc.px,y=npc.py,
       graphicsId=npc.graphicsId or npc.def.graphicsId or npc.def.graphics,facing=npc.facing,walkPhase=0}
   end
+  if stage.rival then trainer(stage.rival) end
+  if stage.partner then trainer(stage.partner) end
   local function project(px,py)
     local u,v,size=self.api.project((px+stage.ox-8)/16,(py+stage.oy-8)/16)
     return u*w,v*h,size*h/16
@@ -171,9 +247,13 @@ function Paper:draw(s,ctx)
   s.paintCamera={paper=true,depth=self.depth.active,x=x,y=y,width=w,height=h,tall=tall,plane=self.plane}
   s.frame.collectActors(list,project)
   local floor,guides,figures,over,weather={},{},{},{}
+  local back,front={},{}
   for _,a in ipairs(list) do
     if a.kind=="attack_indicator" or a.kind=="aim_indicator" then
       guides[#guides+1]=a
+    elseif a.rayX and a.kind=="combat_vfx" then
+      local pass=(a.subpriority or 0)>=512 and back or front
+      pass[#pass+1]=a
     elseif a.kind=="combat_ground"
         or a.kind=="combat_vfx" and (a.subpriority or 0)>=512 then
       floor[#floor+1]=a
@@ -185,8 +265,10 @@ function Paper:draw(s,ctx)
   -- short grass. Keep aiming cues readable under a canopy.
   plane(self,floor,.2)
   plane(self,guides)
+  for _,a in ipairs(back) do upright(self,a) end
   table.sort(figures,behind)
   for _,a in ipairs(figures) do upright(self,a) end
+  for _,a in ipairs(front) do upright(self,a) end
   plane(self,over,.8)
   self.depth:finish()
   if weather then

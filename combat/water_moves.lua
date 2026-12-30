@@ -254,7 +254,7 @@ end
 
 -- Use the same projected mouth and convergence point as the projectile head.
 -- The tail leaves the muzzle after a short burst and drains into the splash.
-local function jetVector(p)
+function W.jetVector(p)
   local length=57
   local span=math.min(length,p.distance)
   local ex,ey=emitters.offset(p.emission,p.distance)
@@ -283,7 +283,7 @@ end
 function W.drawShot(p,name,x,y,progress)
   if name=="HYDRO_PUMP" then return end -- collected across the whole cast
   if name=="WATER_GUN" then
-    local dx,dy,span=jetVector(p)
+    local dx,dy,span=W.jetVector(p)
     hose(p,x,y,dx,dy,span,0)
     return
   end
@@ -393,7 +393,7 @@ function W.ended(s,p)
     f.x,f.y=p.x+ex,p.y+ey
     if name=="WATER_GUN" then
       f.shot=p
-      f.dx,f.dy,f.span=jetVector(p)
+      f.dx,f.dy,f.span=W.jetVector(p)
     end
   end
   list[#list+1]=f
