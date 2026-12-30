@@ -4,7 +4,7 @@ Work on `dev` and keep `main` on the stable release. Prepare and test the next v
 
 **Push only the tag to publish.** GitHub Actions creates the release, uses `INSTALL.md` for its notes and attaches the two files from `dist/`. Skip GitHub’s **Draft a new release** button. Creating a second release for the same tag caused earlier publishing errors. Never attach the local `combat.rtc`, ROMs, saves, screenshots or a ZIP from an older private build.
 
-1. Check the [latest stable engine](https://github.com/bryanthaboi/gen1recomp/releases/latest). When upgrading, review battle and rendering changes, then update the list of tested engine revisions in `pack_field.py`, the manifest's `game_version`, the manifest test, the workflow checkout and the guides together. Leave upstream files untouched.
+1. Check the [latest stable engine](https://github.com/bryanthaboi/gen1recomp/releases/latest). Review battle and rendering changes before adding an exact build revision in `pack_field.py`. Update the workflow checkout, manifest tests and guides. Keep the launcher's compatibility range separate from build pins. Change the range in both the manifest and packer only when the compatibility boundaries change. Leave upstream files untouched.
 2. Set the mod version in `field_rush/manifest.json`. Keep the internal ID `field_rush` so the launcher can update existing installations. Update download links, installation instructions and the two explicit exceptions in `.gitignore`. Check the version fingerprint in `field_rush/import/cache.lua` when changing the cache format.
 3. Build with a clean checkout, audit both copies and follow the [integration checks](guide.md#build-and-verify-locally). With LuaJIT, the package tests run Modkit's strict validation, lint and strict Gen 3 check on the unpacked ZIP. Only the data and gameplay tests require local games. Regenerate the [private reference](guide.md#compare-with-kanto-rush) when the move rules change or omit `--reference` to skip the extra comparison.
 
@@ -12,13 +12,13 @@ Work on `dev` and keep `main` on the stable release. Prepare and test the next v
 python3 pack_field.py
 python3 tests/field_package.py --luajit luajit
 python3 pack_field.py --release
-python3 tests/field_package.py --zip dist/real-time-combat-1.0.0.zip --luajit luajit
-python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --zip dist/real-time-combat-1.0.0.zip --reference build/combat.rtc --keep-going
+python3 tests/field_package.py --zip dist/real-time-combat-1.0.1.zip --luajit luajit
+python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --zip dist/real-time-combat-1.0.1.zip --reference build/combat.rtc --keep-going
 ```
 
 4. Import the intact ZIP, supply Red Rescue Team in the launcher and play a wild and trainer battle on a disposable save. Try an update over an existing installation. Confirm both a preserved assignment and an enabled companion mod.
 5. Review the Git diff, including untracked files. Commit the source, tests, docs, workflow and the audited ZIP and checksum on `dev`. Keep only the current version tracked in `dist/`. The [workflow](../.github/workflows/mod.yml) runs its public checks on pull requests and pushes to `main`.
-6. Once approved, push `dev`, merge it into `main`, push `main` and wait for the **check** job on that commit to pass. In GitHub Desktop, select **History** on `main`, right-click that verified commit, choose **Create Tag**, enter the version with a leading `v` (for example `v1.0.0`) and **Push origin**. Alternatively use `git tag -a v1.0.0 -m "Real Time Combat v1.0.0" main` followed by `git push origin refs/tags/v1.0.0`. Use the current version in both commands.
+6. Once approved, push `dev`, merge it into `main`, push `main` and wait for the **check** job on that commit to pass. In GitHub Desktop, select **History** on `main`, right-click that verified commit, choose **Create Tag**, enter the version with a leading `v` (for example `v1.0.1`) and **Push origin**. Alternatively use `git tag -a v1.0.1 -m "Real Time Combat v1.0.1" main` followed by `git push origin refs/tags/v1.0.1`. Use the current version in both commands.
    Wait for the tag’s **check** and **release** jobs. The workflow compares both downloads byte for byte with the checked-in ZIP and checksum. An existing release passes only if it is public, stable and has exactly those two matching files. Re-run a transient failure from Actions. If a published ZIP is wrong, fix it on `dev` and issue a new patch version.
 7. Return to `dev` and bring it up to date with the released commit before starting the next change.
 
