@@ -8,10 +8,6 @@ return function(mod)
   local kanto=gameProfile.family=="frlg"
   local data=load("data.lua",mod,load)
   local preparation=mod.exports.preparation
-  mod.hooks:wrap("core.update",function(next,g,dt)
-    if preparation.ready then return next(g,dt) end
-    data.step()
-  end)
   -- Only the original FireRed revision uses these exact script addresses.
   local scriptAddresses=data.revision==require("src.core.GameVersion").info("firered").sha1
   if scriptAddresses then
@@ -34,13 +30,22 @@ return function(mod)
     end)
   end
   local screen = "FieldRushBattle"
-  local Summary=require("src.ui.game3.summary_menu")
   local profile=load("profile.lua",mod,load)
+  local Compat=load("compatibility.lua",mod,load)
   local engine, active, adapter
-  local function runtime()
-    engine=engine or load("battle_adapter.lua",mod,load,profile,data)
-    return engine
+  -- Party actions and encounters share the same move library. Load it
+  -- within the setup frame budget, before the first input can need it.
+  local function combatModule(name,...)
+    if not preparation.ready then coroutine.yield() end
+    return load(name,...)
   end
+  local function prepareCombat()
+    engine=load("battle_adapter.lua",mod,combatModule,profile,data)
+  end
+  mod.hooks:wrap("core.update",function(next,g,dt)
+    if preparation.ready then return next(g,dt) end
+    data.step(prepareCombat)
+  end)
   -- Events expose a public record. Match the individual back to its party
   -- entry so the notebook records each native TM, tutor and evolution.
   local function learned(event)
@@ -49,7 +54,7 @@ return function(mod)
     if not (session and mon and mon.personality) then return end
     for _,m in ipairs(session.party or {}) do
       if m.personality==mon.personality and (not mon.otId or m.otId==mon.otId) then
-        runtime().book.record(session,m,event.fromSpeciesId)
+        engine.book.record(session,m,event.fromSpeciesId)
         return
       end
     end
@@ -90,9 +95,9 @@ return function(mod)
         elseif active.event(active,e) then return true end
       end
       if not active and adapter and g.session then
-        if (engine or Summary.isOpen()) and runtime().book.event(g,e) then return true end
+        if engine.book.event(g,e) then return true end
         if e.phase=="pressed" and (e.key=="m" or e.button=="leftshoulder") then
-          if runtime().book.open(g,e.key~=nil) then return true end
+          if engine.book.open(g,e.key~=nil) then return true end
         end
       end
       return next(g,e)
@@ -115,7 +120,7 @@ return function(mod)
   local function install()
     if adapter then return end
     profile.install()
-    load("training.lua",mod,runtime,load)
+    load("training.lua",mod,function()return engine end,load)
     local Safari=require("src.core.game3.safari")
     local bridge=require("src.core.game3.battle_bridge")
     local battle=require("src.core.game3.battle")
@@ -142,7 +147,7 @@ return function(mod)
       if active and active.session==g.session then return nil,"field battle active" end
       -- The engine also infers Safari battles from a paid visit. Leave
       -- the bridge, native transition and result callback intact in that case.
-      if not eligible(opts,foe) or not g.session or battle.isActive()
+      if not eligible(opts,foe) or not g.session or battle.isActive() or Compat.nativeWild(g.mods.exports,opts)
           or (g.session.safari and (g.session.safari.active or Safari.isActive(g.session))) then
         return original(owner,g,foe,opts)
       end
@@ -164,7 +169,7 @@ return function(mod)
         if o.roamer and battle.getState() then return native(o) end
         if o.foe.ghost and not (o.session.map or ""):find("POKEMON_TOWER") then return native(o) end
         local prepared,s=xpcall(function()
-          return runtime().prepare(g,o,method,opts)
+          return engine.prepare(g,o,method,opts)
         end,tostring)
         if not prepared then mod.log:warn("Field preparation: "..tostring(s)) end
         if not prepared or not s then return native(o) end
@@ -185,7 +190,7 @@ return function(mod)
           if g.session==o.session and pending==bridge._finish then
             if s.roamer then s.writeRoamer(foe) end
             mod.exports.result=result
-            o.onDone(result)
+            Compat.notify(s,"battle.ended",o.onDone,result)
           end
         end
         -- An update or drawing failure must not leave a suspended script.
@@ -218,6 +223,7 @@ return function(mod)
           end)
         end
         s:attach()
+        Compat.attach(s)
         active=s
         mod.exports.active=s
         mod.exports.result=nil
@@ -225,12 +231,13 @@ return function(mod)
           s:close();active,mod.exports.active=nil,nil
           return native(o)
         end
-        -- The R/S first-battle callback resets encounter and poison counters
-        -- and records the battle. A later native recovery must not repeat it.
-        if s.birch and o.onStarted then
+        -- Confirm only after the modal opens. Vivid Worlds uses this event
+        -- to distinguish a win from a refused encounter. Recovery must not
+        -- repeat the notification or the R/S start bookkeeping.
+        if o.onStarted then
           local started=o.onStarted
           o.onStarted=nil
-          started()
+          Compat.notify(s,"battle.started",started)
         end
         return true
       end

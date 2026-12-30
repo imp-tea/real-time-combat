@@ -58,7 +58,7 @@ function T.point(ax,ay,bx,by,t,side)
   return u*u*ax+2*u*t*cx+t*t*bx,u*u*ay+2*u*t*cy+t*t*by
 end
 
-function T.drawBeam(transfer,ax,ay,bx,by)
+function T.drawBeam(transfer,ax,ay,bx,by,sample)
   if transfer.time<0 then return end
   local t=T.progress(transfer)
   if t>.58 then return end
@@ -74,12 +74,14 @@ function T.drawBeam(transfer,ax,ay,bx,by)
   local x,y=T.point(ax,ay,bx,by,head,transfer.side)
   -- Short throws can be just a few native pixels. Draw a connected path
   -- with a solid gold core so the terrain can't wash out the additive glow.
+  local path={}
+  for i=0,16 do
+    local t=tail+(head-tail)*i/16
+    local px,py=T.point(ax,ay,bx,by,t,transfer.side)
+    path[#path+1],path[#path+2]=px,py
+    if sample then sample(i+1,t,px,py) end
+  end
   if head~=tail then
-    local path={}
-    for i=0,16 do
-      local px,py=T.point(ax,ay,bx,by,tail+(head-tail)*i/16,transfer.side)
-      path[#path+1],path[#path+2]=px,py
-    end
     g.setBlendMode("add")
     g.setColor(1,.75,.12,.18*fade)
     g.setLineWidth(6)

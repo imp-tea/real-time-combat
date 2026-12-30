@@ -10,7 +10,17 @@ local Portrait=module("portrait_hud",fx.font)(module("status_hud"),Style,mod.por
 local Meters=module("combat_meters",Style)
 local Visibility=module("hud_visibility")
 -- Mod sandbox graphics can use loaded frames directly without filesystem access.
-function Visibility.frameBounds(_,_,frame)
+function Visibility.frameBounds(self,clip,frame)
+  -- At Papermon's closer zoom, the transparent padding on a full pose
+  -- sheet can fade both portraits even with both fighters in the centre.
+  local s=self.s
+  if s.paintCamera and s.paintCamera.paper then
+    local body=clip.native and lib.bodies[tostring(clip.native.species_id)]
+    if body then
+      return {x=frame.origin[1]-body.idle_width/2,y=frame.origin[2]-body.idle_height,
+        w=body.idle_width,h=body.idle_height}
+    end
+  end
   return {x=0,y=0,w=frame.rect[3],h=frame.rect[4]}
 end
 local Attack=module("attack_indicator")(K,fx.vines,fx.rock,fx.zones,fx.finisher,fx.fields)

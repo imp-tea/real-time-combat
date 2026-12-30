@@ -35,6 +35,7 @@ local function layer(add,x,y,back,paint)
   end)
   e.kind="combat_vfx"
   e.fixedPriority,e.priority,e.subpriority=true,2,back and 512 or 1
+  return e
 end
 local function save(s,kind,name,x,y,life)
   local e={kind=kind,name=name,x=x,y=y,age=0,life=life}
@@ -151,7 +152,7 @@ local function aurora(link,add)
   local a=link.owner
   local x,y=a.x+a.emitterX,a.y+a.emitterY
   local t=link.cast.age
-  layer(add,x,y,link.dy<-.1,function()
+  local beam=layer(add,x,y,link.dy<-.1,function()
     -- The simulation clips the entire swept sector against cover.
     local points=link.sector
     if points and abs(link.delta or 0)>1e-6 then
@@ -166,6 +167,9 @@ local function aurora(link,add)
     ray(link.length-start,0,nil,t,1,true)
     prism(7+sin(t*30),t*8,1)
   end)
+  -- This channel lives in w.links, outside the ordinary beam pass.
+  beam.footY=beam.y-a.emitterY
+  beam.rayX,beam.rayY=link.dx*link.length,link.dy*link.length
 end
 function T.beam(s,b,add)
   if move(b.key)~="ICE_BEAM" then return false end
@@ -305,7 +309,7 @@ local function hail(s,add,weather)
   end
   local t=weather.duration-weather.remaining
   local a=unit(t*6)*unit(weather.remaining*3)
-  layer(add,left,top,true,function()
+  local pellets=layer(add,left,top,true,function()
     color(night,.13*a);g.rectangle("fill",0,0,width,height)
     for i=1,48 do
       local f=(t*(1.1+i%3*.3)+i*i*.613)%1
@@ -323,6 +327,11 @@ local function hail(s,add,weather)
       end
     end
   end)
+  -- Spread the fixed pellet count over the viewport like rain. The 3D
+  -- terrain texture includes many tiles outside the visible field.
+  if s.paintCamera and s.paintCamera.paper then
+    pellets.kind,pellets.weather="weather",true
+  end
 end
 
 -- Sheer Cold paints the target selected by the strike solver. All six

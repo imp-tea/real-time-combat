@@ -19,7 +19,7 @@ local function progress(label,done,total)
   state.fraction=phase[1]+phase[2]*done/total
   coroutine.yield()
 end
-local function build()
+local function build(prepareCombat)
   cache.rebuilt,cache.reused=0,0
   local rules=decode(assert(mod:read("rules.json")))
   local db=load("import/rom.lua",mod,rules)
@@ -37,15 +37,17 @@ local function build()
   cache.finish()
   Data.drawItemIcon=load("item_icon.lua",mod,load)
   library=lib
+  state.label="Loading combat code"
+  prepareCombat()
   state.rebuilt,state.reused=cache.rebuilt,cache.reused
   state.ready=true
 end
 local task=coroutine.create(build)
-function Data.step()
+function Data.step(prepareCombat)
   if state.error then return end
   local stop=love.timer.getTime()+0.012
   repeat
-    local ok,err=coroutine.resume(task)
+    local ok,err=coroutine.resume(task,prepareCombat)
     if not ok then
       state.error=tostring(err)
       mod.log:error("Combat setup failed: %s",state.error)

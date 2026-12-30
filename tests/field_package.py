@@ -17,7 +17,8 @@ import pack_field
 ROOT = pack_field.ROOT
 REQUIRED = {
     "manifest.json", "main.lua", "battle_adapter.lua", "encounter_policy.lua", "battle_items.lua",
-    "data.lua", "catalog_json.lua", "kernel.lua",
+    "data.lua", "catalog_json.lua", "kernel.lua", "compatibility.lua", "papermon.lua", "papermon_depth.lua", "papermon_flames.lua",
+    "papermon_scene.lua", "papermon_arena.lua",
     "stock_foe.lua", "field_formula.lua", "combat_audio_profiles.lua",
     "LICENSE.MD", "NOTICES.md", "INSTALL.md",
     "rules.json", "import/cache.lua", "import/rom.lua", "import/bodies.lua",

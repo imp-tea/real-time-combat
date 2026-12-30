@@ -1204,28 +1204,36 @@ return function(kernel,ground,Terrain)
     return webTiles
   end
 
-  local function drawGroundFire(gfx,x,y,cx,cy,time,life)
+  local function box(x,y,w,h,r,g,b,a)
+    love.graphics.setColor(r,g,b,a)
+    love.graphics.rectangle("fill",x,y,w,h)
+  end
+  local function drawGroundFire(gfx,x,y,cx,cy,time,life,fire)
     gfx.setColor(.95,.42,.1,.28*life);gfx.rectangle("fill",x,y+3,8,5)
-    -- Tapered tongues: 3 px red base, 2 px orange body, 1 px flickering tip.
+    -- Keep the glow on the ground. Give each pair of tongues its own
+    -- foot so a change in height behind the cell can't slice off its tips.
+    local rect=fire and fire(x+4,y+7) or box
     for k=0,1 do
       local fx=x+1+k*4
       local frame=floor(time*12+k*5)
       local h=floor((5+5*hash(cx*3+k,cy,frame))*life+.5)
       local lean=floor(hash(cx,cy*3+k,frame)*3)-1
       local body=max(1,floor(h*.55))
-      gfx.setColor(.82,.2,.05,.9);gfx.rectangle("fill",fx,y+8-body,3,body)
-      gfx.setColor(1,.55,.12,.95);gfx.rectangle("fill",fx+1,y+8-h+1,1,h-1)
-      gfx.rectangle("fill",fx+(lean>0 and 1 or 0),y+8-body-1,2,2)
-      gfx.setColor(.95,.32,.08,.85);gfx.rectangle("fill",fx+1+lean,y+8-h,1,1)
-      gfx.setColor(1,.95,.55,1);gfx.rectangle("fill",fx+1,y+6,1,2)
+      rect(fx,y+8-body,3,body,.82,.2,.05,.9)
+      rect(fx+1,y+8-h+1,1,h-1,1,.55,.12,.95)
+      rect(fx+(lean>0 and 1 or 0),y+8-body-1,2,2,1,.55,.12,.95)
+      rect(fx+1+lean,y+8-h,1,1,.95,.32,.08,.85)
+      rect(fx+1,y+6,1,2,1,.95,.55,1)
     end
   end
 
-  function G:draw(ox,oy)
+  function G:draw(ox,oy,fire)
     local gfx=love.graphics
     local time=self.w.time
     gfx.push("all")
-    local camera=self.s.fieldCanvas
+    -- Cull against the texture being painted. A projected ground pass
+    -- has to cover more map cells than the ordinary field viewport.
+    local camera=self.s.paintCamera and self.s.paintCamera.plane or self.s.fieldCanvas
     local function drawCell(i,c)
       local cx,cy=i%self.cols,floor(i/self.cols)
       local x,y=floor(ox+cx*T.cell+.5),floor(oy+cy*T.cell+.5)
@@ -1287,7 +1295,7 @@ return function(kernel,ground,Terrain)
         if hash(cx,cy,3)>.55 then gfx.setColor(1,1,1,.55);gfx.rectangle("fill",x+2,y+5,1,1);gfx.rectangle("fill",x+3,y+4,1,1);gfx.rectangle("fill",x+4,y+3,1,1) end
       end
       if c.burn then
-        drawGroundFire(gfx,x,y,cx,cy,time,min(1,c.burnAge/.15,(T.burnSeconds-c.burnAge)/.3))
+        drawGroundFire(gfx,x,y,cx,cy,time,min(1,c.burnAge/.15,(T.burnSeconds-c.burnAge)/.3),fire)
       end
     end
     for i,c in pairs(self.cells) do drawCell(i,c) end
@@ -1305,7 +1313,7 @@ return function(kernel,ground,Terrain)
         if not self:burningAt(p.x,p.y) then
           local age=time-p.born
           drawGroundFire(gfx,floor(ox+p.x)-4,floor(oy+p.y)-7,floor(p.x),floor(p.y),time,
-            max(0,min(1,age/.12,(p.expires-time)/.2)))
+            max(0,min(1,age/.12,(p.expires-time)/.2)),fire)
         end
       end
     end

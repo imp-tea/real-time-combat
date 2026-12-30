@@ -16,20 +16,40 @@ return function(game)
   session.party={}
   require("src.core.game3.rng").SeedRng(0x2026)
   local function species(dex)return assert(Pokemon.speciesFromNational(dex)) end
-  for _,dex in ipairs({254,257,260,386,351}) do Party.giveMon(session,species(dex),55) end
+  local case=os.getenv("RTB_CASE")
+  local visitors=case=="visitors"
+  local cover=visitors or case=="cover" or case=="surfaces" or case=="ridge" or case=="shore" or case=="crowd"
+  for _,dex in ipairs({cover and 4 or 254,visitors and 1 or 257,260,386,351}) do Party.giveMon(session,species(dex),55) end
   -- Seed known native moves, as on an imported party.
-  local starterMoves={348,299,330,354}
+  local starterMoves={cover and 53 or 348,visitors and 22 or 299,330,354}
   for slot,id in ipairs(starterMoves) do session.party[slot].moves[1]=id end
   local route=profile.family=="rse" and profile.map.enginePrefix.."ROUTE101" or "FR_ROUTE_1"
   if not game.data.maps[route] then route=profile.map.enginePrefix.."ROUTE_101" end
   local x,y=9,10
   if profile.family=="frlg" then y=18 end
+  local elevation=os.getenv("RTB_CASE")=="elevation"
+  if visitors or case=="crowd" then route,x,y="FR_ROUTE_8",37,5 end
+  if case=="surfaces" then route,x,y="FR_ROUTE_8",43,3 end
+  if case=="ridge" or case=="shore" then route,x,y="FR_ROUTE_12",14,107 end
+  if elevation then route,x,y="FR_ROUTE_12",8,42 end
   Map.load(nil,game,route,{x=x,y=y,facing="right"})
   session.x,session.y,session.facing=x,y,"right"
   Player.cellX,Player.cellY,Player.px,Player.py=x,y,x*16,y*16
   Player.targetX,Player.targetY,Player.facing=x,y,"right"
   U.wait(90)
   print("Map",profile.id,session.map,Player.cellX,Player.cellY)
+  if case=="headquarters" then case="indoors" end
+  if case=="islands" then case="atlas" end
+  if case=="party_perf" or case=="paper_perf" or case=="paper_arenas" or case=="paper_courts"
+     or visitors or case=="attacks" or case=="moves3d" or case=="scenery" or case=="indoors" or case=="atlas" then
+    return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$",case..".lua"))(game,U,out)
+  end
+  if cover or elevation or os.getenv("RTB_CASE")=="occlusion" then
+    return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","occlusion.lua"))(game,U,out)
+  end
+  if os.getenv("RTB_CASE")=="compatibility" then
+    return dofile(assert(os.getenv("RTB_PREPARE")):gsub("prepare.lua$","compatibility.lua"))(game,U,profile,out)
+  end
   local function tap(key)
     game:keypressed(key);U.wait(3);game:keyreleased(key);U.wait(3)
   end

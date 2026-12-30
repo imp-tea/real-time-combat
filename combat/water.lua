@@ -1,18 +1,21 @@
 -- Battle-only water: the avatar's Surf permissions and the world map stay native.
 local Types=require('src.core.game3.battle.types')
-local Water={fraction=1/3,bobPeriod=2.8,transition=.25}
+-- Papermon's projection already drops the water below a raised shoreline.
+-- Still submerge the feet, with less of the silhouette below the surface.
+local Water={fraction=1/3,projectedFraction=1/4,bobPeriod=2.8,transition=.25}
 
 -- A stable idle silhouette avoids pumping up/down when an attack stretches
 -- its animation bounds. Size-changing moves scale the immersion as well.
-function Water.depth(body,scale,facing)
+function Water.depth(body,scale,facing,fraction)
   local pose=body.water_idle and body.water_idle[(facing or 0)+1]
-  return math.max(1,math.floor((pose and pose.height or body.idle_height)*(scale or 1)*Water.fraction+.5))
+  local height=(pose and pose.height or body.idle_height)*(scale or 1)
+  return math.max(1,math.floor(height*(fraction or Water.fraction)+.5))
 end
 
-function Water.dip(body,scale,amount,time,species,facing)
+function Water.dip(body,scale,amount,time,species,facing,fraction)
   if amount<=0 then return 0 end
   local pose=body.water_idle and body.water_idle[(facing or 0)+1]
-  local shift=math.floor(Water.depth(body,scale,facing)-(pose and pose.bottom or 0)*(scale or 1)+.5)
+  local shift=math.floor(Water.depth(body,scale,facing,fraction)-(pose and pose.bottom or 0)*(scale or 1)+.5)
   -- Exactly one native pixel between the two resting heights. Use simulation
   -- time so pause/hitlag freeze the bob; species phases avoid lockstep motion.
   local phase=(time or 0)/Water.bobPeriod+(species or 0)*.381966

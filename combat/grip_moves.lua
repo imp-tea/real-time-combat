@@ -127,15 +127,17 @@ local function tether(link,add,layer)
   local pulse=link.ticks>0 and unit(1-link.elapsed/.16) or 0
   local sag=min(10,max(0,link.length-d)*.65+2)
   if d>2 then
-    layer(add,x,y,false,function()
+    local rope=layer(add,x,y,false,function()
       g.rotate(math.atan2(dy,dx))
       local start=min(d*.39,max(3,a.hurtRadius*.5))
       local stop=d-min(d*.39,b.hurtRadius*.56)
       stroke(rust,brass,cream,a0,2.4+pulse,start,0,d*.5,sag,stop,0)
       if beat>0 then glint(start+(stop-start)*beat,2*sag*beat*(1-beat),3+2*beat,a0) end
     end)
+    rope.footY=rope.y-a.hurtY*.62
+    rope.rayX,rope.rayY,rope.endFoot=dx,dy,rope.footY+b.y-a.y
   end
-  layer(add,x+dx,y+dy,false,function()
+  local rings=layer(add,x+dx,y+dy,false,function()
     local r=max(8,b.hurtRadius+2)-pulse*1.5
     for i=0,1 do
       g.push();g.rotate(i==0 and .26 or -.26)
@@ -145,6 +147,7 @@ local function tether(link,add,layer)
     end
     if pulse>0 then glint(r*.56,3,7*pulse,a0) end
   end)
+  rings.footY=rings.y-b.hurtY*.62
 end
 
 function M.hold(s,b,add,layer,visible)

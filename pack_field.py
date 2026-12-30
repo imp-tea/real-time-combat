@@ -15,6 +15,7 @@ ENGINE_REVISIONS = {
     "0.4.20": "ed201a9c35ca04aea5cc5cbd255173ede3058e1c",
     "0.4.21": "771e78ace83c56de49dad7b1cf83ac0a7b48d9b0",
     "0.4.24": "1c2f7b1c17af802ce37d51e10f789d7f26ee4c3d",
+    "0.4.26": "82a1fdfc39206cb93d0c5e37783bca037eccbe98",
 }
 ENGINE_VERSION = ">=0.4.20 <0.5.0"
 MANIFEST = json.loads((ROOT / "field_rush/manifest.json").read_text(encoding="utf-8"))

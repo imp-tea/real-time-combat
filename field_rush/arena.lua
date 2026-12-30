@@ -20,9 +20,17 @@ local Arena={step=module("arena_effects")}
 function Arena.attach(s)
   if s.ground.layout then return Scene.attach(s) end
   local prior=Effects.collectActors
-  local function collect(list,cx,cy)
+  -- Papermon needs the field providers without recursively adding RTC's
+  -- fighters. Both views must filter the same copies of combatants.
+  local function fieldActors(list,cx,cy)
     prior(list,cx,cy)
     if s.closed or s.failed or s.evolving or not s.frame then return end
+    if s.filterFieldActors then s.filterFieldActors(list) end
+    return true
+  end
+  s.fieldActors=fieldActors
+  local function collect(list,cx,cy)
+    if not fieldActors(list,cx,cy) then return end
     if s.staticNpc then
       for j=#list,1,-1 do
         if list[j].eventObject==s.staticNpc then table.remove(list,j);break end
@@ -105,7 +113,11 @@ function Arena.terrain.battleTerrainOn(id,def,x,y,elevation,warp,active)
   local ridge=Permissions.isLedge(col) and jumps[col%8]
   local walkable=active and C.isWalkable(x,y) or not active and Permissions.isWalkable(col)
   local free=wet or ridge or walkable and not C.elevationMismatchOn(def,P.surfing and 3 or elevation,x,y)
-  return free,wet,ridge,warp or ridge or C.isWarpMetatileBehavior(behavior),behavior
+  -- Field puzzle scripts pause in combat. Keep throws and retreats off
+  -- arrows, fragile ice and waterfalls without blocking movement across them.
+  local hazard=id:sub(1,3)=="FR_" and (C.isSpinTile(behavior) or C.isWaterfall(behavior)
+    or C.isThinIce(behavior) or C.isCrackedIce(behavior))
+  return free,wet,ridge,warp or ridge or hazard or C.isWarpMetatileBehavior(behavior),behavior
 end
 
 -- Some fences block a side of a walkable tile. Use the same narrow wall
@@ -128,7 +140,11 @@ local function deploy(s,sim,ground)
     local placed
     if a.team==1 then
       local x,y=red.x-33,red.y+(a.id==1 and 24 or -24)
-      if owner then
+      if s.staticNpc and s.session.map=="FR_NAVEL_ROCK_SUMMIT" then
+        -- Ho-Oh flies in from beyond a one-tile ridge. Send the lead
+        -- back to the open shelf so the two sprites start clear of each other.
+        x,y=7.5*16-stage.ox,18.5*16-stage.oy
+      elseif owner then
         local dx,dy=owner.x-red.x,owner.y-red.y
         local offset=s.double and (a.id==1 and .22 or -.22) or 0
         x,y=red.x+dx*.3-dy*offset,red.y+dy*.3+dx*offset
@@ -188,6 +204,9 @@ local function field(s,sim,region,ground,o)
     s.staticNpc=Policy.wildObject(id,world.actors[2].species,Objects,P.cellX,P.cellY)
   end
   if s.trainerId then stage.dry={} end
+  -- Fuchsia's invisible panels share a floor pattern. Keep each blocked
+  -- metatile separate so contact reveals only the panel the fighter hit.
+  if id=="FR_FUCHSIA_CITY_GYM" then stage.barriers={} end
   local skip=opponent or s.staticNpc
   for y=0,tiles[1].h-1 do
     local run
@@ -203,6 +222,11 @@ local function field(s,sim,region,ground,o)
       if stage.dry and free and not wet and not restricted
           and not (x==P.cellX and y==P.cellY) then stage.dry[key]=true end
       if free then stage.passable[key]=true;run=nil
+      elseif stage.barriers and m:midAt(x,y)==0x282 and not C.isWalkable(x,y) then
+        local panel={x=(x-left)*16,y=(y-top)*16,w=16,h=16}
+        ground.addBarrier(stage.barriers,panel)
+        world.walls[#world.walls+1]=panel
+        run=nil
       elseif run then run.w=run.w+16
       else
         run={x=(x-left)*16,y=(y-top)*16,w=16,h=16}
@@ -234,6 +258,9 @@ local function field(s,sim,region,ground,o)
     end
     local floor=ground.leagueFloors[id]
     local fixed=partner or not s.hoenn and Policy.holdsPosition(s.trainerClass or o.trainerClass)
+    -- Giovanni's desk blocks every straight lane from his post. Let both
+    -- trainers walk around it to the open floor in front of the desk.
+    if id=="FR_ROCKET_HIDEOUT_B4F" and s.trainerId==348 then fixed=false end
     ground.planTrainers(stage.dry,world,red,rival,cols,rows,sim,{
       fixedOpponent=fixed,
       redRetreat=fixed and id=="FR_PEWTER_CITY_GYM" and {x=0,y=1} or nil,

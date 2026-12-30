@@ -178,9 +178,10 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
   end
 
   -- Hand each sprite to FireRed so fighters can cross behind Red and the grass.
-  local function actors(s,list)
+  local function actors(s,list,project,drop,fire)
     s.hud.bodyBoxes={}
     local w=s.world
+    local immersion=project and water.projectedFraction or water.fraction
     if s.staticNpc then
       for i=#list,1,-1 do
         if list[i].eventObject==s.staticNpc then table.remove(list,i);break end
@@ -212,7 +213,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             local dx,dy=OwSprites.fishingOffset(OwSprites.fishingAbsFrame(native.facing,frame),native.facing)
             sprite.graphicsId=OwSprites.playerGraphicsId(s.game,{fishing=true})
             sprite.fishing,sprite.fishFrame=true,frame
-            sprite.x,sprite.y=native.x+dx,native.y+dy
+            if project then sprite.fishX,sprite.fishY=dx,dy
+            else sprite.x,sprite.y=native.x+dx,native.y+dy end
             list[i]=sprite
           end
           break
@@ -268,6 +270,25 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       list[#list+1]=entry
       return entry
     end
+    -- Decoys and afterimages stand on their own tiles. Unlike combatants
+    -- they should disappear completely behind solid scenery.
+    local function image(x,y,paint,sortY)
+      local part=add(x,y,paint,sortY)
+      if project then part.footY=part.y end
+    end
+    -- Water art works in local drawing coordinates. Pass the horizontal
+    -- motion and ballistic height separately to an optional 3D renderer.
+    local function addWater(x,y,paint,sortY)
+      if not drop then return add(x,y,paint,sortY) end
+      local entry
+      entry=add(x,y,function(px,py)
+        local lift=(entry.footY or entry.y)-entry.y
+        paint(px,py,function(dx,dy,z,...)
+          drop(x+dx-px,y+dy-py+lift,z+lift,...)
+        end)
+      end,sortY)
+      return entry
+    end
     -- Leave practice attacks, status poses and effects behind during recall.
     if s.practice and s.returnPan then
       local a,p=w.actors[1],s.returnPan
@@ -314,7 +335,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     if s.surfaces then
       -- Puddles, ice, flames and shocks change the rules, so they draw even
       -- with the optional effects layer disabled.
-      local surfaces=add(0,0,function(x,y)s.surfaces:draw(x,y)end,-math.huge)
+      local surfaces=add(0,0,function(x,y)s.surfaces:draw(x,y,fire)end,-math.huge)
       surfaces.kind='combat_ground';surfaces.fixedPriority,surfaces.priority,surfaces.subpriority=true,2,math.huge
     end
     if fx then moveArt.GROUND.floorWaves(fx,add) end
@@ -322,7 +343,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       for _,actor in ipairs(w.actors)do if actor.hp>0 and not actor.withdrawn then
         local sub=actor.substitute
         if sub then
-          add(sub.x,sub.y,function(x,y)
+          image(sub.x,sub.y,function(x,y)
             local fade=math.min(1,sub.remaining/.3)
             g.setColor(.15,.13,.18,.4*fade);g.ellipse('fill',x,y,sub.hurtRadius,3)
             kernel.combat_feedback.tintAmount({.43,.82,.69},.65)
@@ -344,13 +365,12 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           floor.kind='combat_ground';floor.fixedPriority,floor.priority,floor.subpriority=true,2,math.huge
         end
         for i,p in ipairs(trickMoves.copies(w,actor))do
-          add(p.x,p.y,function(x,y)
+          image(p.x,p.y,function(x,y)
             local size=mistyStats.visualScale(actor)
-            local wet=ground.inWater(s.ground,p.x,p.y)
             g.push('all')
-            if wet then
+            if ground.inWater(s.ground,p.x,p.y) then
               water.clip(x,y)
-              y=y+water.dip(lib.bodies[tostring(p.species)],size,1,w.time,p.species,p.facing)
+              y=y+water.dip(lib.bodies[tostring(p.species)],size,1,w.time,p.species,p.facing,immersion)
             end
             g.translate(x,y);g.scale(size,size);g.translate(-x,-y)
             drawClip(clips[string.format('body.%03d.%02d',p.species,p.moving and 0 or 7)],p.facing,p.age,x,y,true,.47-i*.04,0,actor.shiny,appearance(actor))
@@ -442,13 +462,12 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         end
       end
       for _,trail in ipairs(w.trails) do
-        add(trail.x,trail.y,function(x,y)
+        image(trail.x,trail.y,function(x,y)
           local size=trail.mistyScale or 1
-          local wet=ground.inWater(s.ground,trail.x,trail.y)
           g.push('all')
-          if wet then
+          if ground.inWater(s.ground,trail.x,trail.y) then
             water.clip(x,y)
-            y=y+water.dip(lib.bodies[tostring(trail.species)],size,1,w.time-trail.age,trail.species,trail.facing)
+            y=y+water.dip(lib.bodies[tostring(trail.species)],size,1,w.time-trail.age,trail.species,trail.facing,immersion)
           end
           g.translate(x,y);g.scale(size,size);g.translate(-x,-y)
           drawClip(clips[trail.clip or string.format("body.%03d.00",trail.species)],trail.facing,trail.poseAge,x,y,true,.30*math.max(0,1-trail.age/w.rules.dodge.trail_lifetime),nil,trail.shiny,appearance(trail))
@@ -489,7 +508,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     end
     if groundZones and showEffects then
       for _,f in ipairs(w.sGroundFields or {})do
-        add(f.x,f.y,function(x,y)
+        local field=add(f.x,f.y,function(x,y)
           if fx and (f.kind=="gas" or f.kind=="smog" or f.kind=="sandstorm") then return end
           groundZones.draw(w,f,x,y)
           if fx and f.kind=="water" then waterMoves.pool(w,f,x,y) end
@@ -498,6 +517,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             drawClip(lib.effects[tostring(id)],f.facing,f.age,x,y,true,math.min(1,(f.duration-f.age)/.5),0)
           end
         end,f.y-.1)
+        if project and fx and f.kind=="water" then field.onTerrain=true end
       end
       for _,f in ipairs(w.sGroundFX or {})do
         local target=f.target;local px,py=target and target.x or f.x,target and target.y or f.y
@@ -545,7 +565,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     for _,actor in ipairs(w.actors) do
       local actor=actor.id==s.unionSeat and player or actor
       local drawX,drawY,leap,buried,fishingWet=cinematic.fishingPose(s,actor)
-      add(drawX,drawY,function(x,y)
+      local figure=add(drawX,drawY,function(x,y)
         if not visible(actor) then return end
         local moving=s.transfer and s.transfer.actor==actor and s.transfer
         local material=moving and transfer.pose(moving)
@@ -576,7 +596,9 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           g.setColor(.10,.15,.08,.32*alpha*(1-wet))
           g.ellipse("fill",x,y,6,2)
         end
-        y=y+water.dip(body,not material and mistyStats.visualScale(actor)or 1,wet,w.time,actor.species,actor.facing)
+        if wet>0 then
+          y=y+water.dip(body,not material and mistyStats.visualScale(actor)or 1,wet,w.time,actor.species,actor.facing,immersion)
+        end
         y=y+buried*(height+4)-leap
         if not material then y=y-water.Ledges.lift(actor)end
         local phase=kernel.behaviors.phaseAmount(actor)
@@ -800,37 +822,54 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           g.line(x+9,y-4,x+9,y,x+6,y)
         end
       end)
+      figure.combatant=true
     end
     if facing then
       local actor=moving.actor
       local tx,ty=trainerPosition(moving.trainer)
       -- The field coordinates mark the tile centre. Launch from the hand
       -- on the facing side, just above the trainer's waist.
-      tx=tx+moving.side*6
-      ty=ty-(facing=="up" and 7 or 3)
+      local handX,handY=moving.side*6,facing=="up" and 7 or 3
       local height=lib.bodies[tostring(actor.species)].idle_height
-      add(actor.x,actor.y,function(x,y)
-        local ax,ay=x+tx-actor.x,y+ty-actor.y
+      local trail=project and {}
+      local function sample(i,t,px,py)
+        -- Match the actual curved stroke, including partial recalls.
+        local sx,sy=g.transformPoint(px,py)
+        local _,_,scale=project(tx+(actor.x-tx)*t,ty+(actor.y-ty)*t,sy)
+        trail[i]={sx,sy,scale}
+      end
+      local beam=add(actor.x,actor.y,function(x,y)
+        local ax,ay=x+tx+handX-actor.x,y+ty-handY-actor.y
+        if project then
+          -- The beam is drawn in the fighter's local pixel coordinates.
+          -- Its other end must follow the trainer at a different depth.
+          local ox,oy,size=project(actor.x,actor.y)
+          local px,py,scale=project(tx,ty)
+          ax=x+(px+handX*scale-ox)/size
+          ay=y+(py-(8+handY)*scale-oy)/size
+        end
         local bx,by=x,y-height*.5
         -- Fade portraits that would cover a trainer's throw or recall.
         local mx,my=transfer.point(ax,ay,bx,by,.5,moving.side)
         local left,top=math.min(ax,mx,bx),math.min(ay,my,by)
         s.hud:protect(left-6,top-6,math.max(ax,mx,bx)-left+12,math.max(ay,my,by)-top+12)
-        transfer.drawBeam(moving,ax,ay,bx,by)
+        transfer.drawBeam(moving,ax,ay,bx,by,trail and sample)
       end,math.max(actor.y,moving.trainer.y)+1)
+      beam.trail=trail
     end
     if ballVisible then
       local red,b=s.ground.trainer,ball.actor or w.actors[2]
       local t=math.min(1,throwAge/.36)
       local bx=red.x+(b.x-red.x)*t
       local by=red.y-12+(b.y-red.y+9)*t-16*math.sin(t*math.pi)
-      add(bx,by,function(x,y)
+      local tossed=add(bx,by,function(x,y)
         local img,quad=BattleUI.ballQuad(BallOpen.ballIdForItem(ball.itemId),ball.frame or 0)
         if img then
           g.setColor(1,1,1,1)
           g.draw(img,quad,x,y,ball.angle or 0,.7,.7,8,8)
         end
       end)
+      if project then tossed.footY=s.ground.oy+red.y+(b.y-red.y)*t-8 end
     end
     for _,actor in ipairs(w.actors) do
       local cue=actor.heldItemCue
@@ -906,10 +945,14 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       end
     end
     for _,f in ipairs(w.pShotFX or {})do
-      if not (fx and f.kind=="voice") then add(f.x,f.y,function(x,y)
-        if fx and f.kind=="water" then waterMoves.pulse(f,x,y)
-        else shotMoves.drawFX(w,f,x,y,drawClip,lib.effects[tostring(f.effect)],lib.timebase.seconds_per_tick) end
-      end) end
+      if fx and f.kind=="water" then
+        local pulse=addWater(f.x,f.y,function(x,y,emit) waterMoves.pulse(f,x,y,emit) end)
+        if project then pulse.onTerrain=true end
+      elseif not (fx and f.kind=="voice") then
+        add(f.x,f.y,function(x,y)
+          shotMoves.drawFX(w,f,x,y,drawClip,lib.effects[tostring(f.effect)],lib.timebase.seconds_per_tick)
+        end)
+      end
     end
     for _,f in ipairs(w.trickFX or {})do
       if not (fx and (f.kind==trickMoves.SILVER_WIND or f.kind=="silver_return" or f.kind=="decoy")) then
@@ -919,7 +962,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     if w.weather then
       local left,top,width,height=0,0,w.w,w.h
       local camera=s.fieldCanvas
-      if s.ground.region and camera then
+      if (project or s.ground.region) and camera then
         left,top=camera.x-s.ground.ox,camera.y-s.ground.oy
         width,height=camera.width,camera.height
       end
@@ -937,7 +980,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         elseif w.weather.name=='rain' then
           trickMoves.rain(w,x,y,left,top,width,height)
         end
-      end,w.h+.1)
+      end,w.h+.1).weather=true
     end
     for _,actor in ipairs(w.actors)do
       if not fx and actor.hp>0 and not actor.withdrawn and actor.statuses.light_screen then
@@ -986,7 +1029,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       local tx,ty=x+link.dx*link.length,y+link.dy*link.length
       if link.target then tx,ty=link.target.x+link.target.hurtX,link.target.y+link.target.hurtY end
       if (link.kind~='drain' or link.target) and not (fx and link.kind=='aurora') then
-        add(x,y,function(px,py)
+        local tether=add(x,y,function(px,py)
           local dx,dy=tx-x,ty-y
           if link.kind=='aurora' and link.sector and math.abs(link.delta or 0)>1e-6 then
             for i=2,#link.sector do
@@ -1002,6 +1045,13 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             for i=0,3 do local t=(w.time*1.5+i/4)%1;g.circle('fill',px+dx*(1-t),py+dy*(1-t),1.5)end
           end
         end)
+        if project then
+          -- Mega Drain connects two moving, upright sprites. Project their
+          -- feet separately so the stream follows either end up a slope.
+          tether.footY=tether.y-a.emitterY
+          tether.rayX,tether.rayY=tx-x,ty-y
+          if link.target then tether.endFoot=tether.footY+link.target.y-a.y end
+        end
       end
     end
     if not fx then
@@ -1022,20 +1072,32 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     if not fx then
       for _,rock in ipairs(w.solidBodies) do
         if rock.breakable then
-          add(rock.x,rock.y,function(x,y)
+          local entry=add(rock.x,rock.y,function(x,y)
             if rock.material then return moveArt.ROCK.draw(rock,x,y) end
             g.setColor(.14,.10,.06,.55)
             g.ellipse("fill",x,y,rock.r,4)
             boulder(rock.sprite,x,y,0,rock.hp)
           end)
+          entry.obstacle=true
         end
       end
     end
     for _,field in ipairs(w.electric or {}) do
       local draw=fx and electricMoves.draw or electric.draw
-      add(field.x,field.y,function(x,y) draw(field,x,y) end)
+      local part=add(field.x,field.y,function(x,y) draw(field,x,y) end)
+      if project then
+        if field.kind=="bolt" then
+          part.footY=part.y-field.owner.emitterY
+          part.rayX,part.rayY=field.dx*field.reach,field.dy*field.reach
+        else
+          -- Thunder Wave is a widening arc. Follow the surface across
+          -- its entire width instead of using the depth of its origin.
+          part.onTerrain=true
+        end
+      end
     end
     for _,beam in ipairs(w.beams) do
+      local first=#list+1
       local recipe=lib.moves[beam.key]
       local art=fx and moveArt[recipe.move_type]
       local tune=kernel.sim.config(recipe)
@@ -1070,6 +1132,18 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           end,beam.emission and (beam.y+beam.dy*distance+beam.emission.groundOffset+.01))
         end
       end
+      -- A continuous ray spans several map depths. Segmented clips
+      -- already have individual origins, so give each its own footprint.
+      if project and not tune.cone_degrees then
+        local lift=kernel.sim.projectileGroundOffset(w,beam)
+        for i=first,#list do
+          local part=list[i]
+          if part.x==s.ground.ox+beam.x-8 and part.y==s.ground.oy+beam.y-8 then
+            part.rayX,part.rayY=beam.dx*beam.length,beam.dy*beam.length
+          end
+          part.footY=part.sortY or part.y+lift
+        end
+      end
     end
     for _,cloud in ipairs(w.sandWakes or {}) do
       add(cloud.x,cloud.y,function(x,y)
@@ -1088,8 +1162,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       end)
     end
     if fx then
-      flames.collect(s,add)
-      waterMoves.collect(s,add)
+      flames.collect(s,add,project)
+      waterMoves.collect(s,addWater,drop)
       electricMoves.collect(w,add)
       steelMoves.collect(s,add)
       dragonMoves.collect(s,add)
@@ -1100,7 +1174,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
       local t=kernel.sim.config(recipe)
       local px,py,progress,arc=emitters.projectilePosition(w,p,t,kernel.sim)
       p.fxX,p.fxY=px,py
-      add(px,py+arc,function(x,y)
+      local shotEntry=add(px,py+arc,function(x,y)
         local art=fx and moveArt[recipe.move_type]
         if fx and p.attack and p.attack.reflectedHP and moveArt.GUARD.shot(p,x,y-arc) then return end
         if fx and moveArt.ALLURE.shot(s,p,x,y-arc,progress) then return end
@@ -1170,6 +1244,19 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
           if t.revision=="tri_attack" or (flash and flash>=0 and flash<.14) then g.setShader(previousShader) end
         end
       end,p.emission and (p.y+p.emission.groundOffset+.01))
+      if project then
+        local water=fx and waterMoves.projectile(p)
+        if water=="HYDRO_PUMP" or fx and flames.profile(p) then
+          -- These casts share a collected wave or flame texture.
+          shotEntry.kind="combat_ground"
+        else
+          shotEntry.footY=s.ground.oy+p.y+kernel.sim.projectileGroundOffset(w,p)-8
+          if water=="WATER_GUN" then
+            local dx,dy,length=waterMoves.jetVector(p)
+            shotEntry.rayX,shotEntry.rayY=-dx*length,-dy*length
+          end
+        end
+      end
     end
     for _,e in ipairs(w.effects) do
       local age=battleFlow.blastVisualAge(e)
@@ -1187,8 +1274,8 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
         or flames.isImpact(e) or steelMoves.replaces(e.precastKey or e.impactKey)
         or dragonMoves.replaces(key))) then
         local ex,ey=emitters.offset(e.emission,0)
-        add(e.x+ex,e.y+ey,function(x,y)
-          if fx and (waterMoves.effect(e,x,y) or electricMoves.effect(e,x,y)) then return end
+        local effect=addWater(e.x+ex,e.y+ey,function(x,y,emit)
+          if fx and (waterMoves.effect(e,x,y,emit) or electricMoves.effect(e,x,y)) then return end
           if e.furyGlow then kernel.combat_feedback.tintAmount(white,e.furyGlow) end
           if e.drawScale and e.drawScale~=1 then
             g.push('all');g.translate(x,y);g.scale(e.drawScale,e.drawScale)
@@ -1198,6 +1285,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
             drawClip(lib.effects[tostring(e.id)],e.facing,age*(e.playbackSpeed or 1),x,y,false,nil,e.offsetScale)
           end
         end,e.emission and (e.y+e.emission.groundOffset+.01))
+        if project then effect.footY=effect.sortY or effect.y end
       end
     end
   end
@@ -1242,7 +1330,7 @@ return function(mod, lib, kernel, ground,items,cinematic,impact,transfer,aimIndi
     return clip and clip.directions[actor.facing+1].duration_ticks*lib.timebase.seconds_per_tick or 0
   end
   function view.field(s)
-    return confusionView(s,{collectActors=function(list) actors(s,list) end})
+    return confusionView(s,{collectActors=function(list,project,drop,fire) actors(s,list,project,drop,fire) end})
   end
   function view.hud(s,viewport)
     local p=s.returnPan

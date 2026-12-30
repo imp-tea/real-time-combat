@@ -27,7 +27,9 @@ def rom(repo, game):
 
 
 def launch(repo, args):
-    engine = repo / ".local/engine-0.4.21"
+    engine = repo / ".local/engine-0.4.26"
+    if not engine.is_dir():
+        engine = repo / ".local/engine-0.4.21"
     if not engine.is_dir():
         engine = repo / ".local/engine"
     love = repo / ".local/love.app/Contents/MacOS/love"

@@ -260,7 +260,8 @@ function E.collect(w,add)
       if c and (melee[name] or windup[name]) then
         local t=K.sim.config(w.library.moves[c.key])
         if not c.released or (melee[name] and c.age-c.release<(t.lunge_seconds or .12)) then
-          add(a.x+a.emitterX,a.y+a.emitterY,function(x,y)cast(a,c,name,x,y)end,a.y+.1)
+          local spark=add(a.x+a.emitterX,a.y+a.emitterY,function(x,y)cast(a,c,name,x,y)end,a.y+.1)
+          spark.footY=spark.y-a.emitterY
         end
       end
       local charged=a.statuses.charged
@@ -271,7 +272,7 @@ function E.collect(w,add)
         local duration=source and K.sim.config(source).status_duration
         local age=duration and duration-charged.remaining or 1
         if age<.7 or tick%9<2 then
-          add(a.x+a.hurtX,a.y+a.hurtY,function(x,y)
+          local aura=add(a.x+a.hurtX,a.y+a.hurtY,function(x,y)
             local r=a.hurtRadius+4
             if age<.7 then
               local outer=r+math.max(0,12-20*age)
@@ -280,6 +281,7 @@ function E.collect(w,add)
               sparks(x,y,outer+4,tick,colors,1-age/.7,5)
             else sparks(x,y,r+3,tick,colors,.85,3) end
           end,a.y+.1)
+          aura.footY=aura.y-a.hurtY
         end
       end
     end

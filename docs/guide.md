@@ -1,6 +1,6 @@
-# Real Time Combat 1.0.1 for Gen 3
+# Real Time Combat 1.1.0 for Gen 3
 
-[Install the mod](../INSTALL.md) with gen1recomp v0.4.24 or another 0.4.x release from v0.4.20 onward. Use a separate save slot. Give the mod your Red Rescue Team `.gba` through **Imported files**. The game prepares graphics and combat records locally on first launch, with automatic resume.
+[Install the mod](../INSTALL.md) with gen1recomp v0.4.26 or another 0.4.x release from v0.4.20 onward. Use a separate save slot. Give the mod your Red Rescue Team `.gba` through **Imported files**. The game prepares graphics and combat records locally on first launch, with automatic resume.
 
 ## Game coverage
 
@@ -74,7 +74,7 @@ The first launch creates a save for each game without an existing save. Rebuildi
 
 Each party has room for one catch. You have ₽15,000, 30 balls, healing items, six Rare Candies and an Old Rod. Use **Duplicate** in the launcher to keep a copy before playing. To add a fresh pre-Gym slot at any time, run `./Play-Dev.command --fresh sapphire` from the project. Substitute `firered`, `leafgreen`, `ruby` or `emerald` as needed. Add `--setup-only` to prepare the profile without opening the game.
 
-For a new [development checkout](#build-and-verify-locally), use LÖVE 11.5 at `.local/love.app` and the pinned engine in `.local/engine-0.4.21` or `.local/engine`. Put your own ROMs in `.local/inputs/` as `firered.gba`, `leafgreen.gba`, `ruby.gba`, `sapphire.gba`, `emerald.gba` and `pmd.gba` (Red Rescue Team). The launcher also checks `ROMs/`, the project's parent directory and a sibling `kanto-rush/ROMs/` for named copies. First-time import and preparation can take several minutes. Later launches reuse those imports.
+For a new [development checkout](#build-and-verify-locally), use LÖVE 11.5 at `.local/love.app` and the pinned engine in `.local/engine-0.4.26` or `.local/engine`. Put your own ROMs in `.local/inputs/` as `firered.gba`, `leafgreen.gba`, `ruby.gba`, `sapphire.gba`, `emerald.gba` and `pmd.gba` (Red Rescue Team). The launcher also checks `ROMs/`, the project's parent directory and a sibling `kanto-rush/ROMs/` for named copies. First-time import and preparation can take several minutes. Later launches reuse those imports.
 
 ## Optional macOS practice profiles
 
@@ -123,6 +123,8 @@ In a wild group you regain control of your fighter if opponents remain. The comb
 
 ## Battlefields
 
+With [Papermon](mod-compatibility.md#papermon-3d-battles), **Automatic** and **Always arenas** can render the eight Kanto Gym Leader courts and generated arenas in 3D or HGSS. Try Misty’s pool, Surge’s conductive plates or a fishing encounter on the docks. Choose **Overworld only** to keep a battle in the original gym or League room.
+
 On the field, open **M → O → Battlefield** or **LB → Y → Battlefield**. Use Left or Right to change the setting, then save on the field.
 
 | Setting | Where you fight |
@@ -131,7 +133,7 @@ On the field, open **M → O → Battlefield** or **LB → Y → Battlefield**. 
 | **Always arenas** | A temporary arena for each supported encounter, including the same Gym Leader courts. |
 | **Overworld only** | The engine takes over if the mod cannot find safe positions on the map. |
 
-The catching lesson keeps its scripted positions. The setting leaves native battles, story progression, wild encounter tables and trainer parties alone. Use the default flat renderer.
+The catching lesson keeps its scripted positions. The setting leaves native battles, story progression, wild encounter tables and trainer parties alone.
 
 On the overworld, the mod checks a walkable path from your trainer to each send-out and from your lead to each wild Pokémon. A clear tile behind a fence is only eligible if there’s a path to it. The checks include each fighter’s size, map collisions and occupied tiles.
 
@@ -199,7 +201,7 @@ The TM Case previews **STA** for stamina, **CD** for cooldown in seconds and **R
 
 | Source | Rule |
 | --- | --- |
-| TM | A successful new lesson consumes one copy. A duplicate, incompatible recipient or missing item leaves the Bag unchanged. Reassigning a known move is free. |
+| TM | A successful new lesson consumes one copy by default. RTC respects reusable TMs in [QoL Suite and QoL Comp](mod-compatibility.md#which-qol). A duplicate, incompatible recipient or missing item leaves the Bag unchanged. Reassigning a known move is free. |
 | HM | The item is reusable. A supported HM such as Cut remains available on the map even if the Pokémon has four other native moves and four other combat buttons. Badge and story checks still apply. |
 | Tutor | A compatible lesson unlocks the move permanently for that individual. The 15 ordinary tutors use FireRed's one-time scripts. At Cape Brink, lead with a Venusaur, Charizard or Blastoise at 255 friendship for Frenzy Plant, Blast Burn or Hydro Cannon. Each has a separate reward flag. |
 | Rare Candy | New techniques are offered after stat growth. Native level-up and evolution prompts can follow. |
@@ -329,7 +331,8 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 
 * Link battles, external partner battles, Poké Dude demonstrations and unsupported battle types stay native. Unsupported parties or maps without room can fall back too.
 * FireRed owns quest progression, native prizes and the fishing bite sequence. Selected NPC lines, tips, badge explanations and PP prompts match the field rules. The mod excludes conversion-specific dialogue about flight, party-wide EXP sharing, altered trade evolutions and randomized teams.
-* FireRed controls the outer story timing, Pokédex registration, naming and evolution scenes. A fight with no reliable sprite match can use a roster announcement without a visible thrower. Kanto Rush’s custom map layouts and story edits are outside this mod. Use the default flat renderer. Papermon HD-2D can clip fighters. Use **F7** while exploring to select **OFF** before an encounter.
+* FireRed controls the outer story timing, Pokédex registration, naming and evolution scenes. A fight with no reliable sprite match can use a roster announcement without a visible thrower. Kanto Rush’s custom map layouts and story edits are outside this mod.
+* In FireRed and LeafGreen, press **F7** in Papermon 1.15.2 to choose **3D** or **HGSS** while exploring. Both modes work across Kanto and the Sevii Islands. Hoenn battles use the flat view. In Rock Tunnel, use Flash to see opponents outside your circle of light. See [mod compatibility](mod-compatibility.md) for the renderer limits, special encounter rules and menu workarounds.
 * Playback continuity depends on FireRed’s native music source. An alternate soundtrack without a compatible player can restart the track. Other mods that replace the audio player or Summary screen could conflict with these temporary changes.
 * The map graph comes from stock connections. The tests cover a small sample of routes, interiors, elevations and scripted trainer positions. The original trainer remains on the encounter map even if combat scrolls far away.
 * The mod cannot reconstruct old moves already deleted before installation. Turn-based ball bonuses use elapsed combat time. The AI tests cover specific decisions and do not establish equivalent difficulty across matchups.
@@ -340,7 +343,7 @@ The [driver](../tests/field.lua) uses isolated profiles. These checks cover diff
 Python 3.11 or newer and Git are sufficient to package the mod. The pinned checkout supplies the stock opponent constructor. The packer verifies its revision and a clean working tree. It reads no private game files.
 
 ```sh
-git clone --depth 1 --branch v0.4.24 https://github.com/bryanthaboi/gen1recomp.git .local/engine
+git clone --depth 1 --branch v0.4.26 https://github.com/bryanthaboi/gen1recomp.git .local/engine
 python3 pack_field.py
 python3 tests/field_package.py --luajit luajit
 ```
@@ -355,6 +358,14 @@ python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red
 python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --with-mew --cases win trainer
 python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --keep-going
 ```
+
+To test an update, supply a previous RTC ZIP and a companion ZIP. The FireRed check saves an Ember assignment and Cinder Step passive, enables the companion, replaces RTC and continues the save. It checks the imported file, enabled mods and warm cache without reimporting. The legacy 0.9.0 path also requires `--reference`.
+
+```sh
+python3 verify_field.py --rom "/path/to/FireRed.gba" --rescue-team "/path/to/Red Rescue Team.gba" --upgrade-from "/path/to/real-time-combat-1.0.1.zip" --with-mod "/path/to/papermon-1.15.2.zip" --cases win trainer compatibility
+```
+
+To check first-use delays, add `--cases party_perf paper_perf` to a FireRed run on an idle machine. The [party driver](../tests/party_perf.lua) measures opening the party and selecting the lead twice. The [battle driver](../tests/paper_perf.lua) starts a fresh process so the party test cannot warm up combat. Run once with RTC alone and again with Papermon. See the [timing notes](mod-compatibility.md#reproduce-the-checks).
 
 For the practice shortcuts, create each profile once. Rebuilding a ZIP leaves an installed copy unchanged. Do not remove an existing practice profile without backing up its saves.
 
@@ -382,7 +393,7 @@ The following checks run with LuaJIT from the project root. Extract the public Z
 mod=build/check
 profile="/path/to/FireRed-profile"
 reference="/path/to/kanto-rush-dev/mods/kanto_field"
-unzip -o build/real-time-combat-1.0.1.zip -d "$mod"
+unzip -o build/real-time-combat-1.1.0.zip -d "$mod"
 luajit tests/field_rules.lua "$mod" .local/engine build/combat.rtc
 luajit tests/field_music.lua "$mod"
 luajit tests/arena_layout.lua "$mod"

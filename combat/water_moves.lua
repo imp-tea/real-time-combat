@@ -225,15 +225,18 @@ local function wave(x,y,radius,width,squash,tick,alpha,world,field)
   paint(ripple,x,y,-w,-h,w,h,tick,alpha,mask)
 end
 
-local function bead(x,y,r,alpha,ink)
-  x,y=round(x),round(y)
-  if ink then g.setColor(.23,.16,.40,alpha) else g.setColor(.14,.61,.94,alpha) end
+local waterBlue,foam={.14,.61,.94},{.86,1,1}
+local purple,lilac={.23,.16,.40},{.62,.54,.91}
+local function bead(x,y,r,alpha,ink,emit,lift)
+  local body,tip=ink and purple or waterBlue,ink and lilac or foam
+  if emit then return emit(x,y,lift,r,alpha,body,tip) end
+  x,y=round(x),round(y-(lift or 0))
+  g.setColor(body[1],body[2],body[3],alpha)
   g.rectangle("fill",x,y,r+1,r+1)
-  if ink then g.setColor(.62,.54,.91,alpha) else g.setColor(.86,1,1,alpha) end
+  g.setColor(tip[1],tip[2],tip[3],alpha)
   g.rectangle("fill",x,y,r,1)
 end
 
--- Droplets lose forward momentum and fall away from the column under gravity.
 local function stream(x,y,dx,dy,span,radius,tick,alpha,sparse)
   if span<.5 then return end
   shaders()
@@ -254,7 +257,7 @@ end
 
 -- Use the same projected mouth and convergence point as the projectile head.
 -- The tail leaves the muzzle after a short burst and drains into the splash.
-local function jetVector(p)
+function W.jetVector(p)
   local length=57
   local span=math.min(length,p.distance)
   local ex,ey=emitters.offset(p.emission,p.distance)
@@ -283,7 +286,7 @@ end
 function W.drawShot(p,name,x,y,progress)
   if name=="HYDRO_PUMP" then return end -- collected across the whole cast
   if name=="WATER_GUN" then
-    local dx,dy,span=jetVector(p)
+    local dx,dy,span=W.jetVector(p)
     hose(p,x,y,dx,dy,span,0)
     return
   end
@@ -318,7 +321,7 @@ end
 
 -- An expanding crown with ballistic drops. Use event age, never render-time
 -- randomness, so hit lag and pause freeze the complete splash.
-local function splash(x,y,age,size,ink)
+local function splash(x,y,age,size,ink,emit)
   local tick=frame(age)
   local t=tick/4
   if t>=1 then return end
@@ -327,8 +330,8 @@ local function splash(x,y,age,size,ink)
     local angle=i*2.4
     local reach=size*(.2+.8*t)
     local px=x+math.cos(angle)*reach
-    local py=y+math.sin(angle)*reach*.5-size*t*(3.4+i%4*.5-4*t)
-    bead(px,py,tick<2 and 2 or 1,1-t*.7,ink)
+    local py=y+math.sin(angle)*reach*.5
+    bead(px,py,tick<2 and 2 or 1,1-t*.7,ink,emit,size*t*(3.4+i%4*.5-4*t))
   end
 end
 
@@ -338,7 +341,7 @@ local function pump(add,now,a,b,elapsed)
   local x=(a.x+b.x)*.5
   local y=(a.y+b.y)*.5+(a.groundOffset or 0)
   if elapsed and a==b then
-    add(x,y,function(px,py)splash(px,py,elapsed,9)end)
+    add(x,y,function(px,py,emit)splash(px,py,elapsed,9,false,emit)end)
     return
   end
   local dx,dy=a.dx+b.dx,a.dy+b.dy
@@ -354,7 +357,7 @@ local function pump(add,now,a,b,elapsed)
   local collapse=math.max((elapsed or 0)*4,impact and .16+(now-impact)*4 or 0)
   if collapse>=1 then return end
   local depth=math.min(a.distance*.5+3,8+power*8+radius*.11)*(1-.5*collapse)
-  add(x+dx*lead,y+dy*lead,function(px,py)
+  add(x+dx*lead,y+dy*lead,function(px,py,emit)
     shaders()
     local tick=frame(a.age+(elapsed or 0))
     local fade=math.min(1,a.distance/8,1-collapse)
@@ -369,7 +372,7 @@ local function pump(add,now,a,b,elapsed)
       local t=(i*.37+tick*.23)%1
       local side=v*(radius+4*t)
       local back=.66*radius*(1-math.sqrt(1-v*v))+t*depth*.7-7
-      bead(px-dx*back-dy*side,py-dy*back+dx*side-34*t*(1-t),1,fade*(1-.5*t))
+      bead(px-dx*back-dy*side,py-dy*back+dx*side,1,fade*(1-.5*t),false,emit,34*t*(1-t))
     end
   end)
 end
@@ -391,27 +394,27 @@ function W.ended(s,p)
   else
     local ex,ey=emitters.offset(p.emission,p.distance)
     f.x,f.y=p.x+ex,p.y+ey
+    f.lift=K.sim.projectileGroundOffset(s.world,p)-ey
     if name=="WATER_GUN" then
       f.shot=p
-      f.dx,f.dy,f.span=jetVector(p)
+      f.dx,f.dy,f.span=W.jetVector(p)
     end
   end
   list[#list+1]=f
 end
 
-local function drawSplash(f,x,y)
-  if f.span then hose(f.shot,x,y,f.dx,f.dy,f.span,f.age) end
+local function drawSplash(f,x,y,emit)
   local size=f.name=="WATER_GUN" and 11 or bubbles[f.name] and 5 or 7
-  splash(x,y,f.age,size,f.name=="OCTAZOOKA")
+  splash(x,y,f.age,size,f.name=="OCTAZOOKA",emit)
 end
 
-function W.pulse(f,x,y)
+function W.pulse(f,x,y,emit)
   local tick=frame(f.age)
   wave(x,y,f.radius*(tick+1)/4,3,1,tick,1-tick*.18)
-  splash(x,y,f.age,9)
+  splash(x,y,f.age,9,false,emit)
 end
 
-local function dive(w,b,x,y)
+local function dive(w,b,x,y,emit)
   local tick=frame(b.age)
   local t=math.min(1,(tick+1)/5)
   local radius=b.radius*(1-(1-t)^2)
@@ -424,7 +427,7 @@ local function dive(w,b,x,y)
     local len=math.sqrt(dx*dx+dy*dy)
     stream(x+dx,y+dy,dx/len,dy/len,len*(1-t*t),4,tick+i,1-t*t,true)
   end
-  splash(x,y,b.age,17)
+  splash(x,y,b.age,17,false,emit)
 end
 
 function W.pool(w,f,x,y)
@@ -438,7 +441,7 @@ function W.pool(w,f,x,y)
   if f.age<.5 then wave(x,y,f.radius*(tick+1)/6,4,1,tick,1-tick/6,w,f) end
 end
 
-local function surf(w,a,c,tune,x,y)
+local function surf(w,a,c,tune,x,y,emit)
   shaders()
   local age=c.age-c.release
   local tick=frame(age)
@@ -453,32 +456,53 @@ local function surf(w,a,c,tune,x,y)
     local t=(i*.618+tick*.23)%1
     local side=(i%2==0 and 1 or -1)*(6+i%9+7*t)
     local d=reach-.043*side*side-11*t
-    bead(x+dx*d-dy*side,y+dy*d+dx*side-22*t*(1-t),1,(1-.6*t)*fade)
+    bead(x+dx*d-dy*side,y+dy*d+dx*side,1,(1-.6*t)*fade,false,emit,22*t*(1-t))
   end
 end
 
-function W.collect(s,add)
+function W.collect(s,add,drop)
   local w=s.world
+  local function surface(x,y,paint,sortY)
+    local entry=add(x,y,paint,sortY)
+    if drop then entry.onTerrain=true end
+    return entry
+  end
   -- Rays are emitted in angular order. Bridge one missing ray on contact,
   -- leaving larger gaps open where terrain has split the front.
   local first,last
   for _,p in ipairs(w.projectiles) do
     if p.water and move(p.key)=="HYDRO_PUMP" then
       if last and (last.attack~=p.attack or math.abs(p.shot-last.shot)>2) then
-        pump(add,w.time,first,last)
+        pump(surface,w.time,first,last)
         first=nil
       end
       first,last=first or p,p
     end
   end
-  if first then pump(add,w.time,first,last) end
+  if first then pump(surface,w.time,first,last) end
   for _,f in ipairs(s.vfx.splashes) do
-    if f.name=="HYDRO_PUMP" then pump(add,w.time,f.first,f.last,f.age)
-    else add(f.x,f.y,function(x,y)drawSplash(f,x,y)end) end
+    if f.name=="HYDRO_PUMP" then pump(surface,w.time,f.first,f.last,f.age)
+    elseif drop then
+      -- The tail drains along the original shot after impact. The crown
+      -- stays at the impact, and the beads have their own flight paths.
+      local lift=f.lift or 0
+      if f.span and f.span>f.age*340 then
+        local jet=add(f.x,f.y,function(x,y)hose(f.shot,x,y,f.dx,f.dy,f.span,f.age)end)
+        jet.footY=jet.y+lift
+        jet.rayX,jet.rayY=-f.dx*f.span,-f.dy*f.span
+      end
+      drawSplash(f,f.x,f.y+lift,function(x,y,z,...) drop(x,y,z+lift,...) end)
+    else
+      add(f.x,f.y,function(x,y)
+        if f.span then hose(f.shot,x,y,f.dx,f.dy,f.span,f.age) end
+        drawSplash(f,x,y)
+      end)
+    end
   end
   for _,b in ipairs(w.bursts) do
     if move(b.key)=="DIVE" then
-      add(b.x,b.groundY,function(x,y)dive(w,b,x,y)end,b.groundY-1)
+      local crown=add(b.x,b.groundY,function(x,y,emit)dive(w,b,x,y,emit)end,b.groundY-1)
+      if drop then crown.footY=crown.y end
     end
   end
   for _,a in ipairs(w.actors) do
@@ -486,7 +510,7 @@ function W.collect(s,add)
     if c and c.released and move(c.key)=="SURF" then
       local tune=K.sim.config(w.library.moves[c.key])
       if c.age-c.release<tune.lunge_seconds+.12 then
-        add(a.x,a.y,function(x,y)surf(w,a,c,tune,x,y)end,a.y-.1)
+        surface(a.x,a.y,function(x,y,emit)surf(w,a,c,tune,x,y,emit)end,a.y-.1)
       end
     end
   end
@@ -494,11 +518,11 @@ end
 
 -- Only replace clips belonging to this move. Several unrelated abilities
 -- share the same native effect IDs.
-function W.effect(e,x,y)
+function W.effect(e,x,y,emit)
   if move(e.chargeKey)=="DIVE" then
     local tick=frame(e.age)
     wave(x,y+6,6+tick*3,3,.55,tick,1-e.age/e.duration)
-    splash(x,y+6,e.age,11)
+    splash(x,y+6,e.age,11,false,emit)
     return true
   end
   local release=move(e.releaseKey)
@@ -515,13 +539,13 @@ function W.effect(e,x,y)
     cascade:send("top",46*(top-1))
     cascade:send("bottom",46*(bottom-1))
     paint(cascade,x,y+6,-18,-52,18,6,frame(e.age),fade)
-    if bottom==1 then splash(x,y+6,(t-.3)*.47,18) end
+    if bottom==1 then splash(x,y+6,(t-.3)*.47,18,false,emit) end
   elseif name=="HYDRO_CANNON" or name=="SURF" then
-    splash(x,y,e.age,14)
+    splash(x,y,e.age,14,false,emit)
   elseif name=="WATER_SPORT" then
-    splash(x,y,e.age,19)
+    splash(x,y,e.age,19,false,emit)
   elseif name=="CRABHAMMER" or name=="CLAMP" then
-    splash(x,y,e.age,name=="CRABHAMMER" and 12 or 6)
+    splash(x,y,e.age,name=="CRABHAMMER" and 12 or 6,false,emit)
     return false
   elseif not (jets[name] or bubbles[name] or name=="OCTAZOOKA") then
     return false

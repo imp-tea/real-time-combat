@@ -11,12 +11,34 @@ return function(game)
   local Collision = require("src.core.game3.collision")
   local Rng = require("src.core.game3.rng")
   local Stack = require("src.ui.game3.stack")
-  local mode = assert(os.getenv("RTB_CASE"))
+  local shotName=assert(os.getenv("RTB_CASE"))
+  local mode=shotName
+  local routeTrainer=mode=="route-trainer"
+  -- Use the native leader scripts, including the local speaker and win flag.
+  local gyms={
+    ["gym-cerulean"]={"FR_CERULEAN_CITY_GYM",3,415},
+    ["gym-vermilion"]={"FR_VERMILION_CITY_GYM",1,416},
+    ["gym-saffron"]={"FR_SAFFRON_CITY_GYM",7,420},
+    ["gym-celadon"]={"FR_CELADON_CITY_GYM",7,417},
+    ["gym-fuchsia"]={"FR_FUCHSIA_CITY_GYM",7,418},
+    ["gym-cinnabar"]={"FR_CINNABAR_ISLAND_GYM",8,419},
+    ["gym-viridian"]={"FR_VIRIDIAN_CITY_GYM",8,350},
+  }
+  local gym=gyms[mode]
+  local paperTrainer=mode=="forest-trainer" or mode=="gym-trainer" or gym
+  if routeTrainer or paperTrainer then mode=(gym or mode=="gym-trainer") and "boss" or "trainer" end
   local forceArena=mode:match("^arena%-(.+)")
   local autoLegend=mode=="auto-legend"
   mode=forceArena or autoLegend and "legend" or mode
   local doublesDemo=mode=="doubles-demo"
   local street=mode=="double" or mode=="twins" or mode=="route16"
+  local room=({
+    ["league-lorelei"]={"LORELEIS",410},["league-bruno"]={"BRUNOS",411},
+    ["league-agatha"]={"AGATHAS",412},["league-lance"]={"LANCES",413},
+    ["league-champion"]={"CHAMPIONS",438},["league-rematch"]={"CHAMPIONS",739},
+  })[mode]
+  if room then mode="league-room" end
+  local paperRocket=mode=="rocket" and game.mods.exports.papermon
   local league=mode=="league" or mode=="league-room"
   local projected=mode=="paired" or mode=="solo" or mode=="rival" or mode=="league" or mode=="challenge" or mode=="bench"
   local staged=mode=="owners" or mode=="tower-pair" or mode=="rematch"
@@ -24,6 +46,9 @@ return function(game)
   local tower=mode=="ghost" or mode=="mother"
   local scripted=staged or mode=="bench" or mode=="tower-single" or mode=="solo" or mode=="tutorial" or mode=="paired" or mode=="challenge"
   local special=scripted or tower or mode=="roamer" or mode=="legend" or mode=="scripted" or mode=="rival"
+  local paperExtra=game.mods.exports.papermon and not forceArena and not autoLegend and
+    (tower or mode=="pack" or mode=="duo" or mode=="tower-pair" or mode=="tower-single"
+      or mode=="tutorial" or mode=="rival" or mode=="roamer" or mode=="legend" or mode=="scripted")
   local enabled = mode ~= "control"
   local loaded, mew = false, false
   for _, loadedMod in ipairs(game.mods.loaded) do
@@ -39,7 +64,9 @@ return function(game)
   game:_handleBootAction({action=(mode=="reload" or mode=="tm-reload" or mode=="continue" or mode=="doubles-continue") and "continue" or "new_game", name="RED"})
   U.wait(240)
   local session = assert(game.session)
-  if forceArena or mode=="legend" and not autoLegend then
+  -- Automatic chooses an arena for the point-blank Route 16 opening.
+  if forceArena or paperExtra or room or paperRocket or routeTrainer or paperTrainer or (mode=="route16" and game.mods.exports.papermon)
+      or mode=="legend" and not autoLegend then
     session.modData.field_rush=session.modData.field_rush or {}
     session.modData.field_rush.arenaMode=forceArena and "always" or "field"
   end
@@ -71,7 +98,7 @@ return function(game)
   if mode~="reload" then
   session.party = {}
   Rng.SeedRng(0x2026)
-  Party.giveMon(session, mode=="water" and 7 or mode=="metapod" and 10 or 4, ({metapod=6,tm=15,tutor=15,candy=6,rocket=50,boss=45,league=75,["league-room"]=75,bench=39,water=14,trainer=25,mother=66,roamer=64,scripted=60,legend=60,double=39,twins=39,route16=39,owners=39,rematch=39,["tower-pair"]=42,["doubles-demo"]=39,rival=5,learn=6,["full-moves"]=6,evolve=15,between=15,stop=15})[mode] or 10)
+  Party.giveMon(session, mode=="water" and 7 or mode=="metapod" and 10 or 4, ({metapod=6,tm=15,tutor=15,candy=6,rocket=50,boss=gym and 80 or 45,league=75,["league-room"]=75,bench=39,water=14,trainer=25,mother=66,roamer=64,scripted=60,legend=60,double=39,twins=39,route16=39,owners=39,rematch=39,["tower-pair"]=42,["doubles-demo"]=39,rival=5,learn=6,["full-moves"]=6,evolve=15,between=15,stop=15})[mode] or 10)
   if doublesDemo or street or staged or mode=="paired" or mode=="solo" then Party.giveMon(session,7,37) end
   if mode=="bench" then Party.giveMon(session,7,37);Party.giveMon(session,1,37) end
   if mode=="legend" or mode=="scripted" then assert(Bag.add(session.bag,1,1)) end
@@ -113,7 +140,10 @@ return function(game)
   local done
   local function screen()return out and out.active end
   local function ready(s)
-    if forceArena then assert(s.ground.layout and s.ground.layout.rating.ok) end
+    if forceArena then
+      assert(s.ground.layout and s.ground.layout.rating.ok)
+      if game.mods.exports.papermon then assert(s.paintCamera.paper and s.paintCamera.depth) end
+    end
     local pages,sends=0,{}
     local opening=s.paintCamera
     for _=1,360 do
@@ -127,14 +157,14 @@ return function(game)
         assert(s.paintCamera.x==opening.x and s.paintCamera.y==opening.y)
         sends[t.actor.id]=t
         if mode=="win" or mode=="trainer" or mode=="double" or mode=="fish" then
-          assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-lead-"..t.actor.id..".png"))
+          assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-lead-"..t.actor.id..".png"))
         end
       end
       if not s.transfer and not s.unveiling and (s.introPrompt or s.tutorial and s.tutorial.index>0) then
         if s.tutorial and s.tutorial.index>0 then
           pages=pages+1
           if pages==5 or s.tutorial.group and pages==1 then
-            assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-tutorial.png"))
+            assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-tutorial.png"))
           end
         end
         game:keypressed("z");U.wait(1);game:keyreleased("z")
@@ -259,17 +289,30 @@ return function(game)
     local Flags = require("src.core.game3.scripting.flags")
     local Trainers = require("src.core.game3.scripting.trainers")
     local locations={rocket="FR_ROCKET_HIDEOUT_B1F",boss="FR_PEWTER_CITY_GYM",double="FR_ROUTE_8",twins="FR_ROUTE_8",route16="FR_ROUTE_16"}
+    if gym then
+      locations.boss=gym[1]
+      if gym[3]==416 then Flags.setFlag(Space.store,nil,"FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES",true) end -- Both switches found.
+    end
+    if routeTrainer then locations.trainer="FR_ROUTE_3" end
     route=doublesDemo and locations.double or locations[mode] or "FR_VIRIDIAN_FOREST"
     Map.load(nil, game, route, {x = 5, y = 5, facing = "down"})
+    -- Clear earlier challengers so their sight scripts cannot preempt the leader.
+    if gym then
+      for _,npc in pairs(Objects._byId) do
+        local tid=Sight.isTrainerType(npc) and Sight.getTrainerId(npc)
+        if tid and tid~=gym[3] then Flags.setFlag(Space.store,nil,Flags.trainerFlagId(tid),true) end
+      end
+    end
     U.wait(120)
+    local leaderId,leaderObject=gym and gym[3] or 414,gym and gym[2] or 1
     local function choose()
       for n = 2, 1, -1 do
         for _, lid in ipairs(Objects._order) do
           local o = Objects._byId[lid]
-          local id = mode=="boss" and lid==1 and 414 or o and tonumber(o.trainerType) == 1 and Sight.getTrainerId(o)
+          local id = mode=="boss" and lid==leaderObject and leaderId or o and tonumber(o.trainerType) == 1 and Sight.getTrainerId(o)
           local t = id and Trainers.foeFromId(id)
           local target=mode=="twins" and 13 or mode=="route16" and 8
-          if (not target or lid==target) and (mode~="boss" or id==414) and t and t.party
+          if (not target or lid==target) and (mode~="boss" or id==leaderId) and t and t.party
             and #t.party>=n and (not not t.doubleBattle)==(doublesDemo or street) then
             for _, dir in ipairs({{0, 1, "up"}, {0, -1, "down"}, {1, 0, "left"}, {-1, 0, "right"}}) do
               local x, y = o.cellX+dir[1], o.cellY+dir[2]
@@ -608,11 +651,39 @@ return function(game)
     local bridge=require("src.core.game3.battle_bridge")
     local calls={}
     local function complete(result) calls[#calls+1]=result end
-    if league then
+    done=function()return #calls==1 and calls[1]==out.result end
+    if room then
+      -- Start on the arrival warp. Let the native script walk the corridor
+      -- and close the entrance before starting the battle.
+      local Flags=require("src.core.game3.scripting.flags")
+      local Space=require("src.core.game3.scripting.space")
+      route="FR_POKEMON_LEAGUE_"..room[1].."_ROOM"
+      local champion=room[1]=="CHAMPIONS"
+      Flags.setVar(Space.store,nil,"VAR_MAP_SCENE_POKEMON_LEAGUE",champion and 4 or room[2]-410)
+      Flags.setVar(Space.store,nil,"VAR_STARTER_MON",2)
+      if room[2]==739 then
+        Flags.setFlag(Space.store,nil,"FLAG_SYS_GAME_CLEAR",true)
+        Flags.setFlag(Space.store,nil,"FLAG_SYS_CAN_LINK_WITH_RS",true)
+      end
+      if room[2]==413 then place(23,13) else place(6,champion and 19 or 12) end
+      if not champion then
+        for i=1,650 do if not Field.locked then break end;U.wait(1) end
+        local npc=assert(require("src.core.game3.objects").find(1))
+        print("League entry",Player.cellX,Player.cellY,npc.cellX,npc.cellY,Field.locked)
+        assert(not Field.locked and Player.cellX==npc.cellX)
+        if Player.cellY>npc.cellY+1 then U.hold(game,"up",10);U.wait(20) end
+        assert(Player.cellY==npc.cellY+1)
+      end
+      for i=1,400 do
+        if screen() or Battle.isActive() then break end
+        U.tap(game,"a");U.wait(4)
+      end
+      local flag="FLAG_DEFEATED_"..(champion and "CHAMP" or room[1]:sub(1,-2))
+      assert(not Flags.getFlag(Space.store,nil,flag))
+      done=function()return Flags.getFlag(Space.store,nil,flag) end
+    elseif league then
       if mode=="league-room" then
         route="FR_POKEMON_LEAGUE_LORELEIS_ROOM"
-        -- Loading the room runs its entry walk. Place Red at the end of
-        -- that walk for the bridge fixture.
         place(6,11)
       end
       local t=require("src.core.game3.scripting.trainers").foeFromId(410)
@@ -645,7 +716,9 @@ return function(game)
         Objects.setObjectXY(4,48,45)
       elseif mode=="tower-single" then
         route="FR_TRAINER_TOWER_1F"
-        place(15,14)
+        -- The tile below the trainer is a wall on the singles layout.
+        place(14,13)
+        assert(Collision.isWalkable(14,13))
         Objects.showObject(3)
       elseif mode=="tower-pair" then
         route="FR_TRAINER_TOWER_1F"
@@ -678,7 +751,6 @@ return function(game)
       assert(bridge.startWild(nil,game,{species=legend and 144 or 143,level=legend and 50 or 30,
         legendary=legend,wildScripted=true},{done=complete}))
     end
-    done=function()return #calls==1 and calls[1]==out.result end
   else
     if mode=="pack" or mode=="duo" then
       local onStep=Encounters.onStep
@@ -699,6 +771,13 @@ return function(game)
     return
   end
   local s=assert(screen(),"no takeover")
+  local paperPair=game.mods.exports.papermon~=nil and street
+  if street then
+    assert(s.paintCamera and (not not s.paintCamera.paper)==paperPair,"wrong doubles renderer")
+  end
+  if game.mods.exports.papermon and (routeTrainer or mode=="win" or mode=="water") then
+    assert(s.paintCamera and s.paintCamera.paper,"missing 3D battle")
+  end
   assert(s.world.actors[1].battler.ability==0 and s.world.actors[1].battler.customPassive)
   assert(s.world.actors[2].battler.ability==0)
   print("Encounter",s.method,#s.foes,s.trainerId,s.boss)
@@ -760,7 +839,7 @@ return function(game)
     elseif mode=="tower-single" then assert(s.ground.rival.npc.localId==3)
     elseif league then
       assert(s.ground.rival.npc.localId==1 and not s.ground.rival.npc.projected)
-      assert(Audio.currentSong().id==Audio.role("battleGymLeader"))
+      assert(Audio.currentSong().id==Audio.role(room and room[1]=="CHAMPIONS" and "battleChampion" or "battleGymLeader"))
     end
     assert(s.ground.rival and s.ground.rival.path and s.transfer,"missing trainer")
     local pair=street or staged or projected and s.double
@@ -778,11 +857,32 @@ return function(game)
       assert(s.transfer.trainer==s.pairTrainers[1] and s.world.actors[other].withdrawn)
     end
     for _=1,180 do if s.transfer.time>.32 then break end;U.wait(1) end
-    assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-send.png"))
+    assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-send.png"))
+    if gym or room or paperRocket then
+      local stage=s.ground
+      assert(game.mods.exports.papermon.battle)
+      assert(s.paintCamera.paper and s.paintCamera.depth and not stage.layout)
+      if room then
+        assert(s.trainerId==room[2] and stage.trainer.y-stage.rival.y>=32)
+      end
+      for _,body in ipairs({stage.trainer,stage.rival}) do
+        local u,v=s.paintCamera.project((body.x+stage.ox-8)/16,(body.y+stage.oy-8)/16)
+        assert(u>.28 and u<.72 and v>.12 and v<.96,shotName.." trainer out of frame")
+      end
+      if gym and gym[3]==416 then
+        for y=6,7 do assert(stage.passable[y*stage.columns+5],"Vermilion gate still closed") end
+      end
+    end
     if pair then
       for _=1,90 do if s.transfer.actor.id==other and s.transfer.time>.31 then break end;U.wait(1) end
       assert(s.transfer.actor.id==other and s.transfer.trainer==s.pairTrainers[2])
-      assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode.."-second.png"))
+      assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName.."-second.png"))
+      if paperPair and mode=="double" then
+        for _,owner in ipairs(s.pairTrainers) do
+          local u=s.paintCamera.project((owner.x+s.ground.ox-8)/16,(owner.y+s.ground.oy-8)/16)
+          assert(u>.28 and u<.72,"trainer behind a portrait during send-out")
+        end
+      end
     end
     for _=1,130 do if not s.transfer then break end;U.wait(1) end
     assert(not s.transfer and s.world.time<.1)
@@ -802,13 +902,17 @@ return function(game)
     if s.world.actors[1].moves[s.choice]:match("EMBER") then break end
     U.tap(game,"select")
   end
-  assert(U.shot(game,os.getenv("RTB_OUT").."/"..mode..".png"))
+  assert(U.shot(game,os.getenv("RTB_OUT").."/"..shotName..".png"))
+  if paperPair or paperTrainer then assert(s.paintCamera.paper,"lost 3D view during send-outs") end
+  if paperExtra then assert(s.paintCamera.paper and s.paintCamera.depth and not s.ground.layout and not s.failed,shotName) end
   local function resolveKO()
     U.wait(10)
     local clock=s.world.time
+    local function resumed()
+      return not (s.cut or s.transfer or s.introPrompt or s.pending or s.world.winner)
+    end
     for _=1,650 do
-      if not screen() then return end
-      if not (s.cut or s.transfer or s.introPrompt or s.pending or s.world.winner) then return end
+      if not screen() or resumed() then return end
       if s.evolving or s.learn[1] and not s.cut then return end
       if s.transfer and s.transfer.actor.team==2 and s.pairTrainers then
         local owner=s.transfer.actor.id==2 and 1 or 2
@@ -843,7 +947,12 @@ return function(game)
       if s.lossText or s.introPrompt or s.cut and (s.cut.phase=="faintText" or s.cut.phase=="rewards" or s.cut.phase=="dialogue" or s.cut.phase=="announce") then
         game:keypressed("z");U.wait(1);game:keyreleased("z")
       end
-      U.wait(2)
+      -- A double battle can reach another KO on the first live tick.
+      -- End this clock check as soon as control returns, even between taps.
+      for _=1,2 do
+        if resumed() then return end
+        U.wait(1)
+      end
     end
     error("KO sequence did not resume")
   end
@@ -1116,6 +1225,21 @@ return function(game)
     assert(s.tutorial and s.tutorial.group)
     for _=1,2 do game:keypressed("z");U.wait(1);game:keyreleased("z");U.wait(4) end
     assert(U.shot(game,os.getenv("RTB_OUT").."/backup.png"))
+    if paperRocket then
+      for i=1,90 do
+        if not s.tutorial then break end
+        U.tap(game,"a")
+      end
+      U.wait(15)
+      assert(not s.tutorial and s.paintCamera.paper and s.paintCamera.depth and not s.failed)
+      local wide=s.paintCamera.tall
+      assert(U.still(game,os.getenv("RTB_OUT").."/rocket-group.png"))
+      w.actors[2].hp=0
+      resolveKO()
+      U.wait(30)
+      assert(w.actors[2].withdrawn and w.actors[3].hp>0 and s.paintCamera.tall<wide)
+      assert(U.still(game,os.getenv("RTB_OUT").."/rocket-survivor.png"))
+    end
     for _=1,#s.foes do
       if not screen() then break end
       for _,a in ipairs(w.actors) do if a.team==2 then a.hp=0 end end
@@ -1203,11 +1327,14 @@ return function(game)
   end
   if mode=="boss" or league then
     assert(s.boss and s.aiTeam and s.aiSkill=="gym")
-    assert(#s.foes==(mode=="boss" and 3 or 6))
+    if gym then
+      assert(s.trainerId==gym[3] and s.ground.rival.npc.localId==gym[2] and not s.ground.rival.npc.projected)
+      assert(s.paintCamera.depth and #s.foes>=2)
+    else assert(#s.foes==(mode=="boss" and 3 or 6)) end
     local ace=s.foes[#s.foes]
     local a=s.world.actors[2]
     assert(#s.aiTeam.list(a)==#s.foes-2 and not s.aiTeam.valid(a,ace))
-    if mode=="boss" then
+    if mode=="boss" and not gym then
       assert(s.foes[2].species==75 and ace.species==95)
       -- Let the policy choose a legal switch under a Perish Song countdown.
       local initial=a.brain
@@ -1222,14 +1349,24 @@ return function(game)
     end
     for n=1,#s.foes do
       local enemy=s.world.actors[2]
-      assert(#enemy.moves==8 and enemy.hp>0)
-      if n==#s.foes then assert(enemy.battler.mon==ace) end
+      if room then assert(s.paintCamera.paper and s.paintCamera.depth and not s.failed) end
+      if gym then
+        -- Some leaders use native four-move reserves.
+        assert(#enemy.moves>0 and enemy.hp>0,("slot %d species %d HP %d"):format(n,enemy.species,enemy.hp))
+        assert(s.paintCamera.paper and s.paintCamera.depth and not s.failed)
+      else assert(#enemy.moves==8 and enemy.hp>0) end
+      if n==#s.foes then
+        assert(enemy.battler.mon==ace)
+        if gym or room then assert(U.still(game,os.getenv("RTB_OUT").."/"..shotName.."-ace.png")) end
+      end
       enemy.hp=0
       resolveKO()
     end
     for _=1,110 do if done() then break end;U.tap(game,"a");U.wait(6)end
     assert(done() and not screen() and out.result=="win" and session.money>money and lead.exp>exp)
-    print("PASS "..mode);return
+    if room then assert(session.map==route and s.trainerId==room[2]) end
+    if gym then assert(session.map==gym[1] and Player.cellX==session.x and Player.cellY==session.y) end
+    print("PASS "..shotName);return
   end
   if mode=="twins" or mode=="route16" then
     local a=s.world.actors
@@ -1250,10 +1387,55 @@ return function(game)
   end
   if mode=="double" then
     local a=s.world.actors
+    if s.paintCamera.paper then
+      local function framed()
+        local project=s.paintCamera.project
+        for j,f in ipairs(a) do
+          local u,v,tile=project((f.x+s.ground.ox-8)/16,(f.y+s.ground.oy-8)/16)
+          print("Frame",j,u,v,tile)
+          assert(u>.07 and u<.93 and v>tile*1.5 and v<.87,"fighter outside the view")
+        end
+      end
+      framed()
+      -- Only the second pair moves. Settle the camera without letting
+      -- the simulation consume any inputs or change the result.
+      local c,d=a[3],a[4]
+      local cx,cy,dx,dy,age=c.x,c.y,d.x,d.y,s.age
+      local before=s.paintCamera.tall
+      c.x,c.y=a[1].x-6*16,a[1].y
+      d.x,d.y=a[2].x+6*16,a[2].y+16
+      s.age=age+2
+      -- The same twins are bystanders in the wild Route 8 fixture.
+      -- Here each one should appear exactly once, as a trainer.
+      local collect=s.frame.collectActors
+      local seen={}
+      s.frame.collectActors=function(list,...)
+        seen={}
+        for _,part in ipairs(list) do
+          local npc=part.eventObject
+          if npc then seen[npc]=(seen[npc] or 0)+1 end
+        end
+        return collect(list,...)
+      end
+      assert(U.still(game,os.getenv("RTB_OUT").."/double-spread.png"))
+      s.frame.collectActors=collect
+      assert(seen[s.ground.rival.npc]==1 and seen[s.ground.partner.npc]==1,"duplicate or missing trainer")
+      assert(s.paintCamera.tall>before+1,"second pair ignored")
+      framed()
+      c.x,c.y=a[1].x-3*16,a[1].y-2*16
+      d.x,d.y=a[2].x+3*16,a[2].y+10*16
+      s.age=age+4
+      assert(U.still(game,os.getenv("RTB_OUT").."/double-depth.png"))
+      framed()
+      c.x,c.y,d.x,d.y,s.age=cx,cy,dx,dy,age+6
+      assert(U.still(game,os.getenv("RTB_OUT").."/double-regroup.png"))
+      s.age=age
+    end
     assert(s.double and #a==4 and a[1].team==a[3].team and a[2].team==a[4].team)
     assert(a[1].lockTarget==2)
     game:keypressed("e");U.wait(2);game:keyreleased("e")
     assert(a[1].lockTarget==4 and s.targetId==4)
+    if paperPair then assert(s.paintCamera.paper,"lost 3D view on target change") end
     print("Four live battlers",a[1].label,a[2].label,a[3].label,a[4].label)
   end
   if mode=="water" then

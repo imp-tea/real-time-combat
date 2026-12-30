@@ -43,15 +43,36 @@ local function render(s,width,height,opts)
   end
 end
 
+function Scene.transition(s)
+  local p=s.returnPan
+  if not p then return false,math.max(0,1-s.age/.26) end
+  local t=p.age/p.duration
+  return (not p.toActor and t>=.5) or (p.toActor and t<.5),1-math.abs(2*t-1)
+end
+
 function Scene.attach(s)
   local prior=View.draw
+  s.arenaScene=Scene
+  local t=s.ground.layout
+  local decals
+  if t.leader or t.theme=="industrial" or t.theme=="indoor" or t.theme=="underwater" then
+    s.courtMarkings=function(_,cx,cy)
+      decals=decals or Tiles.decals(t)
+      g.push("all")
+      g.translate(-cx,-cy)
+      g.setBlendMode("alpha","premultiplied")
+      g.setColor(1,1,1,1)
+      g.draw(decals)
+      g.setBlendMode("alpha","alphamultiply")
+      if t.theme=="underwater" then Tiles.ripples(s,0,0,s.world.w,s.world.h) end
+      Tiles.pads(t,s.world.time)
+      g.pop()
+    end
+  end
   local function draw(game,width,height,opts)
     if game~=s.game or not s.frame or s.failed or s.closed or s.evolving or s.returnedToField and not s.returnPan
       or opts and opts.prepareOnly then return prior(game,width,height,opts) end
-    local p=s.returnPan
-    local t=p and p.age/p.duration
-    local field=p and ((not p.toActor and t>=.5) or (p.toActor and t<.5))
-    local opacity=p and 1-math.abs(2*t-1) or math.max(0,1-s.age/.26)
+    local field,opacity=Scene.transition(s)
     width,height=width or 240,height or 160
     if field then prior(game,width,height,opts)
     else
@@ -68,6 +89,7 @@ function Scene.attach(s)
   View.draw=draw
   s.detach=function()
     if View.draw==draw then View.draw=prior end
+    if decals then decals:release();decals=nil end
     if s.floorCanvas then s.floorCanvas:release();s.floorCanvas=nil end
   end
 end
